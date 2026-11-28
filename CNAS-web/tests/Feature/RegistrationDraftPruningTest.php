@@ -37,7 +37,7 @@ class RegistrationDraftPruningTest extends TestCase
     public function test_pruning_is_scheduled(): void
     {
         $events = collect(app(Schedule::class)->events())
-            ->filter(fn ($event) => str_contains($event->command, 'model:prune') && str_contains($event->command, 'RegistrationDraft'));
+            ->filter(fn ($event) => $event->description === 'model:prune RegistrationDraft');
 
         $this->assertCount(1, $events);
     }

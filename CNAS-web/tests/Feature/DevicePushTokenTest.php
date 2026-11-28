@@ -330,7 +330,7 @@ class DevicePushTokenTest extends TestCase
     public function test_pruning_guest_phones_is_scheduled_daily(): void
     {
         $event = collect(app(Schedule::class)->events())
-            ->sole(fn ($event) => str_contains((string) $event->command, 'model:prune') && str_contains((string) $event->command, 'DevicePushToken'));
+            ->sole(fn ($event) => $event->description === 'model:prune DevicePushToken');
 
         $this->assertSame('0 0 * * *', $event->expression);
     }

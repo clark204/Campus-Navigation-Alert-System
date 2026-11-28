@@ -138,7 +138,7 @@ class AdminSettingsApiTest extends TestCase
 
         $response = $this->getJson(route('api.admin.settings.status'))->assertOk()->assertHeader('Cache-Control', 'no-store, private');
 
-        $this->assertSame(['push-keys', 'expo-push', 'https', 'proxy', 'academic-term', 'map-data', 'push-subscribers', 'jobs'], $response->json('data.*.key'));
+        $this->assertSame(['push-keys', 'expo-push', 'https', 'proxy', 'academic-term', 'map-data', 'push-subscribers', 'jobs', 'cron'], $response->json('data.*.key'));
         $term = collect($response->json('data'))->firstWhere('key', 'academic-term');
         $this->assertFalse($term['ok']);
         $this->assertNotNull($term['fix']);

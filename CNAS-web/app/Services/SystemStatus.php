@@ -48,6 +48,7 @@ class SystemStatus
             'map-data' => $this->mapData(),
             'push-subscribers' => $this->pushSubscribers(),
             'jobs' => $this->backgroundJobs(),
+            'cron' => $this->webCron(),
         ];
     }
 
@@ -223,6 +224,42 @@ class SystemStatus
         }
 
         return new StatusCheck($name, false, implode(' ', $problems), implode(' ', $fixes));
+    }
+
+    /**
+     * When cron-job.org last called /cron/run (WebCron, docs/deploy-checklist.md 1.12). Off is fine (a real cron and
+     * worker do the work), so an empty CRON_TOKEN isn't red; "Background jobs" turns red anyway if nothing works the
+     * queue.
+     */
+    public function webCron(): StatusCheck
+    {
+        $name = 'Cron URL (/cron/run)';
+        $cron = app(WebCron::class);
+        $fix = 'Check the job at cron-job.org: URL '.route('cron.run').', every minute, header X-Cron-Token with the CRON_TOKEN value (docs/deploy-checklist.md 1.12). Its history shows the error.';
+
+        if ($cron->tokenIsTooShort()) {
+            return new StatusCheck(
+                $name,
+                false,
+                'CRON_TOKEN is shorter than '.WebCron::MIN_TOKEN_LENGTH.' characters, so /cron/run is off.',
+                'Set CRON_TOKEN in .env to the output of “openssl rand -hex 32”, run “php artisan config:cache”, and put the same value in the cron-job.org header.',
+            );
+        }
+
+        if (! $cron->enabled()) {
+            return new StatusCheck($name, true, 'Off: CRON_TOKEN is empty. Not needed with a real cron and queue worker; without them (Repohive), see docs/deploy-checklist.md 1.12.');
+        }
+
+        $lastRun = $cron->lastRunAt();
+        if ($lastRun === null) {
+            return new StatusCheck($name, false, 'CRON_TOKEN is set, but /cron/run hasn’t been called yet, so the schedule and the queue aren’t running.', $fix);
+        }
+
+        if ($lastRun->gt(now()->subMinutes(WebCron::FRESH_MINUTES))) {
+            return new StatusCheck($name, true, 'Last ran '.$lastRun->diffForHumans().'.');
+        }
+
+        return new StatusCheck($name, false, 'Last ran '.$lastRun->diffForHumans().', so the schedule and the queue may have stopped.', $fix);
     }
 
     public function pushSubscribers(): StatusCheck

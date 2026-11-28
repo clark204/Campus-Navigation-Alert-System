@@ -75,6 +75,7 @@ Open `CNAS-web/.env` in Repohive's file manager and replace every `CHANGE_ME`:
 - Leave `TRUSTED_PROXIES=REMOTE_ADDR` for now; step 2.3 tells you if it must change.
 - `QUEUE_WORK_FROM_SCHEDULER`: `false` if Repohive runs a 24/7 queue worker for you, `true` if they only give cron
   (step 3).
+- `CRON_TOKEN`: only with no crontab at all (step 1.12). Fill it with the output of `openssl rand -hex 32`.
 
 Never paste these values into a chat, an issue or a commit.
 
@@ -194,6 +195,45 @@ After a test alert (section 4), the `jobs` table should empty within a minute an
 ```
 php artisan queue:failed
 ```
+- **No crontab and no worker at all (Repohive today):** use step 1.12 instead of the cron line.
+
+### 1.12 No crontab: cron-job.org calls /cron/run
+
+Repohive has no crontab and no 24/7 worker, so a free outside service calls a secret URL every minute. Each call
+runs the due scheduled tasks and works the queue for up to 20 seconds, inside the web request (`exec` and
+`proc_open` are off there, so nothing starts a child process). Code: `App\Services\WebCron`, `CronController`.
+
+1. In `.env`, set a long random `CRON_TOKEN` (at least 32 characters). Make one in the web terminal:
+   ```
+   openssl rand -hex 32
+   ```
+   (no openssl: `php artisan tinker --execute 'echo bin2hex(random_bytes(32));'`). Paste it after `CRON_TOKEN=`,
+   then `php artisan optimize`. Keep it secret: anyone with it can make the site run its jobs (nothing more).
+2. Go to https://cron-job.org, **create a free account** and confirm the email.
+3. **Create cronjob:**
+   - Title: `CNAS`
+   - URL: `https://tcc-mapsafe.online/cron/run`
+   - Schedule: **every 1 minute**
+   - Advanced → Request method: **POST**
+   - Advanced → Headers → add: key `X-Cron-Token`, value the `CRON_TOKEN` from `.env`
+   - Advanced → Timeout: **30 seconds**
+   - Notifications: turn on "the job fails" (email when it stops working)
+   - Save.
+4. Check it: the job's **History** shows status **204** (nothing to do) or **200** with
+   `{"tasks":…,"jobs":…,"failed":…}`. Then on the site, Settings → **System status → Cron URL (/cron/run)** should say
+   "Last ran … seconds ago" in green (red once the last call is 3 minutes old or more). After a test alert,
+   "Background jobs" stays OK.
+
+What the URL answers:
+- **404** (the site's normal "not found"): the header is missing or wrong, or `CRON_TOKEN` is empty or too short.
+  Copy the token again, with no spaces, and run `php artisan optimize` after changing `.env`.
+- **429**: more than 4 calls a minute from one address. Only one cron-job.org job should call it.
+- **204**: OK, nothing was due. **200**: OK, it worked (counts only, never what a job holds).
+- A call that comes while the previous one is still running answers 204 and does nothing (a cache lock).
+
+Prefer the header: a `?token=…` in the URL also works (for services that can only do GET), but URLs end up in
+server logs. Keep `QUEUE_WORK_FROM_SCHEDULER` as it is: the URL works the queue either way. If Repohive later adds a
+real cron and worker, empty `CRON_TOKEN` and delete the cron-job.org job.
 
 ---
 
@@ -301,7 +341,8 @@ Use a phone on mobile data (not the campus Wi-Fi) and a computer. Tick each one.
 10. **All clear:** end the drill with All clear. Both pushes turn into "ALL CLEAR", the banner turns green.
 11. **QR code:** Admin → Rooms → QR code on a room → Download PNG, open it on a screen, scan it with the phone's
     camera: it opens `https://tcc-mapsafe.online/navigate?from=…` with that room as the start.
-12. **Background jobs:** Settings → System status → Background jobs is OK (no failed job, none waiting over 5 minutes).
+12. **Background jobs:** Settings → System status → Background jobs is OK (no failed job, none waiting over 5 minutes),
+    and, with cron-job.org (1.12), Cron URL says it ran under 3 minutes ago.
 13. **Logs:** `ls storage/logs` and look at today's file: no errors.
 
 Then put the APK link in Settings → Mobile app (CNAS-mobile/README.md, "Preview build for the live site").

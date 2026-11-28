@@ -40,4 +40,9 @@ return [
         'access_token' => env('EXPO_ACCESS_TOKEN'),
     ],
 
+    // /cron/run (App\Services\WebCron): the secret cron-job.org sends in X-Cron-Token. Empty: the URL answers 404.
+    'cron' => [
+        'token' => env('CRON_TOKEN'),
+    ],
+
 ];
