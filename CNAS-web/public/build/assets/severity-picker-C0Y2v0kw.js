@@ -1,0 +1,1 @@
+function e(e){let t=e.querySelector(`[data-students-get]`),n=()=>{t.textContent=e.querySelector(`input[name="severity"]:checked`)?.dataset.studentsGet??``};e.addEventListener(`change`,e=>{e.target.name===`severity`&&n()}),n()}export{e as initSeverityPicker};

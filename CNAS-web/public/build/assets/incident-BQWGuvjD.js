@@ -1,0 +1,1 @@
+import{c as e}from"./evacuation-bB-fs7SF.js";var t=[`building`,`facility`];function n(e,t){return e.length===1?e[0]:e.length===2?`${e[0]} and ${e[1]}`:e.length>2?`${e[0]} and ${e.length-1} more buildings`:t?`Marked on the map`:`Whole campus`}function r(n,r){return r.find(r=>t.includes(r.type)&&e(n,r.ring))?.id??null}export{r as n,n as r,t};

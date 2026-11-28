@@ -1,0 +1,1 @@
+var e=new Map;function t(t,n=fetch){if(!e.has(t)){let r=n(t,{headers:{Accept:`application/json`}}).then(e=>{if(!e.ok)throw Error(`Map data: HTTP ${e.status}`);return e.json()}).then(e=>{if(!e?.data)throw Error(`Map data: the reply had no map in it`);return e.data});r.catch(()=>e.delete(t)),e.set(t,r)}return e.get(t)}export{t};
