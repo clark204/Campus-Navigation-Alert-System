@@ -9,6 +9,8 @@ use App\Models\SafetyCheck;
 use App\Models\User;
 use Database\Seeders\CampusMapSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -246,5 +248,29 @@ class AlertBannerTest extends TestCase
         $this->get(route('landing'))
             ->assertSee('data-state="clear"', false)
             ->assertSeeInOrder(['False alarm', 'Fire on campus', 'False alarm. Carry on.']);
+    }
+
+    /**
+     * deploy-review #2: a poll that lands between the save and the commit caches the state it can see (the old one).
+     * The cache must be cleared after the commit, or open pages would keep the old state.
+     */
+    public function test_a_poll_before_the_commit_does_not_keep_the_old_state_cached(): void
+    {
+        $this->assertNull(Alert::current());
+
+        $alert = DB::transaction(function () {
+            $alert = Alert::factory()->create();
+            Cache::put('alerts.current', [], Alert::CURRENT_CACHE_SECONDS);
+
+            return $alert;
+        });
+        $this->assertTrue(Alert::current()?->is($alert));
+
+        $stillActive = $alert->fresh()->getAttributes();
+        DB::transaction(function () use ($alert, $stillActive) {
+            $alert->resolve('All clear.', User::factory()->create(['role' => UserRole::Admin]));
+            Cache::put('alerts.current', $stillActive, Alert::CURRENT_CACHE_SECONDS);
+        });
+        $this->assertFalse(Alert::current()->isActive());
     }
 }

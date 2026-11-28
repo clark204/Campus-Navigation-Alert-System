@@ -1,148 +1,179 @@
-# Pre-deployment review: CNAS-web (and the /api the mobile app will use)
+# Pre-deployment review: CNAS-web (and the /api the mobile app uses)
 
-Reviewed 2026-11-18. This was a review only: no code, config, migration or test was changed.
+First reviewed 2026-11-18 (review only, nothing changed). **Updated 2026-11-28** for the first deployment on Repohive
+Cloud (https://tcc-mapsafe.online), covering everything added since: phone push (Expo), the admin and portal API for
+the app, help request tracking, QR codes, the app download prompt, facing navigation and toasts. This update also
+fixed the open High items and the production setup in code (section 6). The step-by-step deployment is in
+[deploy-checklist.md](deploy-checklist.md).
 
 ## Summary
 
-**Safe to deploy? Not yet.** The code is in good shape. All 715 PHP tests and 265 JS tests pass, Pint is clean, and `php artisan optimize` works. Every admin route sits behind `auth` plus the admin check. Students can only reach their own schedule, places, settings and "I'm safe" answers. I found no XSS, CSRF or mass-assignment holes, and no secrets in git or in the JS bundles. COR PDFs are never stored.
+**Safe to deploy? Yes, once the checklist is followed** and the instructor has set the web root, the queue worker or
+cron, and the upload limits (checklist, step 3). There is no open High item.
 
-Four things should be fixed or decided first:
+- All four High items from 2026-11-18 are fixed: the seeded test login (#1), the alert cache cleared before commit
+  (#2), registration blocked by the shared campus IP (#3) and password recovery (#4, fixed 2026-11-21).
+- The proxy setup (#5) is now set in `.env` (`TRUSTED_PROXIES`), with a System status check that says which value
+  the server needs, and the app only answers its own host name in production (`trustHosts`).
+- The new features add no High risk. The new admin API is behind the same admin checks as the web; uploads, QR codes
+  and the download link are admin-only or rebuilt on the server.
+- Fixed later the same day, at your request: the dependency patches (#9, `composer audit` is now clean), the public
+  push-token route (#24: limits, a daily cap on new guest phones, pruning) and rate limits on every admin API route
+  (#27).
+- Then the last small risks: a temporary password now blocks the app's API like the web (#27), a linked phone's push
+  token can't be taken over or deleted by anyone else (#33), and System status plus the dashboard warn about failed or
+  stuck background jobs (#34).
+- What is left is either Medium work after launch (privacy notice, concern retention, polling load, the host's upload
+  limits) or a Low risk accepted on purpose, each with its reason in section 7.
 
-1. `php artisan db:seed` on the server creates a known login (`test@example.com` / `password`).
-2. The alert banner cache is cleared before the database saves the alert. On a cache store other than the current database one, open pages and the app can miss a new alert, or keep sounding the alarm after "All clear".
-3. Registration allows 5 COR uploads a minute and 20 an hour per IP address. Campus Wi-Fi gives everyone the same IP, so in-class sign-up will be blocked.
-4. ~~There is no way to recover a forgotten password, not even for the admin to set a new one.~~ **Fixed 2026-11-21** (see #4).
+Checks on 2026-11-28 (after those fixes): see table 1.
 
-Most of the rest are `.env` and server settings, listed in the checklist at the end.
-
-## 1. Results of the checks
+## 1. Results of the checks (2026-11-28)
 
 | Command | Result |
 | --- | --- |
-| `php artisan test --compact` | Passed: 715 tests, 2689 assertions, 65 s. No failures, no warnings. |
-| `npm run test:js` | Passed: 265 tests, 66 suites, 0 failed, 0 skipped. |
-| `npm run build` | Built in 2.82 s. One warning: `(!) Some chunks are larger than 500 kB after minification.` (`maplibre-gl-*.js` 1,028 kB / 273 kB gzip, `index.module-*.js` 630 kB / 162 kB gzip). Not an error; both load on map pages only. |
+| `php artisan test --compact` | Passed: 1050 tests, 5162 assertions, 68 s (after the last round; the 1018 tests before it also passed right after the composer update). |
+| `npm run test:js` | Passed: 332 tests, 86 suites, 0 failed. |
+| `npm run build` | Built in 1.7 s. Same warning as before: chunks over 500 kB (`maplibre-gl` 1,028 kB / 273 kB gzip, `index.module` 630 kB / 162 kB gzip). New: `jsQR` 130 kB / 48 kB gzip, a separate chunk loaded only when the QR scanner opens. |
 | `vendor/bin/pint --test` | Passed. |
-| `php artisan route:list --except-vendor` | 112 routes, no errors. |
-| `php artisan optimize` (extra) | config, events, routes and views all cache without errors. No `env()` outside `config/`, no route closures. (Cleared again afterwards; see section 5.) |
-| `composer audit` (extra) | 8 advisories in 5 packages: laravel/framework (low), symfony/http-foundation (4), symfony/http-kernel, symfony/routing, symfony/yaml (dev only). |
-| `npm audit --omit=dev` (extra) | 1 critical: maplibre-gl ≤ 6.4.0, XSS in `DOM.sanitize()` (GHSA-jrc7-96c5-q579). |
+| `php artisan route:list --except-vendor` | 221 routes (112 on 2026-11-18), no errors. |
+| `config:cache`, `route:cache`, `view:cache`, `event:cache` | All work (each cleared again separately afterwards, so the dev database cache was not flushed this time). No `env()` outside `config/`. |
+| `npx tsc --noEmit`, `npx expo lint` (CNAS-mobile) | Clean. |
+| `composer audit` | **No advisories** after `composer update "symfony/*" laravel/framework --with-dependencies` (31 patch and minor updates inside the existing constraints: laravel/framework 13.39.0 → 13.44.1, symfony 7.4.22 → 7.4.24/25, guzzle 8.3 → 8.6, monolog, league/uri, phpdotenv…). Only `composer.lock` changed. Before: 14 advisories in 6 packages. |
+| `npm audit --omit=dev` | Unchanged: 1 critical, maplibre-gl ≤ 6.4.0 `DOM.sanitize()` XSS. Not reachable here (#9). Nothing for `jsqr`. |
 
 ## 2. Findings (most serious first)
 
-| # | Severity | Area | File and line | What is wrong | What could happen to a real user | Suggested fix |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | High | Seeders | `database/seeders/DatabaseSeeder.php:29` | `DatabaseSeeder` always creates a student `test@example.com` whose factory password is `password`. Running it twice fails on the duplicate email. With `composer install --no-dev` it fails because Faker is a dev package. | If someone runs `php artisan db:seed` on the server, anyone can sign in as a student with a known password. | Create the test user only when `app()->isLocal()`. In production run only the named seeders (see checklist). |
-| 2 | High | Alerts, cache | `app/Models/Alert.php:83` (`saved` → `Cache::forget`), called inside `DB::transaction` at `:114`, `:142`, `:169` | The `alerts.current` cache is cleared before the transaction commits. A poll that lands in that gap rebuilds the cache from the old state and keeps it forever. With the current `CACHE_STORE=database` on the same MySQL connection this is mostly hidden, because the delete is part of the same transaction. With Redis, file or memcached it is real. Every open page polls every 15 s. | A new emergency does not show on open pages or in the app (push still arrives), or the takeover alarm keeps running after "All clear", until the next alert change. | Clear the cache after commit (`DB::afterCommit(...)` in the `saved` hook, or move the `forget` after the transaction). Also cache with a short TTL (for example 30–60 s) as a safety net. Do this before switching the cache to Redis. |
-| 3 | High | Rate limits | `app/Providers/AppServiceProvider.php:111-112` | `register` and `register-cor` are limited per IP: 5 a minute, 20 an hour. The comment in `routes/api.php` already notes that the whole campus can share one IP. | When a class registers together on campus Wi-Fi, everyone after the 5th student in a minute, or the 20th in an hour, gets "Too many COR uploads". | Key the limit by IP plus something per student (the uploaded file hash, or the draft token for `register`), or raise the hourly cap a lot. Keep a per-IP limit only as a high ceiling. |
-| 4 | High | Accounts | `resources/views/pages/login-page.blade.php:63` (`href="#"`); no reset routes; no admin "set password" action | "Forgot password?" goes nowhere. There is no reset flow and the admin cannot set a new password for someone. ~~Email changes are not confirmed, so a typo also locks the user out.~~ **Fixed 2026-11-21:** a new email only replaces the old one after the code sent to it is entered, and a mistyped sign-up email can be fixed on the verify page (docs/registration.md, "Email verification"). ~~The password part is still open.~~ **Fixed 2026-11-21:** "Forgot password?" emails a code to the account's email (verified or not) and never shows whether an account exists; someone who can't open their email goes to the administrator with their school ID (a self-service COR recovery was removed: anyone with a copy of a COR could take over the account); the admin can set a temporary password, which must be changed at the next sign-in. Each ends all sessions and app tokens. See docs/registration.md, "Password recovery", and docs/accounts.md. | A student who forgets their password can only get in again if the admin deletes the account, which also deletes their schedule and places, and they register again. Faculty and staff must be recreated. | Before launch, at least add an admin "Set temporary password" button on the account page (signs out other sessions, like the password change does). A real email reset can come later, once mail is set up. |
-| 5 | Medium | Proxies | `bootstrap/app.php:19` (`trustProxies(at: '*')`) | Every immediate peer is trusted for `X-Forwarded-*`. There is also no trusted-hosts check. The composer audit lists Symfony advisories on forwarded headers and on generated URLs using a host the client picks. | If the server is reachable without the proxy, a client can fake its IP and skip every rate limit, and the sign-in history shows false IPs. Behind two proxies (for example Cloudflare → nginx), every user appears as the CDN's IP and they all share one rate-limit bucket. | Set the real proxy IPs (or Cloudflare's ranges), firewall the origin so only the proxy reaches it, add `trustHosts`, and run `composer update` (#9). |
-| 6 | Medium | Registration (documented decision) | `app/Services/Cor/CorValidator.php` (text checks only; QR not used per `docs/registration.md`) | The COR checks look only at the PDF's text. A hand-made PDF with a classmate's ID and name passes. | Someone registers as another student, and the real student gets "an account already exists". During an emergency the impersonator can tap "I'm safe" in that student's name, so the admin's count is wrong. | Keep the decision for now, but document the risk. Tell the admin to handle "someone used my ID" concerns by deleting that account. Consider checking the QR or the registrar's list later. |
-| 7 | Medium | Privacy | `app/Http/Controllers/Api/RegisterController.php:21` (uses `UploadCorRequest`) | The web flow requires the privacy consent checkbox (`UploadCorWithConsentRequest`). The API does not ask for it. | Students who register from the mobile app have their COR processed without recorded consent (RA 10173). | ~~Use `UploadCorWithConsentRequest` for `POST /api/register/cor` too.~~ **Fixed 2026-11-22:** the API requires `consent`; the app sends `consent=1` after showing the notice (test in `ApiRegistrationTest`). |
-| 8 | Medium | Privacy | `resources/views/pages/register-page.blade.php:41-53`; `partials/site-footer.blade.php:74` | The notice says "We keep only your student ID, name, college and email". The code also keeps the program, "I'm safe" answers (30 days), saved and recent places, last-seen time, push subscriptions and concerns (with no deletion period). The "Privacy & transparency" footer link is `#`. People whose accounts the admin creates never see a notice. | The privacy text does not match what the system stores, which is a problem under RA 10173 if anyone asks. | Rewrite the notice to list everything kept and for how long. Add a real privacy page and link it from the footer and the portal. |
-| 9 | Medium | Dependencies | `composer.lock`, `package.json:30` (`maplibre-gl ^5.24.0`) | 8 PHP advisories (see table 1). maplibre-gl has a critical XSS in `DOM.sanitize()`, but this app never uses MapLibre popups or `setHTML`, so it can't be triggered today. | Mostly theoretical now. The Symfony proxy and Host issues add to #5. | `composer update` to patched laravel/framework and symfony versions, then re-run the tests. Plan the maplibre-gl 6 upgrade separately (it is a breaking major). |
-| 10 | Medium | Privacy | `database/migrations/2026_11_17_160309_create_concerns_table.php:18`; `app/Services/AccountDeletion.php` | Concerns are never deleted, and deleting an account keeps their concerns with the email address (only `user_id` is cleared). `docs/portal.md` lists this as not built. | A deleted student's email and messages stay forever. | Delete resolved concerns after a set time (for example 1 year) with `Prunable`, and blank the email when the account is deleted. |
-| 11 | Medium | Performance | `resources/js/alerts/index.js:90`, `routes/api.php` (`/api/alerts/active`), `.env` `CACHE_STORE=database` | Every open page (guests too) and later the app polls every 15 s. Each poll is a PHP request plus a MySQL cache read. 1,000 open pages is about 67 requests a second. | During a real emergency, when everyone opens the site, a small server slows down just when it matters. | Run php-fpm (never `artisan serve`), size workers for the polling, and move the cache to Redis once #2 is fixed. |
-| 12 | Medium | Config | `config/session.php:172` | `SESSION_SECURE_COOKIE` is not set, so the session cookie is also sent over plain HTTP. `.env` also has `APP_NAME=Laravel`, so the cookie is `laravel_session`. | A session can leak if any page is ever opened over http. | Set `SESSION_SECURE_COOKIE=true` and `APP_NAME=CNAS` in production. |
-| 13 | Low | Rate limits | `app/Providers/AppServiceProvider.php:96` | Login is limited per login + IP only. | One IP can try a common password against many accounts without being slowed. | Add a second per-IP limit (for example 30 a minute) next to the per-account one. |
-| 14 | Low | Map cache | `app/Models/PlacePhoto.php:34`, `app/Models/Panorama.php:46` (`forgetPayload` in `saved`), called inside transactions in `PlacePhotos::add/move` and `PanoramaController::saveAll` | Same before-commit pattern as #2, for `/api/map`. | Rarely, a new photo, a reorder or a 360° photo change doesn't show on the map until the next edit. | Same fix as #2 (`DB::afterCommit`). |
-| 15 | Low | Push | `app/Jobs/SendAlertPush.php:27,38` | One job sends to every subscription in chunks with `$tries = 3`. If it fails part way, the retry sends to everyone again. The default `queue:work --timeout` is 60 s and `DB_QUEUE_RETRY_AFTER` is 90 s. | Some phones buzz twice for one alert, or a very large list times out and later phones get nothing. | Dispatch one job per chunk, run the worker with `--timeout=120`, and set `DB_QUEUE_RETRY_AFTER` above it. |
-| 16 | Low | Uploads | `app/Services/PlacePhotos.php:41` / `PhotoCopies::decode` | Normal photos are checked for type and size (8 MB) but not pixel size. A small PNG can be 20,000 × 20,000 px. | Admin only: such a file crashes the request (out of memory). | Refuse images over, say, 8,000 px on a side (`dimensions:max_width=…,max_height=…`). |
-| 17 | Low | Uploads | `app/Services/Cor/CorExtractor.php:56` | The public COR upload parses any PDF up to 5 MB with no decode memory limit. | A crafted PDF can make that request fail with a 500 error (rate limited, so not a site outage). | `$config->setDecodeMemoryLimit(...)` and a sane PHP `memory_limit`. |
-| 18 | Low | Validation | `app/Http/Requests/Registration/RegistrationRules.php:45` | Registration uses `email`; every other email field uses `email:rfc,strict`. | Some odd addresses are accepted at sign-up but would be refused if the user tries to change them later. | Use `email:rfc,strict` here too. |
-| 19 | Low | Content | `config/cnas.php:18-19` | The fallback contact details are a personal Gmail address and the placeholder phone `+63 900-000-000`. They show in the footer until the admin saves Contact details. | Students see a fake phone number on day one. | Save the real details in Admin > Settings right after deploy. Optionally put the school's office address in the config. |
-| 20 | Low | Error pages | `resources/views/errors/` (does not exist) | Laravel's default error pages are used. With `APP_DEBUG=false` they show no stack trace, which is safe, but they are plain and unbranded. | A student sees a bare "404" or "Page expired" page. | Optional: add `404`, `419`, `500` and `503` views in the site style. |
-| 21 | Low | Images | `resources/js/panorama-map.js:146` (`preload: true`); 360° copies are 4096 px, about 1 MB | Street view preloads neighbouring 4096 px photos. Normal photos are fine (1600 px web copy, 480 px thumbnail). | Several MB of mobile data per walk in street view. | Make a 2048 px copy for phones, or turn off preload on slow connections. |
-| 22 | Low | Indexes | migrations for `users`, `alerts`, `concerns` | No index on `users.role`, `users.created_at`, `alerts.sent_at` or `concerns.created_at`, which are used in where/order. | None at today's size (hundreds or a few thousand rows). | Add them when the tables grow. |
-| 23 | Low | Tests | whole suite | Tests run on SQLite only (the redundant `ExampleTest` was deleted). Nothing tests the before-commit cache gap (#2), API consent (#7) or `DatabaseSeeder`. | A MySQL-only problem would reach production unnoticed. | Run the suite once against a MySQL test database in CI or before each release. Add tests for #2 and #7 when they are fixed. |
+Status: **Fixed** (with the date), **Open**, or **Accepted** (a decision, documented).
 
-Checked and fine (no finding): admin middleware on every `admin.*` route; `ClassSchedulePolicy` on edit, update and delete; scoped bindings for photos; trusted-alert middleware; `Fillable` on every model, with `role`, `verified_at` and `alert_trusted_at` kept out of it; every `POST` form has `@csrf`, with no CSRF exceptions; no `{!! !!}` in Blade; every `innerHTML` is static markup, escaped server HTML or `escapeHtml()`; photo copies are re-encoded by GD (no EXIF or GPS kept); deleting a photo or 360° photo deletes its files; the COR temp file is deleted right after reading; `storage/app/private` is empty; the COR fixtures use fake names and IDs; no `.env`, keys or logs in git; the VAPID private key is only read on the server (only the public key is in `<meta>`); `AdminSeeder` never resets an existing admin's email or password (and has a test); retention for drafts (every 15 min), sign-ins (90 days), "I'm safe" (30 days) and expired tokens is scheduled and tested; GPS position never leaves the phone; recent places are capped at 8; the settings, emergency-contact, term and map caches are cleared on every save; `public/sw.js` caches nothing and uses `skipWaiting` plus `clients.claim`, so a deploy can't leave phones on old code; migrations all have `down()` methods and use no SQLite-only SQL.
+### High
 
-## 3. Missing before production
+| # | Area | What was wrong | Status |
+| --- | --- | --- | --- |
+| 1 | Seeders | `DatabaseSeeder` always created `test@example.com` / `password`, and failed with `--no-dev` (Faker). | **Fixed 2026-11-28.** The test student is only created when `APP_ENV=local`, once. `DatabaseSeeder::PRODUCTION_SEEDERS` lists what production runs. Tests: `Seeders/DatabaseSeederTest`. The checklist still runs the named seeders one by one. |
+| 2 | Alerts, cache | `alerts.current` was cleared before the transaction committed, so a poll in between could cache the old state forever (missed alert, or the alarm after "All clear"). | **Fixed 2026-11-28.** `Alert::forgetCurrent()` clears it with `DB::afterCommit`, and the cache now lives at most 60 s (`CURRENT_CACHE_SECONDS`) as a safety net. Test: `AlertBannerTest::test_a_poll_before_the_commit_does_not_keep_the_old_state_cached` (fails on the old code). |
+| 3 | Rate limits | `register` and `register-cor` allowed 5 a minute and 20 an hour per IP; campus Wi-Fi is one IP. | **Fixed 2026-11-28.** Per student instead: the uploaded COR's hash (`register-cor`) or the registration draft (`register`), 5 a minute and 20 an hour each, plus a per-IP ceiling of 60 a minute (`AppServiceProvider::registrationLimits`). Tests in `RegistrationTest` and `ApiRegistrationTest` (a classmate on the same IP still gets through; the ceiling). |
+| 4 | Accounts | No password recovery. | **Fixed 2026-11-21** (email codes, admin temporary password; registration.md). |
 
-- ~~**Password recovery**~~: built 2026-11-21 (#4). It needs the mail settings and a queue worker in production, like email verification.
-- **A privacy page**, and a notice that matches what is stored (#8), shown to accounts the admin creates too.
-- **Concern retention**, and removing the email when an account is deleted (#10).
-- **Queue worker monitoring**: if the worker dies, no phone gets a push and nothing warns the admin (the status check was removed at your request). At least use Supervisor with autorestart, and look at `failed_jobs`.
-- **Backups**: the MySQL database and `storage/app/public` (photos and 360° photos are not in git).
-- **Mobile app API**: CNAS-mobile v1 (sign-in, registration, email verification, password reset, in-app alerts) is built on the API. "I'm safe" has an API route since 2026-11-22. Phone push (Expo) was added 2026-11-22 (docs/alerts.md, "Phone push"). Still missing: saved places.
+### Medium
+
+| # | Area | File | What is wrong | What could happen | Status and fix |
+| --- | --- | --- | --- | --- | --- |
+| 5 | Proxies | `bootstrap/app.php`, `config/trustedproxy.php` | Every peer was trusted (`trustProxies(at: '*')`), with no trusted-hosts check. | Visitors fake their IP and skip rate limits; or, behind a proxy, everyone shares one bucket. | **Fixed 2026-11-28.** `TRUSTED_PROXIES` in `.env` (empty, `REMOTE_ADDR`, a list, or `*` for local tunnels). System status → "Visitor IP addresses" compares it with what the request shows and names the value to set. `trustHosts()` answers only the `APP_URL` host and its subdomains outside local and tests. Remaining: the Symfony patches in #9. |
+| 24 | Push tokens (new) | `Api\PushTokenController`, limiter `push-tokens` | `POST /api/push-tokens` is public (guests get alerts too). It took any well-formed `ExponentPushToken[…]`, 10 a minute per token and 300 a minute per IP; DELETE took any string; tokens were never pruned. | Someone scripts thousands of fake tokens: every alert then queues extra 100-token batches to Expo, and the first alert after a flood is slower. | **Fixed 2026-11-28.** POST and DELETE: 10 a minute and 60 an hour per phone, 120 a minute per IP; both only take `ExponentPushToken[…]` / `ExpoPushToken[…]`. One IP may add 500 new guest phones a day (`cnas.push_tokens.guest_per_ip_per_day`; known and signed-in phones are always accepted, so campus Wi-Fi keeps working). Guest phones unseen for 60 days are pruned daily. Tests in `DevicePushTokenTest`. The ownership part is #33. |
+| 9 | Dependencies | `composer.lock`, `package.json` | 14 PHP advisories (forwarded headers, generated URLs on another host, mailer TLS); maplibre-gl's critical XSS is in `DOM.sanitize()`, which this app never calls (no popups or `setHTML`). | Mostly theoretical with #5 fixed and `trustHosts` on; the mailer ones matter once mail goes over SMTP. | **PHP fixed 2026-11-28** (table 1; the full suite passed on the new versions before any other change). Open: the maplibre-gl 6 upgrade (breaking major), planned separately. |
+| 25 | Uploads on shared hosting (new) | php.ini on Repohive | PHP's default `upload_max_filesize` is 2 MB. CORs are up to 5 MB, photos 8 MB, 360° photos 40 MB. Only the 360° upload page catches "too large"; elsewhere it is a plain 413 page. | Students with a larger COR can't register; the admin can't add photos. | Open: ask the instructor for the limits in checklist step 3 (`upload_max_filesize=40M`, `post_max_size=50M`, `memory_limit=512M`). Then check System status and one real COR. |
+| 26 | Queue on shared hosting (new) | `routes/console.php`, `config/queue.php` | Push alerts and emails need a queue worker; shared hosting may not allow a 24/7 process. | No push and no email codes at all. | **Mitigated 2026-11-28:** `QUEUE_WORK_FROM_SCHEDULER=true` runs `queue:work --stop-when-empty --max-time=55` from the scheduler every minute (lock expires after 2 minutes). A real worker is still preferred (seconds instead of up to a minute). The admin is now warned when it stops (#34). |
+| 34 | Failed jobs (new) | `SystemStatus` | Nothing told the admin when pushes or emails failed, or when the queue stopped. | A dead worker means no alert reaches a phone, and nobody notices until an emergency. | **Fixed 2026-11-28.** System status → "Background jobs" is red when a job failed in the last 24 hours (count + `php artisan queue:failed`) or the oldest ready job has waited over 5 minutes; the web and app dashboards show a warning while it is red. Counts only, no payloads. The fix text says `queue:flush`, never retry (a retried alert push alerts everyone again). Tests: `Admin/BackgroundJobsStatusTest`. |
+| 6 | Registration (decision) | `Services/Cor/CorValidator.php` | The COR checks look only at the PDF's text, so a hand-made PDF passes. | Someone registers as another student. | Accepted (registration.md). The admin deletes such accounts on "someone used my ID". |
+| 7 | Privacy | `Api\RegisterController` | The API took a COR without the consent checkbox. | App sign-ups without recorded consent. | **Fixed 2026-11-22** (`consent=1` required; `ApiRegistrationTest`). |
+| 8 | Privacy | `register-page`, `partials/site-footer:75` | The notice lists less than is stored; "Privacy & transparency" is `#`. Since 2026-11-23 help requests also keep the person's live position until helped (deleted with the answer after 30 days). | The notice doesn't match the data (RA 10173). | Open. Rewrite the notice (add the help-request location, push tokens, sign-ins) and add a privacy page. |
+| 10 | Privacy | `concerns` | Concerns and replies are never deleted; a deleted account's concerns keep the email. | A deleted student's email and messages stay. | Open (portal.md "Not built yet"). |
+| 11 | Performance | `alerts/index.js`, `/api/alerts/active` | Every open page and the app poll every 15 s. | On a small shared host, a real emergency is exactly when everyone opens the site. | Open. The cache now rebuilds at most once a minute, which costs nothing. Ask Repohive how many PHP workers the plan has; Redis later. |
+| 12 | Config | `config/session.php` | `SESSION_SECURE_COOKIE` unset, `APP_NAME=Laravel`. | Cookie over http. | **Fixed 2026-11-28** in `.env.example` (`#prod`: `SESSION_SECURE_COOKIE=true`, `APP_NAME=CNAS`; the local part is `CNAS` too). |
+
+### Low
+
+| # | Area | What is wrong | Status and fix |
+| --- | --- | --- | --- |
+| 13 | Rate limits | Login is limited per login + IP only. | Open: add a per-IP cap (about 30 a minute). |
+| 14 | Map cache | Same before-commit pattern as #2 for `/api/map`. | **Fixed 2026-11-28** (`CampusMap::forgetPayload` uses `DB::afterCommit`). |
+| 15 | Push | `SendAlertPush` (browsers) sends every subscription in one job with 3 tries, so a retry re-sends to all. | Partly fixed: phone push is one job per 100 tokens since 2026-11-22. Browsers still one job. Run the worker with `--timeout=120`, `DB_QUEUE_RETRY_AFTER=180` (both in the checklist). |
+| 16 | Uploads | Normal photos have no pixel limit (360° photos do). | Open: `dimensions:max_width=8000,max_height=8000` on `StorePlacePhotosRequest`. Admin only. |
+| 17 | Uploads | The public COR parser has no decode memory limit. | Open: `$config->setDecodeMemoryLimit(...)` in `CorExtractor`. Rate limited. |
+| 18 | Validation | Registration uses `email`, the rest `email:rfc,strict`. | Open. |
+| 19 | Content | Fallback contact details are a personal Gmail and `+63 900-000-000`. | Open: fill Contact details right after deploy (checklist 4.2). |
+| 20 | Error pages | Laravel's default 404/419/500/503 pages. | Open (optional). |
+| 21 | Images | Street view preloads 4096 px photos. | Open. |
+| 22 | Indexes | No index on `users.role`, `users.created_at`, `alerts.sent_at`, `concerns.created_at`. | Open; fine at today's size. |
+| 23 | Tests | SQLite only. | Partly fixed: #2, #7 and the seeder now have tests. Run the suite on MySQL once before a release. |
+| 27 | Admin API (new) | Most `/api/admin/*` routes and `POST /api/alerts` had no rate limit. The API also doesn't stop someone with a temporary password (`must_change_password`) the way the web portal does. | **Fixed 2026-11-28.** Every admin API route (`/api/admin/*`, alert send/edit/end/"Who is safe", the help queue) has `throttle:admin-api`, per account and per route: reads 120 a minute / 3000 an hour, changes 30 / 300, and sending an alert, deleting an account or setting a temporary password 5 / 30 (`AdminApiRateLimitTest` fails if a new admin API route lacks it). A temporary password now blocks every authenticated API route with 403 `password_change_required` except `/api/me`, `/api/logout`, the password change and "I'm safe" / "I need help"; the app shows a "Set a new password" screen right after sign-in (`ApiTemporaryPasswordTest`). |
+| 33 | Push token ownership (new) | `PushTokenController`, `DevicePushToken::isHeldByAnotherAccount` | Anyone who learned a phone's Expo token could link it to their own account (getting that person's help updates, or admin reports on an admin's phone) or delete it (turning their alerts off). | Silent loss of alerts on one phone. | **Fixed 2026-11-28.** The phone remembers the app session that linked it (`personal_access_token_id`). While that session lives, only the same account may relink or delete it, or its `/api/logout` unlink it; a guest or another account gets a normal-looking 200/204 and nothing changes. Once the session ends (sign-out, expiry, password change) the link no longer protects it, so a phone signed out offline isn't stuck. Tests in `DevicePushTokenTest` (take-over, delete, sign out then someone else, reinstall, ended and expired sessions). |
+| 28 | Download link (new) | Settings → Mobile app accepts any `https://` link (admin only, logged with the admin id). A private GitHub repository's release files need a sign-in, Google Drive shows a virus-scan page for big files, and EAS links expire. | Accepted: CNAS-mobile/README.md says which links work. Check the link on a phone after every change. |
+| 29 | jsqr (new) | `jsqr` 1.4.0 (approved 2026-11-26) was last published in 2018. No known advisories; it only reads camera frames in the browser, only where `BarcodeDetector` is missing (iPhone), in a lazy chunk. | Accepted. Replace it if an advisory appears. |
+| 30 | Deploys (new) | After an auto-deploy the cached routes and config are the old ones until `php artisan optimize` runs, so a new page 404s, and a new migration isn't applied. | Accepted: checklist section 5 runs them straight after each deploy. |
+| 31 | Web root (new) | If the domain pointed at `public_html` the whole repository, `.env` and `CNAS-mobile` would be served. | **Fixed 2026-11-28:** `.htaccess` in the repository root and in `CNAS-web` deny everything (Apache 2.4 and 2.2 syntax); `public/.htaccess` allows the site again and refuses dotfiles except `/.well-known`. This needs Apache or LiteSpeed (nginx ignores `.htaccess`), so the checklist (2.2) checks `/.env` gives 403/404. |
+| 32 | Host name (new) | `trustHosts()` refuses any Host that isn't the `APP_URL` host or a subdomain. | Accepted: a wrong `APP_URL` makes every page "Invalid host" (400), which shows at once. Keep `APP_URL=https://tcc-mapsafe.online`. |
+
+**Checked on 2026-11-28 and fine (new features):**
+- **Admin and portal API authorization:** every `/api/admin/*` route has `auth:sanctum` and `EnsureUserIsAdmin`, and its form requests check `isAdmin()` again. Alert management needs `EnsureUserCanSendAlerts`; editing an alert, the "Who is safe" view and the help queue are admin only, the help routes use `scopeBindings` (a check must belong to its alert). Portal routes need the student, faculty or staff role; schedule changes go through `ClassSchedulePolicy`. Account changes go through `AccountAdministration` (admins can't be edited or deleted there). Each area has 403 tests (`Api/Admin*ApiTest`, `AlertManagementApiTest`, `HelpRequestTest`, `PlacesApiTest`, `ScheduleApiTest`).
+- **Help requests:** answer and ping only during an active emergency (409 otherwise), 10 and 12 a minute; accuracy capped at 5000 m; position deleted with the answer after 30 days; the admin sees it, nobody else.
+- **QR codes:** the SVG is generated on the server from `APP_URL` and a place id (no user text in it), printed with `{!! !!}` like the app download QR, which is drawn from the admin's link. No external QR service. The QR scanner only accepts this site's `/navigate?from=`.
+- **Toasts:** flash text goes through Blade escaping and `textContent`; never over the alarm takeover.
+- **Facing navigation:** compass and GPS stay on the phone; nothing new is sent to the server.
+- **Phone push:** Expo receipts delete dead tokens; `EXPO_ACCESS_TOKEN` is only read on the server; phone push for admin reports only goes to tokens linked to admin accounts.
+- **Raw Blade output (`{!! !!}`):** only the two QR SVGs and the plain-text part of the concern reply email (text, not HTML).
+- **Secrets:** no `.env`, Firebase file or keystore is tracked (`CNAS-mobile/.gitignore`, `.easignore`). `.env.example` has placeholders only.
+
+Still fine from 2026-11-18 (rechecked where touched): admin middleware on every `admin.*` web route; `@csrf` on every form with no exceptions; `Fillable` on every model with `role`, `verified_at`, `email_verified_at`, `alert_trusted_at` and `must_change_password` kept out; photos re-encoded by GD (no EXIF/GPS); COR temp files deleted right after reading; retention jobs scheduled and tested; `AdminSeeder` never resets an admin; `public/sw.js` caches nothing.
+
+## 3. Missing before or soon after launch
+
+- **The instructor's settings** (checklist step 3): web root, the `deploy` branch, queue worker or cron, php.ini limits, outgoing SMTP, the Resend DNS records later, proxy details, symlinks.
+- **Run the new migration** on the server (`php artisan migrate --force`, checklist 1.5 and 5): `2026_11_28_153825` adds `device_push_tokens.personal_access_token_id`.
+- **Backups:** the database (`mysqldump`, checklist 6.1) and `storage/app/public` (photos are not in git). Ask whether Repohive backs up both.
+- **A privacy page** and a notice that matches what is stored (#8), shown to admin-created accounts too.
+- **Concern retention** (#10).
 - **Branded error pages** (optional, #20).
 
-## 4. Deployment checklist (in order)
+## 4. Deployment
 
-**Server**
-1. PHP 8.3 with `gd`, `exif`, `openssl`, `pdo_mysql`, `mbstring`, `intl`, `bcmath` (`gmp` optional, makes push faster). MySQL 8. nginx or Apache with HTTPS.
-2. php.ini: `upload_max_filesize=40M`, `post_max_size=50M` (360° photos are up to 40 MB; six normal photos are up to 48 MB), `memory_limit=512M`. nginx: `client_max_body_size 50m`.
-3. Only the proxy may reach the app. Set the real proxy IPs in `bootstrap/app.php` (#5).
-
-**Code**
-4. `composer install --no-dev --optimize-autoloader`
-5. `npm ci && npm run build`
-
-**.env (production values)**
-```
-APP_NAME=CNAS
-APP_ENV=production
-APP_KEY=            # php artisan key:generate once, then never change it
-APP_DEBUG=false
-APP_URL=https://your-domain        # push links and icons use this
-LOG_CHANNEL=stack
-LOG_STACK=daily
-LOG_LEVEL=info                      # COR rejections are logged at info
-LOG_DAILY_DAYS=14
-
-DB_CONNECTION=mysql
-DB_HOST=…  DB_PORT=3306  DB_DATABASE=cnas
-DB_USERNAME=cnas_app                # not root
-DB_PASSWORD=…                       # strong
-
-SESSION_DRIVER=database
-SESSION_LIFETIME=120
-SESSION_SECURE_COOKIE=true
-SESSION_SAME_SITE=lax
-SESSION_ENCRYPT=false
-
-CACHE_STORE=database                # keep until finding #2 is fixed, then redis
-QUEUE_CONNECTION=database
-DB_QUEUE_RETRY_AFTER=180            # must be above the worker --timeout
-FILESYSTEM_DISK=local               # photos use the public disk explicitly
-MAIL_MAILER=failover                # verification codes are emailed (queued): MAIL_* (Hostinger) first, then MAIL_FALLBACK_* (Gmail); see .env.example
-BCRYPT_ROUNDS=12
-
-VAPID_SUBJECT=mailto:<admin address>
-VAPID_PUBLIC_KEY=…                  # php artisan webpush:vapid once; never change
-VAPID_PRIVATE_KEY=…
-
-ADMIN_USERNAME=…  ADMIN_EMAIL=…  ADMIN_PASSWORD=…   # strong; remove ADMIN_PASSWORD after the first seed
-```
-`SANCTUM_STATEFUL_DOMAINS` is not needed: the app uses bearer tokens, which expire after 30 days (`config/sanctum.php`). CORS uses Laravel's default (`api/*`, any origin, no credentials), which is fine for tokens. `config/cnas.php` has no `.env` values, only the fallback contact details (#19).
-
-**Database and files**
-6. `php artisan migrate --force`
-7. Seed only these, never plain `db:seed`:
-   `php artisan db:seed --class=CollegeSeeder --force`, then `ProgramSeeder`, `AcademicTermSeeder` (check it sets the right current term), `AdminSeeder`, `CampusMapSeeder`, `EmergencyContactSeeder`.
-8. `php artisan storage:link`
-9. Copy `storage/app/public/panoramas` and `place-photos` from the dev machine if you want the existing photos (the database rows point to them).
-10. `php artisan optimize`
-
-**Processes**
-11. Supervisor: `php artisan queue:work --tries=3 --timeout=120`, with autorestart.
-12. Cron: `* * * * * cd /path/to/CNAS-web && php artisan schedule:run >> /dev/null 2>&1`. Without it, drafts, sign-in history and "I'm safe" answers are never deleted.
-
-**After the first deploy**
-13. Sign in as admin, change the password, fill in Contact details and Emergency contacts, and open Settings > System status (push keys and HTTPS should both be OK).
-14. Check Admin > Academic terms has the right current term, and Admin > Map data shows the map.
-15. Turn on alerts on one phone, send a **drill** at advisory level, and confirm the banner and the push arrive and that "All clear" ends it.
-
-**Every later deploy**
-16. `php artisan down` → pull → `composer install --no-dev -o` → `npm ci && npm run build` → `php artisan migrate --force` → `php artisan optimize` → `php artisan queue:restart` → `php artisan up`.
+The deployment steps (first setup, the web root, the message for the instructor, the smoke test, every later update
+and rollback) are in **[deploy-checklist.md](deploy-checklist.md)**. The production `.env` is the `#prod` section of
+`.env.example`, with every key the app reads and placeholders only.
 
 ## 5. What I could not check, and why
 
-- **Migrations from scratch on MySQL, and their `down()`**: you asked for no `migrate:fresh` or rollback, so I didn't run them. Your dev MySQL database shows all 33 migrations have run (`migrate:status`), and I read every `down()` by eye. The tests only use SQLite.
-- **Real phones, push delivery, HTTPS and the proxy**: there is no production server yet, and I don't know the hosting setup (one proxy or two, CDN or not). That decides finding #5.
-- **CNAS-mobile**: it only has `src/app/index.tsx` and `_layout.tsx` (the Expo template), so I reviewed the API from the server side only.
-- **Load**: no load test. The polling numbers in #11 are estimates.
-- **Size of the `/api/map` response**: measuring it would have written to the cache table, so I didn't.
-- **Real CORs**: only the anonymised fixtures were checked.
-- **One side effect to report**: to test `php artisan optimize` I ran `php artisan optimize:clear` afterwards to leave no cached config behind. That command also flushes the application cache, and with `CACHE_STORE=database` it deleted the rows in the dev database's `cache` table (map payload, contact details, current term, rate-limit counters). They rebuild on the next request. Nothing else in the database was touched.
+- **Repohive itself:** the proxy (if any), whether the web terminal keeps the folder, Node, cron, a 24/7 process,
+  symlinks, php.ini and outgoing SMTP. That is why `TRUSTED_PROXIES` is configurable, System status reports the proxy,
+  and the queue has a cron fallback. The checklist checks each one on the server.
+- **The `.htaccess` files on the real server:** written for Apache 2.4 and 2.2 (LiteSpeed reads both). Not tested on
+  Repohive; the checklist's `curl` steps (2.2) are the test.
+- **The GitHub Action:** written, not run (it runs on the first push to `main`). Check the Actions tab after the push.
+- **Real phones and push on the live site, HTTPS, Gmail delivery:** need the deployed site (checklist section 4).
+- **The beta note on screen:** covered by feature tests (web) and the TypeScript check (app); not looked at in a
+  browser or on a phone.
+- **Migrations on MySQL from scratch:** not run here (the tests use SQLite); the first `migrate --force` on Repohive is
+  the check. Back up first on later deploys.
+- **Load:** no load test (#11).
+
+## 6. Changed on 2026-11-28
+
+- `database/seeders/DatabaseSeeder.php`: test student only on a local machine; `PRODUCTION_SEEDERS` (#1).
+- `app/Models/Alert.php`, `app/Services/CampusMap.php`: caches cleared after commit; alert cache 60 s at most (#2, #14).
+- `app/Providers/AppServiceProvider.php`, `Auth\RegisterController::DRAFT_TOKEN` (now public): per-student registration limits (#3).
+- `config/trustedproxy.php` (new), `bootstrap/app.php` (`trustHosts()`), `SystemStatus::proxy` (new check) (#5).
+- `config/queue.php` (`work_from_scheduler`), `routes/console.php`: queue from the scheduler (#26).
+- `.htaccess` (repository root, new), `CNAS-web/.htaccess` (new), `public/.htaccess` (allow + dotfiles) (#31).
+- Settings → Directions and the beta note: `DirectionsBetaNote`, `Admin\DirectionsController`, `UpdateDirectionsRequest`, `admin/settings-page`, `pages/navigate-page`, `Api\MapController` (`meta.beta_note`), the app's `campus-map.ts`, `plan-panels.tsx`, `navigate-screen.tsx`.
+- `.env.example`: the `#prod` production section.
+- `.github/workflows/deploy-branch.yml` (new): builds `public/build` into the `deploy` branch.
+- Later the same day: `composer.lock` (#9); `PushTokenController`, `DevicePushToken` (`Prunable`), `config/cnas.php` (`push_tokens`), the `push-tokens` limiter and the daily prune in `routes/console.php` (#24); the `admin-api` limiter and `throttle:admin-api` on the admin groups in `routes/api.php` (#27).
+- Last round: `EnsurePasswordIsChanged` (API answer with `code`) on the `auth:sanctum` group in `routes/api.php`, the app's `set-password.tsx`, `ChangePasswordScreen` (`forced`), `_layout.tsx` (#27); migration `2026_11_28_153825`, `DevicePushToken::isHeldByAnotherAccount`, `PushTokenController`, `AuthController::logout` (#33); `SystemStatus::backgroundJobs`, both dashboard controllers, `admin/dashboard-page`, the app's `JobsWarningCard` (#34).
+- Docs: `deploy-checklist.md` (new), this file, settings.md, navigation.md, alerts.md, registration.md, the root README, CNAS-mobile/README.md ("Preview build for the live site").
+
+## 7. Accepted risks
+
+Taken on purpose for launch. Each is written down so nobody mistakes it for an oversight; revisit any of them if what
+makes it acceptable changes.
+
+| # | Risk | Why it is acceptable |
+| --- | --- | --- |
+| 6 | The COR is checked by its text only, so a hand-made PDF passes (registration.md). | The registrar has no API to check against, and the QR was decided against; a wrong account is found through "someone used my ID" concerns and deleted, and nothing in CNAS gives a student more than their own portal. |
+| 9 | maplibre-gl ≤ 6.4.0 has an XSS in `DOM.sanitize()`. | CNAS never calls it (no MapLibre popups, no `setHTML`), so it can't be triggered; it goes away with the planned maplibre-gl 6 upgrade, a breaking major that needs its own testing. |
+| 13 | Sign-in is limited per account + IP, not per IP alone. | Each account still gets 5 tries a minute; a per-IP cap would lock out the whole campus Wi-Fi at once. |
+| 15 | Browser push is one job, so a retry re-sends to every browser. | A rare partial failure means some browsers get the alert twice, never zero times; phone push is already batched. |
+| 16 | Normal photos have no pixel limit. | Only the admin uploads them; the worst case is that one upload fails. |
+| 17 | The public COR parser has no decode memory limit. | Uploads are 5 MB at most and rate limited per student and per IP; the worst case is a 500 for that one request. |
+| 18 | Registration takes `email`, not `email:rfc,strict`. | It only lets a few odd but deliverable addresses through, and the address must still receive the code. |
+| 19 | The footer shows fallback contact details until the admin saves real ones. | The admin fills them in during the smoke test (checklist 4.2), before anyone is told about the site. |
+| 20 | Laravel's plain error pages. | They show no details with `APP_DEBUG=false`; only the look is plain. |
+| 21 | Street view preloads 4096 px photos. | Only for people who open street view; mobile data cost, not a safety or privacy issue. |
+| 22 | Missing indexes on a few columns. | Tables hold hundreds to a few thousand rows; add them when they grow. |
+| 23 | Tests run on SQLite only. | Migrations use no SQLite-only SQL; the first `migrate --force` on MySQL is the check, with a backup before later ones. |
+| 27 | The admin API throttle runs before the admin check. | A non-admin only uses up a bucket keyed to their own account and is still refused with 403. |
+| 28 | The APK link can be any `https://` address. | Only the admin sets it, every change is logged with the admin's id, and CNAS-mobile/README.md says which links work. |
+| 29 | `jsqr` hasn't been published since 2018. | No known advisories; it only decodes camera frames in the browser, and only on phones without `BarcodeDetector`. |
+| 30 | After an auto-deploy, cached routes are stale until `php artisan optimize`. | The checklist runs it straight after every deploy; the worst case is a 404 on a new page for those minutes. |
+| 32 | A wrong `APP_URL` makes every page "Invalid host". | It fails loudly at once, during setup, not silently later. |
+| 33 | A phone linked by a session that is still valid (for example after an offline sign-out or a reinstall that kept the same Expo token) can't be linked by another person for up to 30 days. | That phone still gets every campus alert as before; only that person's own help updates go to the earlier account. It clears by itself when that session expires, or at once when the earlier person signs out from that phone or changes their password. |

@@ -15,8 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Trust tunnels like ngrok so asset URLs use https.
-        $middleware->trustProxies(at: '*');
+        // Which proxies may give the visitor's IP address and https: TRUSTED_PROXIES in .env (config/trustedproxy.php).
+        // Outside local and tests, only the APP_URL host (and its subdomains) is answered, so a request with a made-up
+        // Host header can't make links or emails point at another site.
+        $middleware->trustHosts();
 
         // "Active now" on the admin dashboard: signed-in web and app requests update users.last_seen_at.
         $middleware->web(append: [TrackLastSeen::class]);

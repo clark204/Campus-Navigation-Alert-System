@@ -1,3 +1,19 @@
+# The web root. The folders above it (CNAS-web and the repository) deny everything in their own .htaccess; this
+# allows the site again here. Keep it: on hosts where those files apply to this folder too, the site would be 403.
+<IfModule mod_authz_core.c>
+    Require all granted
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+</IfModule>
+
+# Never serve dotfiles (.env, .git) even if one ends up in here. /.well-known stays open for HTTPS certificates.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

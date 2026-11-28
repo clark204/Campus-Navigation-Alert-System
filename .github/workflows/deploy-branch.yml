@@ -1,0 +1,62 @@
+# Builds the website's front end (CNAS-web/public/build, which is gitignored) on every push to main and publishes
+# main plus that build as the `deploy` branch. Point Repohive's auto-deploy at `deploy` instead of `main`, and the
+# server never needs Node. See CNAS-web/docs/deploy-checklist.md ("Front-end assets").
+#
+# `deploy` only ever moves forward (each run is a merge of main plus one build commit), so the server's `git pull`
+# never needs a force. Don't commit to `deploy` by hand: the next run would carry it along.
+name: Build deploy branch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-branch
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: CNAS-web/package-lock.json
+
+      - name: Check the JS tests and build the front end
+        working-directory: CNAS-web
+        run: |
+          npm ci
+          npm run test:js
+          npm run build
+
+      - name: Publish main + the build as the deploy branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          mv CNAS-web/public/build "$RUNNER_TEMP/build"
+
+          if git ls-remote --exit-code --heads origin deploy > /dev/null; then
+            git fetch origin deploy
+            git checkout -B deploy origin/deploy
+            # main never touches public/build, so this merge has no conflicts.
+            git merge --no-ff --no-edit -m "Merge main ${GITHUB_SHA::7} into deploy" "$GITHUB_SHA"
+          else
+            git checkout -B deploy "$GITHUB_SHA"
+          fi
+
+          git rm -r -q --cached --ignore-unmatch CNAS-web/public/build
+          rm -rf CNAS-web/public/build
+          mv "$RUNNER_TEMP/build" CNAS-web/public/build
+          git add -f CNAS-web/public/build
+          git commit -q -m "Front-end build for ${GITHUB_SHA::7}" || echo "Build unchanged"
+          git push origin deploy

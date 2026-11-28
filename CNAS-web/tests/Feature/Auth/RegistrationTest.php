@@ -293,14 +293,19 @@ class RegistrationTest extends TestCase
         $this->assertSame(1, User::count());
     }
 
-    public function test_cor_uploads_are_rate_limited(): void
+    public function test_cor_uploads_are_rate_limited_per_file(): void
     {
         foreach (range(1, 5) as $attempt) {
-            $this->uploadCor(UploadedFile::fake()->image('cor.jpg'));
+            $this->uploadCor(UploadedFile::fake()->createWithContent('cor.pdf', 'the same file'));
         }
 
-        $this->uploadCor()->assertSessionHasErrors(['form' => 'Too many COR uploads. Please try again in 60 seconds.']);
+        $this->uploadCor(UploadedFile::fake()->createWithContent('cor.pdf', 'the same file'))
+            ->assertSessionHasErrors(['form' => 'Too many COR uploads. Please try again in 60 seconds.']);
         $this->assertSame(0, RegistrationDraft::count());
+
+        // A classmate on the same campus Wi-Fi (one IP address) still gets through.
+        $this->uploadCor()->assertSessionHasNoErrors();
+        $this->assertSame(1, RegistrationDraft::count());
     }
 
     public function test_account_creation_is_rate_limited(): void

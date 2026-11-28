@@ -17,6 +17,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Queue Worker From The Scheduler (CNAS)
+    |--------------------------------------------------------------------------
+    |
+    | For a host that allows cron but no worker running 24/7: every minute the
+    | scheduler runs "queue:work --stop-when-empty --max-time=55", so alert
+    | pushes and emails still go out within about a minute. A real worker
+    | (Supervisor or the host's process manager) is better: leave this false
+    | when one runs. See docs/deploy-checklist.md.
+    |
+    */
+
+    'work_from_scheduler' => (bool) env('QUEUE_WORK_FROM_SCHEDULER', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Queue Connections
     |--------------------------------------------------------------------------
     |

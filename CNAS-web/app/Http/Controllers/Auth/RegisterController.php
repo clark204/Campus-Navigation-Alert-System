@@ -26,7 +26,7 @@ use Illuminate\View\View;
  */
 class RegisterController extends Controller
 {
-    private const DRAFT_TOKEN = 'registration.draft_token';
+    public const DRAFT_TOKEN = 'registration.draft_token';
 
     public function __construct(private RegistrationService $registrations) {}
 

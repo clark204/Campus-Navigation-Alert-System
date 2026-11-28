@@ -9,6 +9,7 @@ use App\Models\AcademicTerm;
 use App\Models\College;
 use App\Models\RegistrationDraft;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Database\Seeders\CollegeSeeder;
 use Database\Seeders\ProgramSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -416,23 +417,36 @@ class ApiRegistrationTest extends TestCase
             ->assertJsonValidationErrors(['student_id' => 'An account already exists for this student ID.']);
     }
 
-    public function test_cor_uploads_are_rate_limited(): void
+    public function test_cor_uploads_are_rate_limited_per_file(): void
     {
         foreach (range(1, 5) as $attempt) {
-            $this->uploadCor(UploadedFile::fake()->image('cor.png'))->assertUnprocessable();
+            $this->uploadCor(UploadedFile::fake()->createWithContent('cor.pdf', 'the same file'))->assertUnprocessable();
         }
 
-        $this->uploadCor()
+        $this->uploadCor(UploadedFile::fake()->createWithContent('cor.pdf', 'the same file'))
             ->assertTooManyRequests()
             ->assertJsonPath('message', 'Too many COR uploads. Please try again in 60 seconds.');
+
+        // A classmate on the same campus Wi-Fi (one IP address) still gets through.
+        $this->uploadCor()->assertOk();
     }
 
-    public function test_account_creation_is_rate_limited(): void
+    public function test_one_ip_address_has_a_ceiling_for_cor_uploads(): void
     {
-        foreach (range(1, 5) as $attempt) {
-            $this->postJson(route('api.register'), [])->assertUnprocessable();
+        foreach (range(1, AppServiceProvider::REGISTRATION_PER_IP_PER_MINUTE) as $attempt) {
+            $this->uploadCor(UploadedFile::fake()->createWithContent('cor.pdf', "file {$attempt}"))->assertUnprocessable();
         }
 
-        $this->postJson(route('api.register'), [])->assertTooManyRequests();
+        $this->uploadCor()->assertTooManyRequests();
+    }
+
+    public function test_account_creation_is_rate_limited_per_draft(): void
+    {
+        foreach (range(1, 5) as $attempt) {
+            $this->postJson(route('api.register'), ['draft_token' => 'draft-a'])->assertUnprocessable();
+        }
+
+        $this->postJson(route('api.register'), ['draft_token' => 'draft-a'])->assertTooManyRequests();
+        $this->postJson(route('api.register'), ['draft_token' => 'draft-b'])->assertUnprocessable();
     }
 }

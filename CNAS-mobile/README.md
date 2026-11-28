@@ -236,7 +236,7 @@ You need an Expo account (free) and a Google account for Firebase. Run every com
 - **Start:** `npx expo start` in `CNAS-mobile`. With `expo-dev-client` installed it targets the development build. Open the "CNAS" app on the phone (the development build, not Expo Go) and pick the server, or scan the QR code. JS changes reload as usual.
 - **Rebuild** (step 5) only after changing `app.json`, `app.config.js`, a config plugin or a package with native code.
 - **Expo Go instead:** `npx expo start --go`.
-- **Demo APK:** `npx eas-cli@latest build --profile preview --platform android` makes a standalone app with no PC needed. It talks to `https://tcc-mapsafe.online` (`eas.json`), so that site needs this push code, the migration and a queue worker.
+- **Demo APK:** see "Preview build for the live site" below.
 
 ### Test list (development build, signed in on the phone)
 
@@ -251,6 +251,67 @@ You need an Expo account (free) and a Google account for Firebase. Run every com
 9. **Second phone marks safe:** sign in with the same account on another phone or on the website, send an emergency, and tap "I'm safe" there. Within 15 s the first phone's button shows "Marked safe".
 10. **Permission said no:** on a fresh install, answer "Not now" or "Don't allow". Home shows "Turn on alerts". Tapping it asks again, or opens the phone's settings once Android stops asking.
 11. **Expo Go still works:** `npx expo start --go`. The app runs, and the console says push is skipped.
+
+## Preview build for the live site
+
+The preview APK is the app people install: a standalone build (no PC, no Metro) that talks to
+`https://tcc-mapsafe.online`. Build it after the website is deployed (`CNAS-web/docs/deploy-checklist.md`).
+
+### 1. Check it points at the live site, with push
+
+- `eas.json` → `build.preview.env.EXPO_PUBLIC_API_URL` is `https://tcc-mapsafe.online` (no `/api`, no trailing
+  slash). `src/lib/config.ts` falls back to the same address if it is ever empty.
+- Your local `.env` is not used: `.easignore` leaves it out of the upload. But a variable on expo.dev can still
+  clash, so check there is no other `EXPO_PUBLIC_API_URL` for the preview environment:
+  `npx eas-cli@latest env:list --environment preview`
+  It should list `GOOGLE_SERVICES_JSON` (type file) and nothing pointing at a LAN address or a tunnel.
+- Push needs, once (see "Push alerts", "What you do once"): `GOOGLE_SERVICES_JSON` for `--environment preview`
+  (step 3) and the FCM V1 key on expo.dev (step 4). Without them the build works but no phone gets a push.
+- The live site needs the queue worker or the cron fallback (deploy checklist, 1.11), or pushes wait in the queue.
+
+### 2. Build
+
+In `CNAS-mobile`:
+
+```bash
+npx eas-cli@latest build --profile preview --platform android
+```
+
+It builds in the cloud (10 to 20 minutes) and ends with a link to the `.apk`. In the build log on expo.dev, the
+"Environment variables" step should list `EXPO_PUBLIC_API_URL` from the "preview" build profile.
+
+Before each new release, raise `expo.version` in `app.json` (for example `1.0.0` → `1.0.1`). The Android build number
+is kept on expo.dev (`appVersionSource: remote`). Android installs a new APK over the old one only when it is signed
+with the same key, which EAS keeps for you: always build with this same Expo project.
+
+### 3. Check the APK on a phone
+
+1. Download the APK from the build page on an Android phone and install it (allow "Install unknown apps").
+2. Turn off Wi-Fi (mobile data only), open CNAS: the map loads and Navigate shows the "BETA" note. That data came
+   from the live site.
+3. Sign in with a real account, allow notifications, then send a DRILL from the website (deploy checklist, section 4).
+   The phone rings with the drill sound, and the website's Settings → System status counts one more phone.
+
+### 4. Publish the APK and put the link on the site
+
+The link must be a direct `https://` download that works for anyone, without signing in.
+
+- **Public GitHub repository: a GitHub Release.** Download the `.apk` from the EAS build page, rename it
+  `cnas-1.0.0.apk`, then on GitHub: Releases → Draft a new release → tag `app-v1.0.0` → attach the APK → Publish.
+  Right-click the APK under Assets → Copy link
+  (`https://github.com/<owner>/<repo>/releases/download/app-v1.0.0/cnas-1.0.0.apk`).
+- **Private repository: Google Drive** (a private repo's release files need a GitHub sign-in). Upload the APK, Share
+  → General access: "Anyone with the link". Copy the file ID from the share link (`…/file/d/<ID>/view`) and use
+  `https://drive.google.com/uc?export=download&id=<ID>`. Drive shows a "can't scan for viruses" page for big files,
+  so open the link once on a phone and check it still downloads.
+- Don't use the EAS build page link: it expires and asks for an Expo sign-in.
+
+Then on the website, as admin: **Settings → Mobile app** → paste the link into "APK download link", type the version
+(`1.0.0`), switch on Show "Get the CNAS app", Save. Check on an Android phone that the landing page offers the
+download and that the file installs; on a computer the footer link shows the QR code.
+
+For an update: build, publish a new release (or replace the Drive file), paste the new link and version, Save.
+People get the new APK the next time they tap the link; installed apps don't update by themselves.
 
 ## Code
 

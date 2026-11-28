@@ -67,6 +67,9 @@ class Alert extends Model
 
     private const CURRENT_CACHE_KEY = 'alerts.current';
 
+    /** How long the banner cache is kept: a safety net, so a missed clear can never last longer than this. */
+    public const CURRENT_CACHE_SECONDS = 60;
+
     /**
      * @return array<string, string>
      */
@@ -89,18 +92,28 @@ class Alert extends Model
 
     protected static function booted(): void
     {
-        static::saved(fn () => Cache::forget(self::CURRENT_CACHE_KEY));
-        static::deleted(fn () => Cache::forget(self::CURRENT_CACHE_KEY));
+        static::saved(fn () => self::forgetCurrent());
+        static::deleted(fn () => self::forgetCurrent());
+    }
+
+    /**
+     * Clear the banner cache once the change is committed (at once outside a transaction). Clearing it before the
+     * commit let a poll in between cache the old state again, so open pages could miss a new alert or keep the alarm
+     * after "All clear" (deploy-review #2).
+     */
+    public static function forgetCurrent(): void
+    {
+        DB::afterCommit(fn () => Cache::forget(self::CURRENT_CACHE_KEY));
     }
 
     /**
      * What the banner shows: the active alert, or the last one resolved in the past ALL_CLEAR_MINUTES. Every page
-     * and the app poll this, so it is cached until an alert changes.
+     * and the app poll this, so it is cached until an alert changes (and at most CURRENT_CACHE_SECONDS).
      */
     public static function current(): ?self
     {
         // Raw attributes, not the model: the cache refuses to unserialize objects (cache.serializable_classes).
-        $attributes = Cache::rememberForever(self::CURRENT_CACHE_KEY, fn () => (
+        $attributes = Cache::remember(self::CURRENT_CACHE_KEY, self::CURRENT_CACHE_SECONDS, fn () => (
             static::active()->latest('sent_at')->first()
             ?? static::where('status', AlertStatus::Resolved)->latest('resolved_at')->first()
         )?->getAttributes() ?? []);

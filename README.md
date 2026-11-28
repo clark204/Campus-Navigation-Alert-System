@@ -290,17 +290,25 @@ npx tsc --noEmit              # TypeScript
 
 ## Deployment
 
-The full checklist (server, `.env`, build, first run) is in
-[CNAS-web/docs/deploy-review.md](CNAS-web/docs/deploy-review.md), section 4. In short:
+The live site is https://tcc-mapsafe.online on Repohive Cloud (shared hosting, auto-deploy from GitHub into
+`public_html`). The step-by-step commands are in
+[CNAS-web/docs/deploy-checklist.md](CNAS-web/docs/deploy-checklist.md); the risks and why each step exists are in
+[CNAS-web/docs/deploy-review.md](CNAS-web/docs/deploy-review.md). In short:
 
 - PHP 8.3, MySQL 8 and HTTPS. Push notifications and the service worker need HTTPS.
-- `composer install --no-dev --optimize-autoloader`, `npm ci && npm run build`, `php artisan migrate --force`.
-- **A queue worker must run 24/7** (Supervisor or the host's process manager). Without it, no push alert or email
-  is sent. Restart it after each deploy with `php artisan queue:restart`.
+- The domain points at `CNAS-web/public`. The `.htaccess` files in the repository root and in `CNAS-web` deny
+  everything, so a wrong document root shows 403, never the code or `.env`.
+- `.env` comes from the `#prod` section of `CNAS-web/.env.example`. Seed only the named seeders.
+- The front end is built by GitHub Actions (`.github/workflows/deploy-branch.yml`) into the `deploy` branch, which
+  the host deploys, so the server needs no Node.
+- **A queue worker should run 24/7.** Without it, no push alert or email is sent. If the host only allows cron,
+  `QUEUE_WORK_FROM_SCHEDULER=true` works the queue from the scheduler every minute.
 - **Cron must run the scheduler every minute:** `* * * * * php /path/to/CNAS-web/artisan schedule:run`. It deletes
   "I'm safe" answers 30 days after an alert ends and sign-in history after 90 days (RA 10173), and it clears
   expired drafts and codes.
-- The app is built with EAS and pointed at the site with `EXPO_PUBLIC_API_URL`.
+- After each deploy: `php artisan migrate --force`, `php artisan optimize`, `php artisan queue:restart`.
+- The app's preview APK is built with EAS against the live site (CNAS-mobile/README.md, "Preview build for the live
+  site") and its link goes in Admin → Settings → Mobile app.
 
 ## Documentation
 
@@ -308,7 +316,8 @@ Each feature has a short note in `CNAS-web/docs/`: the decisions, where the code
 
 - [accounts.md](CNAS-web/docs/accounts.md): Admin > Accounts, roles, trusted alert senders
 - [alerts.md](CNAS-web/docs/alerts.md): emergency alerts, push, "I'm safe" and "I need help"
-- [deploy-review.md](CNAS-web/docs/deploy-review.md): pre-deployment review and deployment checklist
+- [deploy-checklist.md](CNAS-web/docs/deploy-checklist.md): deploying to Repohive, smoke test, updates, rollback
+- [deploy-review.md](CNAS-web/docs/deploy-review.md): pre-deployment review (risks, what is fixed, what is open)
 - [map-data.md](CNAS-web/docs/map-data.md): buildings, paths, stairs, rooms, map import and export, photos
 - [navigation.md](CNAS-web/docs/navigation.md): /navigate, routing, voice, tracking, 360° photos, QR codes
 - [portal.md](CNAS-web/docs/portal.md): portal settings, account menu, breadcrumbs, notifications, saved places, concerns

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\DevicePushToken;
 use App\Models\EmailCode;
 use App\Models\LoginActivity;
 use App\Models\RegistrationDraft;
@@ -36,8 +37,23 @@ Schedule::command('model:prune', ['--model' => [EmailCode::class]])
     ->hourly()
     ->withoutOverlapping();
 
+// Guest phones (no account) that haven't opened the app for DevicePushToken::GUEST_PRUNE_DAYS (60): every alert would
+// still be sent to them, so they are deleted. A phone in use sends its token on every app start.
+Schedule::command('model:prune', ['--model' => [DevicePushToken::class]])
+    ->daily()
+    ->withoutOverlapping();
+
 // Bell notifications (partials/notification-bell) are kept 90 days; the replies themselves stay on Help & contact.
 Schedule::call(fn () => DatabaseNotification::query()->where('created_at', '<', now()->subDays(90))->delete())
     ->name('prune-notifications')
     ->daily()
     ->withoutOverlapping();
+
+// Hosts with cron but no 24/7 worker (QUEUE_WORK_FROM_SCHEDULER=true, config/queue.php): work the queue for up to
+// 55 seconds every minute, so alert pushes and emails go out within about a minute. Last, so the tasks above don't
+// wait for it. The lock expires after 2 minutes, so a killed run can't block the next ones for a day.
+Schedule::command('queue:work', ['--stop-when-empty', '--max-time=55', '--tries=3', '--timeout=50'])
+    ->name('queue-work-from-scheduler')
+    ->everyMinute()
+    ->when(fn (): bool => (bool) config('queue.work_from_scheduler'))
+    ->withoutOverlapping(2);
