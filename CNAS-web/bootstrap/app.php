@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\CronController;
 use App\Http\Middleware\TrackLastSeen;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // cron-job.org's every-minute call (CronController): outside the web group, so no session, cookies or CSRF.
+        then: function (): void {
+            Route::match(['get', 'post'], 'cron/run', CronController::class)->name('cron.run');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Which proxies may give the visitor's IP address and https: TRUSTED_PROXIES in .env (config/trustedproxy.php).
