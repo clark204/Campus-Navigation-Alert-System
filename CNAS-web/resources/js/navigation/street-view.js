@@ -137,7 +137,9 @@ export function alongPathFacing(snapped, mapBearing) {
 
 // What a tap on the map does: in street view mode it only looks for a photo (it never picks a place or places a
 // simulated fix); otherwise, while simulating a walk, it moves the fake GPS.
-export function mapTapAction({ streetView, simulating, navigating }) {
+export function mapTapAction({ streetView, simulating, navigating, picking = false }) {
+    // "Which way am I facing?": the next tap picks the building in front.
+    if (picking && navigating) return 'facing';
     if (streetView) return 'street-view';
     if (simulating && navigating) return 'simulate';
     return 'none';

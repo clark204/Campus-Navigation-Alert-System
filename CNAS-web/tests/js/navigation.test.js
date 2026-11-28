@@ -406,7 +406,7 @@ describe('GPS fixes', () => {
     test('heading comes from coords.heading while moving', () => {
         const filter = createFixFilter({ start: at(0, 0) });
         filter.push(position(at(1, 1), { heading: 45, t: 1000 }));
-        assert.deepEqual(filter.heading, { value: 45, source: 'gps' });
+        assert.deepEqual(filter.heading, { value: 45, source: 'gps', at: 1000 });
     });
 
     test('without coords.heading, heading is the bearing between positions at least 5 m apart', () => {

@@ -1,3 +1,4 @@
+import { buildingInFront, faceText, namedBuildings } from './ahead.js';
 import { bearingDeg, distanceToRing, meters, projectOnSegment, sameCoord, turnDelta } from './geo.js';
 import { nearestOnEdges } from './graph.js';
 
@@ -102,6 +103,36 @@ function facingPhrase(delta, target) {
     if (angle > TURN_DEG) return { modifier: 'uturn', text: `Turn around and walk toward ${target}` };
     const side = delta > 0 ? 'right' : 'left';
     return { modifier: side, text: `Turn ${side} toward ${target}` };
+}
+
+// A stretch shorter than this gets no "Face …, then walk straight …" (the next step is right there).
+const FACE_MIN_METERS = 5;
+
+/*
+ * At the start and after each turn on the ground floor: the building that should be in front when walking the next
+ * stretch (ahead.js, along the stretch's direction from where it starts). It becomes `face`
+ * ({ id, name, meters, from, text: "Face the Library, then walk straight 40 meters" }) and is added to what is said
+ * there (`now`). The screen shows it for the first meters of the stretch (ahead.js stretchFace).
+ */
+function addFaces(maneuvers, route, { buildings, landmarks, startIndex }) {
+    const { nodes, along } = route;
+    const list = namedBuildings(buildings, landmarks);
+    if (!list.length) return;
+    maneuvers.forEach((m, i) => {
+        const next = maneuvers[i + 1];
+        if (!next || (m.type !== 'depart' && m.type !== 'turn')) return;
+        const index = m.type === 'depart' ? startIndex : nodes.findIndex((n) => n.id === m.nodeId);
+        const node = nodes[index];
+        const ahead = nodes.slice(index + 1).find((n) => !sameCoord(n.coord, node.coord));
+        if (!node || node.floor !== 1 || !ahead || ahead.kind === 'stair') return;
+        const from = along[index];
+        const meters = next.along - from;
+        if (meters < FACE_MIN_METERS) return;
+        const building = buildingInFront(list, node.coord, m.type === 'turn' ? m.bearingAfter : bearingDeg(node.coord, ahead.coord));
+        if (!building) return;
+        m.face = { id: building.id, name: building.name, meters, from, text: faceText(building.name, meters) };
+        m.now = `${m.now}. ${m.face.text}`;
+    });
 }
 
 /*
@@ -314,6 +345,7 @@ export function buildManeuvers(route, graph, { landmarks = {}, buildings = null,
         merged.now = merged.text;
         maneuvers.splice(i, 1);
     }
+    addFaces(maneuvers, route, { buildings, landmarks, startIndex: startsAtDoorLink ? 1 : 0 });
     maneuvers.forEach((m, i) => {
         m.index = i;
         m.legBefore = i === 0 ? 0 : m.along - maneuvers[i - 1].along;

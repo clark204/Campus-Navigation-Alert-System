@@ -48,3 +48,25 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (message
     return { status: 'error', stop: none };
   }
 }
+
+/** Compass readings at or above this expo-location level (0 none … 3 high) are used; lower ones are badly calibrated. */
+const COMPASS_MIN_ACCURACY = 2;
+
+/**
+ * The phone's compass, when it has one: `onHeading(degrees, accurate)` for each reading (true north when the phone
+ * knows it, else magnetic north, about 1° apart on campus). A phone without a compass (Clark's test phone) never calls
+ * it: the heading then comes from walking, the start door or "I'm facing…" (CNAS-web navigation/heading.js). Android
+ * only sends a reading when the heading changes by about 2°. Uses the location permission the dot already asked for.
+ */
+export async function watchCompass(onHeading: (degrees: number, accurate: boolean) => void): Promise<() => void> {
+  try {
+    const subscription = await Location.watchHeadingAsync(({ trueHeading, magHeading, accuracy }) => {
+      const degrees = trueHeading >= 0 ? trueHeading : magHeading;
+      if (Number.isFinite(degrees) && degrees >= 0) onHeading(degrees, accuracy >= COMPASS_MIN_ACCURACY);
+    });
+    return () => subscription.remove();
+  } catch {
+    // No compass, no permission, or the web preview.
+    return () => {};
+  }
+}

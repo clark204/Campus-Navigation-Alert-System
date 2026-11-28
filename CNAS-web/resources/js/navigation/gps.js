@@ -29,7 +29,7 @@ const finite = (value) => (Number.isFinite(value) ? value : null);
  *     accepted = false with reason 'too inaccurate' (worse than GPS_MAX_ACCURACY) or 'standing still'.
  *     recentSteps: true/false when the step sensor works (steps in the last 2 s), null when it doesn't.
  *   coord:   the smoothed [lng, lat]
- *   heading: { value, source: 'gps' } or { value: null, source: 'unknown' }
+ *   heading: { value, source: 'gps', at } (at = when it was measured) or { value: null, source: 'unknown' }
  *   shift(from, to): the dot moved by steps; the smoothed position moves with it.
  *   reset(coord):    an exactly known place (start, "I'm here", stairs).
  *
@@ -46,7 +46,7 @@ export function createFixFilter({ start, variance = EXACT_VARIANCE } = {}) {
     let recent = [];
     let trail = coord ? [{ coord, t: null }] : [];
 
-    const currentHeading = () => (heading !== null && lastTime - headingAt <= HEADING_KEEP_MS ? { value: heading, source: 'gps' } : UNKNOWN);
+    const currentHeading = () => (heading !== null && lastTime - headingAt <= HEADING_KEEP_MS ? { value: heading, source: 'gps', at: headingAt } : UNKNOWN);
 
     function isMoving(raw, accuracy, speed, recentSteps, t) {
         if (speed !== null) return speed >= MOVING_SPEED;

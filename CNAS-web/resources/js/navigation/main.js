@@ -12,11 +12,24 @@ import {
     hasDangerArea,
     NO_SAFE_ROUTE,
 } from './evacuation.js';
-import { meters } from './geo.js';
+import {
+    bearingBetween,
+    buildingAt,
+    buildingInFront,
+    createFacingCheck,
+    directionText,
+    namedBuildings,
+    sideFor,
+    stretchFace,
+} from './ahead.js';
+import { MAP_UP_DEFAULT } from './constants.js';
+import { meters, turnDelta } from './geo.js';
+import { createCompass, createHeading, HEADING_FORCES, headingFromOrientation } from './heading.js';
 import { attachPoint, buildGraph, graphToGeoJSON, listPlaces } from './graph.js';
 import { buildManeuvers, doorHeading, ordinal } from './instructions.js';
 import { currentLeg, floorParts, legIntro, legLabel, legLine, routeLegs } from './legs.js';
 import { rerouteFrom } from './position.js';
+import { initQrScan } from './qr-scanner.js';
 import { createRouteGuide, debugLines } from './route-panoramas.js';
 import { findRoute } from './router.js';
 import { focusFor } from './focus.js';
@@ -44,7 +57,7 @@ import {
 import { createPlaceStore } from './saved-places.js';
 import { CAUGHT_UP_METERS, createSimulator, SIM_INTERVAL_MS } from './simulate.js';
 import { getStride, getThreshold, setStride, setThreshold, StepDetector } from './steps.js';
-import { forgetTrip, recallTrip, rememberTrip } from './storage.js';
+import { forgetTrip, loadSetting, recallTrip, rememberTrip, saveSetting } from './storage.js';
 import { initVoiceDirections } from '../voice-directions.js';
 import { GPS_MAX_ACCURACY, OFF_ROUTE_METERS, Tracker } from './tracker.js';
 import { createPromptPlanner, Voice } from './voice.js';
@@ -67,6 +80,21 @@ const GPS_WAIT_MS = 20000;
 // Steps this recent tell the GPS filter the person is walking when the phone gives no speed.
 const RECENT_STEP_MS = 2000;
 const WRONG_WAY_TEXT = "You're going the wrong way, turn around";
+// Facing away from the route (compass, "I'm facing…" or the start door; walking the wrong way is WRONG_WAY_TEXT).
+const TURN_AROUND_TEXT = 'Turn around';
+const HEADING_UNKNOWN_TEXT = 'Walk a few steps or tap the building in front of you';
+// How often the heading is looked at again between fixes (a compass changes it many times a second).
+const HEADING_TICK_MS = 200;
+// The map turns again when the heading moved this much.
+const HEADING_TURN_DEG = 2;
+// "Facing up": the dot sits this share of the free map height below the middle.
+const FACING_UP_OFFSET = 0.3;
+// The way the route goes, seen from this far ahead of the dot.
+const ROUTE_AHEAD_METERS = 5;
+// iOS compass accuracy (webkitCompassAccuracy, degrees) worse than this: not used.
+const COMPASS_MAX_ERROR_DEG = 25;
+// The building in front, softly lit (gold over the brick red).
+const AHEAD_COLOR = '#F4C542';
 const REROUTING_TEXT = 'Rerouting';
 const NO_REROUTE_TEXT = 'No other way from here. Go back to the marked route';
 // GPS fixes after a reroute (or a failed one) before the next can start.
@@ -142,6 +170,22 @@ function mapStyle(data, debug) {
             source: 'buildings',
             filter: ['==', ['get', 'type'], 'building'],
             paint: { 'fill-color': COLORS.building, 'fill-outline-color': '#7f3229' },
+        },
+        // The building in front of the person while navigating (renderFacing); none otherwise.
+        {
+            id: 'ahead',
+            type: 'fill',
+            source: 'buildings',
+            filter: ['==', ['get', 'id'], ''],
+            paint: { 'fill-color': AHEAD_COLOR, 'fill-opacity': 0.28 },
+        },
+        {
+            id: 'ahead-outline',
+            type: 'line',
+            source: 'buildings',
+            filter: ['==', ['get', 'id'], ''],
+            layout: { 'line-join': 'round' },
+            paint: { 'line-color': AHEAD_COLOR, 'line-width': 3, 'line-blur': 1 },
         },
         // Emergency mode (empty or hidden otherwise): affected buildings, the evacuation area and the danger zone.
         {
@@ -342,6 +386,8 @@ async function init(root) {
     const places = listPlaces(data.graph, data.paths);
     const placeById = new Map(places.map((p) => [p.id, p]));
     const evacuationArea = data.buildings.features.find((f) => f.properties.type === 'evacuation');
+    // Buildings with a name students know, for "In front of you" and "I'm facing…" (ahead.js).
+    const named = namedBuildings(data.buildings, data.landmarks);
     // Route-to-safety destinations: points on the edge of the evacuation area, linked to the nearby walkways.
     const evacuationTargets = evacuationArea ? addEvacuationTargets(data.graph, evacuationArea.geometry.coordinates[0]) : new Set();
 
@@ -410,7 +456,7 @@ async function init(root) {
     });
     const userEl = markerElement(
         'relative size-5',
-        `<span data-cone hidden class="absolute bottom-1/2 left-1/2 h-10 w-9 -translate-x-1/2 bg-linear-to-t from-[#1a73e8]/45 to-transparent [clip-path:polygon(50%_100%,0_0,100%_0)]"></span>
+        `<span data-cone hidden class="absolute bottom-1/2 left-1/2 h-16 w-14 -translate-x-1/2 bg-linear-to-t from-[#1a73e8]/60 to-[#1a73e8]/0 [clip-path:polygon(50%_100%,0_0,100%_0)]"></span>
          <span class="dot-pulse absolute inset-0 rounded-full bg-[#1a73e8]/40" aria-hidden="true"></span>
          <span class="absolute inset-0 rounded-full border-[3px] border-white bg-[#1a73e8] shadow-md"></span>`,
     );
@@ -526,7 +572,7 @@ async function init(root) {
     const photoAt = (event, pixels) =>
         photoAtTap(coverage, [event.lngLat.lng, event.lngLat.lat], { toleranceMeters: metersPer(event.point, pixels), floor: shownFloor });
     map.on('click', (event) => {
-        if (mapTapAction({ streetView, simulating, navigating: Boolean(session) }) !== 'street-view') return;
+        if (mapTapAction({ streetView, simulating, navigating: Boolean(session), picking }) !== 'street-view') return;
         const photo = photoAt(event, TAP_PIXELS);
         if (!photo) {
             streetViewToast.hidden = false;
@@ -540,7 +586,7 @@ async function init(root) {
         else photos.open(photo.id, { yaw: alongPathFacing(coverage.snaps.get(photo.id), map.getBearing()) });
     });
     map.on('mousemove', (event) => {
-        if (streetView) map.getCanvas().style.cursor = photoAt(event, TAP_PIXELS) ? 'pointer' : '';
+        if (streetView && !picking) map.getCanvas().style.cursor = photoAt(event, TAP_PIXELS) ? 'pointer' : '';
     });
 
     if (debugPanel?.dataset.dbgPanoramas) {
@@ -774,6 +820,18 @@ async function init(root) {
         updatePlan();
     });
 
+    // ---------- "Scan QR code": a room's door code becomes the starting point (and its ?to=, if any, the
+    // destination), the same as opening the code with the phone's camera app, without reloading the map.
+    initQrScan({
+        isPlace: (id) => placeById.has(id),
+        apply: ({ from, to }) => {
+            if (from) startSelect.value = from;
+            if (to) destSelect.value = to;
+            updatePlan();
+            return placeById.get(from ?? to);
+        },
+    });
+
     // ---------- Sensors & helpers shared by a navigation session
     const voice = new Voice();
     // Guests and admins get the "Voice directions" switch here (signed-in students and faculty have it in Settings).
@@ -796,14 +854,31 @@ async function init(root) {
         renderMute();
     });
 
-    let rotate = false;
-    const rotateButton = $('[data-rotate]');
-    rotateButton.addEventListener('click', () => {
-        rotate = !rotate;
-        rotateButton.setAttribute('aria-pressed', String(rotate));
-        if (!rotate) map.easeTo({ bearing: 0, duration: 400 });
+    // ---------- Map up. "Facing up" (while walking, remembered) turns the map so the way the person faces points up;
+    // "North up" keeps north at the top. With the heading unknown the map stays north up. The needle shows where north
+    // is; a tap on it goes back to North up.
+    let mapUp = loadSetting('mapUp', MAP_UP_DEFAULT) === 'north' ? 'north' : 'facing';
+    const mapUpButton = $('[data-map-up]');
+    const northButton = $('[data-north]');
+    const needle = northButton.querySelector('[data-needle]');
+    function renderMapUp() {
+        mapUpButton.hidden = !session;
+        mapUpButton.setAttribute('aria-pressed', String(mapUp === 'facing'));
+        mapUpButton.querySelector('[data-map-up-label]').textContent = mapUp === 'facing' ? 'Facing up' : 'North up';
+        mapUpButton.setAttribute('aria-label', mapUp === 'facing' ? 'Map turns with you. Switch to north up' : 'North up. Switch to turning the map with you');
+    }
+    const setMapUp = (value) => {
+        mapUp = value;
+        saveSetting('mapUp', value);
+        renderMapUp();
+        if (value === 'north') map.easeTo({ bearing: 0, duration: 400 });
         followCamera(true);
-    });
+    };
+    mapUpButton.addEventListener('click', () => setMapUp(mapUp === 'facing' ? 'north' : 'facing'));
+    northButton.addEventListener('click', () => (session ? setMapUp('north') : map.easeTo({ bearing: 0, duration: 400 })));
+    const renderNeedle = () => (needle.style.transform = `rotate(${-map.getBearing()}deg)`);
+    map.on('rotate', renderNeedle);
+    renderNeedle();
 
     let following = true;
     const recenterButton = $('[data-recenter]');
@@ -847,12 +922,17 @@ async function init(root) {
             cameraQueued = false;
             if (!session) return;
             const { tracker } = session;
+            const heading = currentHeading();
+            // Facing up: the heading points up and the dot sits a bit below the middle, to show more of what is ahead.
+            const turned = mapUp === 'facing' && heading.value !== null;
+            const pad = padding();
+            if (turned) pad.top += Math.max(0, innerHeight - pad.top - pad.bottom) * FACING_UP_OFFSET;
             map.easeTo({
                 center: tracker.position(),
                 zoom: Math.max(map.getZoom(), FOLLOW_ZOOM),
                 pitch: 45,
-                bearing: rotate ? (tracker.heading.value ?? tracker.routeBearing() ?? 0) : map.getBearing(),
-                padding: padding(),
+                bearing: turned ? heading.value : 0,
+                padding: pad,
                 duration: immediate ? 600 : 400,
             });
         });
@@ -910,8 +990,8 @@ async function init(root) {
     // The person took another way: new directions from where the dot is to the same destination.
     function reroute() {
         const here = session.tracker.position();
-        // The new directions start from the way the person is walking (or name a landmark when that is unknown).
-        const heading = session.tracker.heading;
+        // The new directions start from the way the person faces (or name a landmark when that is unknown).
+        const heading = currentHeading();
         const start = attachPoint(data.graph, here);
         // Splitting a walkway for the new start adds edges, so the blocked set is worked out again.
         blocked = blockedEdges(data.graph, danger);
@@ -941,6 +1021,7 @@ async function init(root) {
         session.legs = routeLegs(route, maneuvers, { destinationName: plan.to.name });
         session.legIndex = 0;
         session.pinPlaced = false;
+        session.facingCheck.reset();
         const opening = session.planner.next(0);
         session.voice.say([REROUTING_TEXT, legIntro(session.legs, session.legs[0]), maneuvers[0].now, opening?.text].filter(Boolean).join('. '));
         showRerouteNote(`${REROUTING_TEXT}…`);
@@ -1064,15 +1145,160 @@ async function init(root) {
     if (photoOverlay) new MutationObserver(syncPaused).observe(photoOverlay, { attributes: true, attributeFilter: ['hidden'] });
     syncPaused();
 
+    // ---------- Which way the person faces (heading.js) and what is in front of them (ahead.js)
+    // The debug panel can force one heading source; new trips start with it too.
+    let headingForce = 'auto';
+    let picking = false;
+    const currentHeading = () => (session ? session.heading.resolve(session.tracker) : { value: null, source: 'unknown' });
+
+    // The compass: only when the phone has one and says it is accurate. Android Chrome sends deviceorientationabsolute;
+    // iOS sends deviceorientation with webkitCompassHeading. A plain relative deviceorientation is no compass.
+    const compassEvent = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    function onOrientation(event) {
+        if (!session || session.fakeCompass) return;
+        if (compassEvent === 'deviceorientation' && !Number.isFinite(event.webkitCompassHeading) && !event.absolute) return;
+        const value = headingFromOrientation(event, screen.orientation?.angle ?? 0);
+        if (value === null) return;
+        const error = event.webkitCompassAccuracy;
+        session.heading.compass.push(value, { accurate: !Number.isFinite(error) || (error >= 0 && error <= COMPASS_MAX_ERROR_DEG) });
+    }
+
+    // The way the route goes from the dot (a few meters on, so bends and an off-route dot are handled), or null.
+    const routeAhead = (tracker) => {
+        const dot = tracker.position();
+        const ahead = tracker.position(Math.min(tracker.length, tracker.progress + ROUTE_AHEAD_METERS));
+        return meters(dot, ahead) < 1 ? null : bearingBetween(dot, ahead);
+    };
+
+    // Between fixes the heading can still change (a compass, "I'm facing…"): looked at a few times a second, and the
+    // map only turns again when it moved HEADING_TURN_DEG or more.
+    function headingTick() {
+        if (!session) return;
+        if (session.fakeCompass) {
+            // Debug: a compass reading the way the route goes, with a little jitter for the smoothing to remove.
+            const bearing = routeAhead(session.tracker) ?? session.tracker.routeBearing() ?? 0;
+            session.heading.compass.push(bearing + (Math.random() - 0.5) * 10, { accurate: true });
+        }
+        const heading = currentHeading();
+        const last = session.lastHeading;
+        const changed =
+            !last ||
+            last.source !== heading.source ||
+            (last.value === null) !== (heading.value === null) ||
+            (heading.value !== null && Math.abs(turnDelta(last.value, heading.value)) >= HEADING_TURN_DEG);
+        if (!changed) return;
+        renderFacing(session.tracker);
+        followCamera();
+    }
+
+    // The cone, the building in front, which side the destination is on, "Turn around", and the hint when the heading
+    // is unknown. Called by render() and by headingTick().
+    function renderFacing(tracker) {
+        const heading = currentHeading();
+        session.lastHeading = heading;
+        const known = heading.value !== null;
+        userEl.querySelector('[data-cone]').hidden = !known;
+        if (known) userMarker.setRotation(heading.value);
+
+        const dot = tracker.position();
+        // Upstairs the person is inside a building, so no building is "in front".
+        const ground = !tracker.waitingAt && tracker.floorAt() === 1;
+        const ahead = known && ground ? buildingInFront(named, dot, heading.value) : null;
+        if ((ahead?.id ?? null) !== session.aheadId) {
+            session.aheadId = ahead?.id ?? null;
+            const filter = ['==', ['get', 'id'], session.aheadId ?? ''];
+            map.setFilter('ahead', filter);
+            map.setFilter('ahead-outline', filter);
+        }
+        session.aheadName = ahead ? `${ahead.label} (${Math.round(ahead.distance)} m)` : null;
+        $('[data-ahead]').hidden = !ahead;
+        if (ahead) $('[data-ahead-name]').textContent = ahead.label;
+
+        // Facing away from the route. Walking against it is the tracker's own warning (GPS), so a walking heading is
+        // left to that; the compass, a tap and the start door are checked here.
+        const way = routeAhead(tracker);
+        const checked = known && heading.source !== 'gps' && !tracker.waitingAt && way !== null ? turnDelta(heading.value, way) : null;
+        const check = session.facingCheck.update(checked);
+        // At the start the opening line already says "Turn around …" for the door.
+        if (check.started && heading.source !== 'door') session.voice.say(TURN_AROUND_TEXT);
+        const wrong = tracker.wrongWay || check.turnAround;
+        $('[data-wrong-way]').hidden = !wrong;
+        $('[data-wrong-way-text]').textContent = tracker.wrongWay ? 'Wrong way, turn around' : 'Turn around, your route is behind you';
+
+        const leg = session.legs[session.legIndex];
+        const target = tracker.waitingAt ? null : leg?.target;
+        const side = known && target && !wrong ? sideFor(heading.value, bearingBetween(dot, target.coord)) : null;
+        $('[data-dest-side]').textContent = side ? directionText(side, { stairs: target.kind === 'stairs' }) : '';
+        const hint = !known && !tracker.waitingAt;
+        $('[data-heading-hint]').hidden = !hint;
+        $('[data-facing-row]').hidden = Boolean(tracker.waitingAt);
+        renderEdgeArrow();
+    }
+
+    // "Which way am I facing?": the next tap on a building sets the heading toward it.
+    const facingHint = $('[data-facing-hint]');
+    function setPicking(on) {
+        picking = on && Boolean(session);
+        facingHint.hidden = !picking;
+        map.getCanvas().style.cursor = picking ? 'crosshair' : '';
+        $$('[data-facing-pick]').forEach((button) => button.setAttribute('aria-pressed', String(picking)));
+    }
+    $$('[data-facing-pick]').forEach((button) => button.addEventListener('click', () => setPicking(!picking)));
+    $('[data-facing-cancel]').addEventListener('click', () => setPicking(false));
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && picking) setPicking(false);
+    });
+    map.on('click', (event) => {
+        if (mapTapAction({ streetView, simulating, navigating: Boolean(session), picking }) !== 'facing') return;
+        const building = buildingAt(named, [event.lngLat.lng, event.lngLat.lat], { toleranceMeters: Math.max(4, metersPer(event.point, 16)) });
+        if (!building) {
+            showRerouteNote('Tap a building to say which one is in front of you');
+            return;
+        }
+        session.heading.setManual(bearingBetween(session.tracker.position(), building.center));
+        setPicking(false);
+        showRerouteNote(`Facing ${building.label}`);
+        renderFacing(session.tracker);
+        followCamera(true);
+        renderDebug();
+    });
+
+    // When the end of the current leg (stairs or destination) is off screen: an arrow at the screen edge toward it.
+    const destArrow = $('[data-dest-arrow]');
+    const EDGE_MARGIN = 30;
+    function renderEdgeArrow() {
+        const target = session && !session.tracker.waitingAt ? session.legs[session.legIndex]?.target : null;
+        if (!target) {
+            destArrow.hidden = true;
+            return;
+        }
+        const pad = padding();
+        const box = { left: pad.left, top: pad.top, right: innerWidth - pad.right, bottom: innerHeight - pad.bottom };
+        const point = map.project(target.coord);
+        if (point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom) {
+            destArrow.hidden = true;
+            return;
+        }
+        const inner = { left: box.left + EDGE_MARGIN, top: box.top + EDGE_MARGIN, right: box.right - EDGE_MARGIN, bottom: box.bottom - EDGE_MARGIN };
+        const middle = { x: (inner.left + inner.right) / 2, y: (inner.top + inner.bottom) / 2 };
+        const [dx, dy] = [point.x - middle.x, point.y - middle.y];
+        const reach = Math.min(
+            dx === 0 ? Infinity : ((dx > 0 ? inner.right : inner.left) - middle.x) / dx,
+            dy === 0 ? Infinity : ((dy > 0 ? inner.bottom : inner.top) - middle.y) / dy,
+        );
+        destArrow.style.left = `${middle.x + dx * reach}px`;
+        destArrow.style.top = `${middle.y + dy * reach}px`;
+        destArrow.querySelector('[data-dest-arrow-icon]').style.transform = `rotate(${(Math.atan2(dx, -dy) * 180) / Math.PI}deg)`;
+        destArrow.setAttribute('aria-label', target.kind === 'stairs' ? 'The stairs are this way' : 'Your destination is this way');
+        destArrow.hidden = false;
+    }
+    map.on('move', () => session && renderEdgeArrow());
+
     function render(tracker) {
         if (!session) return;
         const next = tracker.next;
         const coord = tracker.position();
         moveDot(coord);
-        // The cone shows which way the person is going, when that is known (GPS movement or the start door).
-        const heading = tracker.heading;
-        userEl.querySelector('[data-cone]').hidden = heading.value === null;
-        if (heading.value !== null) userMarker.setRotation(heading.value);
         // One floor at a time: the rest of the current leg is drawn and the pin is on its end (the stairs, or on the
         // last leg the destination), with the corridors of the floor the person is on (on the stairs: the floor they
         // are leaving, until they confirm the next one).
@@ -1108,7 +1334,9 @@ async function init(root) {
         $('[data-instruction]').textContent = next.text;
         $('[data-next-distance]').textContent = tracker.waitingAt ? 'Now' : formatDistance(tracker.distanceToNext);
         const after = plan.maneuvers[next.index + 1];
-        $('[data-then]').textContent = after ? `Then: ${after.text}` : '';
+        // For the first meters after the start or a turn: the building to face ("Face the Library, then walk …").
+        const face = tracker.waitingAt ? null : stretchFace(plan.maneuvers, tracker.progress);
+        $('[data-then]').textContent = face ?? (after ? `Then: ${after.text}` : '');
         $('[data-remaining]').textContent = formatDistance(tracker.remaining);
         $('[data-eta]').textContent = formatMinutes(tracker.remaining);
 
@@ -1116,13 +1344,13 @@ async function init(root) {
         $('[data-stairs]').hidden = !stairs;
         $('[data-im-here]').hidden = !!stairs || Boolean(session.manual);
         $('[data-next-step]').hidden = !!stairs || !session.manual;
-        $('[data-wrong-way]').hidden = !tracker.wrongWay;
+        renderFacing(tracker);
         if (stairs) $('[data-confirm-floor]').textContent = `I'm on the ${ordinal(stairs.toFloor)} floor`;
         renderSeeSpot(tracker);
 
         // While on the stairs only the stairs prompt itself may play.
         // Only a heading from GPS movement may skip a turn the person is already walking out of.
-        const walking = heading.source === 'gps' ? heading.value : null;
+        const walking = tracker.filter.heading.value;
         const prompt = !stairs || !session.planner.said.has(`near:${stairs.index}`) ? session.planner.next(tracker.progress, walking) : null;
         // A new leg that ends at stairs again is introduced first ("Go to the stairs near …, then …").
         const intro = legChanged ? legIntro(session.legs, leg) : null;
@@ -1133,7 +1361,7 @@ async function init(root) {
         renderDebug();
     }
 
-    async function start(planner, motionPermission) {
+    async function start(planner, motionPermission, orientationPermission) {
         const { maneuvers, route, to } = plan;
         const facing = doorHeading(route);
         const tracker = newTracker(route, maneuvers, { startHeading: facing === null ? null : { value: facing, source: 'door' } });
@@ -1158,9 +1386,18 @@ async function init(root) {
             bestAccuracy: null,
             gpsOffNote: null,
             startedAt: Date.now(),
-            sensors: { motion: 'waiting', gps: secure ? 'waiting' : 'needs HTTPS' },
+            sensors: { motion: 'waiting', gps: secure ? 'waiting' : 'needs HTTPS', compass: 'waiting' },
             gpsError: '',
+            // Which way the person faces (heading.js), kept across reroutes; the "Turn around" check; the building in front.
+            heading: createHeading({ compass: createCompass() }),
+            facingCheck: createFacingCheck(),
+            lastHeading: null,
+            aheadId: null,
+            aheadName: null,
+            fakeCompass: Boolean(debugPanel?.querySelector('[data-dbg-fake-compass]')?.checked),
+            headingTimer: null,
         };
+        session.heading.force = headingForce;
         const current = session;
         // Starting navigation turns street view off (its highlights and markers are part of what is hidden).
         setStreetView(false);
@@ -1175,7 +1412,9 @@ async function init(root) {
         following = true;
         recenterButton.hidden = true;
         wakeLock.acquire();
+        renderMapUp();
         render(tracker);
+        session.headingTimer = setInterval(headingTick, HEADING_TICK_MS);
         if (simulating) startSimClock();
 
         // GPS is the main source of position and direction.
@@ -1206,6 +1445,11 @@ async function init(root) {
         if (session !== current) return;
         session.sensors.motion = motion;
         if (secure && motion === 'granted') session.steps.start();
+        // The compass needs no prompt on Android; on iOS it is the same "Motion & Orientation" prompt.
+        const orientation = await orientationPermission;
+        if (session !== current) return;
+        session.sensors.compass = !secure ? 'needs HTTPS' : orientation === 'granted' ? 'listening' : orientation;
+        if (secure && orientation === 'granted') window.addEventListener(compassEvent, onOrientation);
         renderDebug();
     }
 
@@ -1217,8 +1461,15 @@ async function init(root) {
         forgetTrip();
         session.steps.stop();
         if (session.watchId !== null) navigator.geolocation.clearWatch(session.watchId);
+        clearInterval(session.headingTimer);
+        window.removeEventListener(compassEvent, onOrientation);
         wakeLock.release();
         session = null;
+        setPicking(false);
+        destArrow.hidden = true;
+        map.setFilter('ahead', ['==', ['get', 'id'], '']);
+        map.setFilter('ahead-outline', ['==', ['get', 'id'], '']);
+        renderMapUp();
         flowCoords = null;
         updateFlow();
         stopSimClock();
@@ -1292,6 +1543,7 @@ async function init(root) {
     function beginNavigation(intro, { voiceAlwaysOn = false } = {}) {
         // These run before anything is awaited.
         const motionPermission = requestPermission(window.DeviceMotionEvent);
+        const orientationPermission = requestPermission(window.DeviceOrientationEvent);
         // Voice follows the "Voice directions" setting (off by default) for each new trip; mute only changes this one.
         voice.startTrip({ alwaysOn: voiceAlwaysOn });
         renderMute();
@@ -1300,7 +1552,7 @@ async function init(root) {
         const opening = planner.next(0);
         plan.legs = routeLegs(plan.route, plan.maneuvers, { destinationName: plan.to.name });
         voice.unlock([intro, legIntro(plan.legs, plan.legs[0]), plan.maneuvers[0].now, opening?.text].filter(Boolean).join('. '));
-        start(planner, motionPermission);
+        start(planner, motionPermission, orientationPermission);
     }
 
     startButton.addEventListener('click', () => {
@@ -1565,8 +1817,17 @@ async function init(root) {
         set('build', BUILD);
         set('gps', gps ? `±${gps.accuracy.toFixed(1)} m, ${gps.used ? 'used' : `ignored (${gps.reason})`}` : session?.gpsError || '-');
         set('speed', gps ? `${gps.speed === null ? 'none' : `${gps.speed.toFixed(1)} m/s`}, ${gps.moving ? 'moving' : 'still'}` : '-');
-        const heading = t?.heading;
+        const heading = session ? currentHeading() : null;
         set('heading', heading ? (heading.value === null ? 'unknown' : `${degrees(heading.value)} (${heading.source})`) : '-');
+        const compass = session?.heading.compass;
+        const compassValue = compass?.value();
+        set(
+            'compass',
+            !session
+                ? '-'
+                : `${session.fakeCompass ? 'FAKE, ' : ''}${compass.status()}${compassValue === null ? '' : ` ${degrees(compassValue)}`} (${compass.readings} readings)`,
+        );
+        set('ahead', !session ? '-' : (session.aheadName ?? 'nothing'));
         set('steps', t ? t.steps : '-');
         const detector = session?.steps;
         set('motion', !session ? '-' : detector.receiving ? `yes (${detector.events})` : 'no');
@@ -1638,7 +1899,7 @@ async function init(root) {
         });
         map.on('click', (event) => {
             // In street view mode a tap looks for a photo: it is not a simulated position.
-            if (mapTapAction({ streetView, simulating, navigating: Boolean(session) }) !== 'simulate') return;
+            if (mapTapAction({ streetView, simulating, navigating: Boolean(session), picking }) !== 'simulate') return;
             const coord = [event.lngLat.lng, event.lngLat.lat];
             if (simWalkOffArmed) {
                 simWalkOffArmed = false;
@@ -1648,13 +1909,31 @@ async function init(root) {
             }
             renderSim();
         });
+        // Which heading sources may be used (to check the walk with and without a compass), and a fake compass.
+        const forceSelect = debugPanel.querySelector('[data-dbg-heading-force]');
+        HEADING_FORCES.forEach((force) => forceSelect.append(new Option(force === 'auto' ? 'auto (best first)' : `${force} only`, force)));
+        forceSelect.addEventListener('change', () => {
+            headingForce = forceSelect.value;
+            if (!session) return;
+            session.heading.force = headingForce;
+            renderFacing(session.tracker);
+            followCamera(true);
+        });
+        debugPanel.querySelector('[data-dbg-fake-compass]').addEventListener('change', (e) => {
+            if (!session) return;
+            session.fakeCompass = e.target.checked;
+            session.heading.compass.reset();
+        });
         debugPanel.querySelector('[data-dbg-graph]').addEventListener('change', (e) => {
             ['graph-edges', 'graph-nodes'].forEach((id) => map.setLayoutProperty(id, 'visibility', e.target.checked ? 'visible' : 'none'));
         });
         renderDebug();
+        // For the browser check only (?debug=1): where buildings are on screen, to tap them.
+        root.navMap = map;
     }
 
     showPanel('plan');
+    renderMapUp();
     // Once `session` exists (applyFocus reads it): room dots on, highlights off.
     applyFocus();
     updatePlan();

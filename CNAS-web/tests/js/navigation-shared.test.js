@@ -6,11 +6,13 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 export const SHARED_MODULES = [
+    'ahead',
     'constants',
     'evacuation',
     'geo',
     'gps',
     'graph',
+    'heading',
     'incident',
     'instructions',
     'legs',

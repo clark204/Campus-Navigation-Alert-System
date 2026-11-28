@@ -108,11 +108,17 @@ export class Tracker {
     }
 
     // Which way the person is going: { value, source: 'gps' | 'door' (or the start heading's source) | 'unknown' }.
+    // The page and the app use heading.js on top of this, which adds the compass and "I'm facing…".
     get heading() {
         const gps = this.filter.heading;
         if (gps.value !== null) return gps;
+        return this.startFacing ?? UNKNOWN;
+    }
+
+    // The heading given at the start (out of the door), while the dot is still near the start; else null.
+    get startFacing() {
         if (this.startHeading && meters(this.position(), this.route.nodes[0].coord) <= START_HEADING_METERS) return this.startHeading;
-        return UNKNOWN;
+        return null;
     }
 
     // Floor of the part of the route at `at` meters (just past a flight of stairs: the floor it leads to).

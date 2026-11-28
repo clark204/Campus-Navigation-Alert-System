@@ -2,14 +2,21 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import {
   attachPoint,
+  bearingBetween,
+  buildingAt,
+  buildingInFront,
   buildManeuvers,
   CAUGHT_UP_METERS,
+  createCompass,
+  createFacingCheck,
   createFixFilter,
+  createHeading,
   createPromptPlanner,
   createSimulator,
   createTracker,
   currentLeg,
   DEFAULT_STRIDE,
+  directionText,
   doorHeading,
   findRoute,
   GPS_MAX_ACCURACY,
@@ -17,17 +24,25 @@ import {
   legLabel,
   legLine,
   meters,
+  namedBuildings,
   nearestOnEdges,
   ordinal,
   projectOnRoute,
   routeLegs,
+  sideFor,
   SIM_INTERVAL_MS,
+  stretchFace,
+  turnDelta,
+  type FacingCheck,
   type Fix,
   type GpsStatus,
   type Heading,
+  type HeadingForce,
+  type HeadingState,
   type Leg,
   type LngLat,
   type Maneuver,
+  type NamedBuilding,
   type Navigation,
   type Place,
   type PromptPlanner,
@@ -35,7 +50,7 @@ import {
   type Simulator,
   type Tracker,
 } from './engine';
-import type { LocationStatus } from './location';
+import { watchCompass, type LocationStatus } from './location';
 import type { Destination } from './places';
 import { startStepSensor, type StepSensor } from './steps';
 import { voice } from './voice';
@@ -52,6 +67,12 @@ const NO_REROUTE_TEXT = 'No other way from here. Go back to the marked route';
 const REROUTE_GRACE_FIXES = 3;
 const REROUTE_NOTE_MS = 4000;
 const LEG_FIT_MS = 4000;
+// main.js's heading constants: facing away from the route, how often the heading is looked at between fixes, how far
+// it must move for the map to turn again, and how far ahead of the dot the route's direction is taken.
+const TURN_AROUND_TEXT = 'Turn around';
+const HEADING_TICK_MS = 250;
+const HEADING_TURN_DEG = 2;
+const ROUTE_AHEAD_METERS = 5;
 // The app's own wording for what main.js says about the browser.
 const LOCATION_DENIED_NOTE = "Location access is turned off for CNAS, so the dot can't follow you. Allow location for CNAS in your phone's settings.";
 const LOCATION_OFF_NOTE = "Your phone's location is turned off, so the dot can't follow you. Turn on location, then start again.";
@@ -132,6 +153,10 @@ export type SessionView = {
   manual: Manual;
   note: string | null;
   rerouteNote: string | null;
+  /** Which way the person faces and what is in front of them (heading.js, ahead.js). */
+  facing: FacingView;
+  /** The end of this leg (stairs or destination), for the arrow at the screen edge; null on the stairs. */
+  target: LngLat | null;
   /** Show this part of the route (after a floor is confirmed) until `until`, when it goes back to null. */
   hold: { until: number; coords: LngLat[] } | null;
   arrived: string | null;
@@ -148,8 +173,27 @@ export type SessionView = {
     reroutes: number;
     simulating: boolean;
     source: string;
+    compass: string;
+    force: HeadingForce;
+    fakeCompass: boolean;
+    ahead: string;
   };
 };
+
+export type FacingView = {
+  /** The building in front (its outline is lit on the map), or null. */
+  ahead: (NamedBuilding & { distance: number }) | null;
+  /** "Your destination is on your left", or null. */
+  side: string | null;
+  /** Facing away from the route (compass, "I'm facing…" or the start door). */
+  turnAround: boolean;
+  /** "Face the Library, then walk straight 40 meters" for the first meters after the start or a turn. */
+  face: string | null;
+  /** The heading is unknown: "Walk a few steps or tap the building in front of you". */
+  unknown: boolean;
+};
+
+const NO_FACING: FacingView = { ahead: null, side: null, turnAround: false, face: null, unknown: true };
 
 export class NavigationSession {
   plan: Plan;
@@ -180,6 +224,16 @@ export class NavigationSession {
   private steps: StepSensor;
   private sim: Simulator | null = null;
   private listeners = new Set<() => void>();
+  // Which way the person faces, kept across reroutes. The app's compass only sends a reading when the heading changes,
+  // so a still phone stays valid (keepMs Infinity).
+  private heading: HeadingState = createHeading({ compass: createCompass({ keepMs: Infinity }) });
+  private facingCheck: FacingCheck = createFacingCheck();
+  private facing: FacingView = NO_FACING;
+  private buildings: NamedBuilding[] = [];
+  private lastHeading: Heading | null = null;
+  private fakeCompass = false;
+  private headingTimer: ReturnType<typeof setInterval> | null = null;
+  private stopCompass: () => void = () => {};
 
   constructor(
     private navigation: Navigation,
@@ -197,8 +251,16 @@ export class NavigationSession {
     voice.say([`Starting navigation to ${plan.to.name}`, legIntro(this.legs, this.legs[0]), plan.maneuvers[0].now, opening?.text].filter(Boolean).join('. '));
 
     const facing = doorHeading(plan.route);
+    this.buildings = namedBuildings(navigation.data.buildings, navigation.data.landmarks);
     this.tracker = this.newTracker(plan.route, plan.maneuvers, { startHeading: facing === null ? null : { value: facing, source: 'door' } });
     this.steps = startStepSensor(() => this.applyStep());
+    watchCompass((degrees, accurate) => {
+      if (!this.fakeCompass) this.heading.compass.push(degrees, { accurate });
+    }).then((stop) => {
+      if (this.ended) stop();
+      else this.stopCompass = stop;
+    });
+    this.headingTimer = setInterval(() => this.headingTick(), HEADING_TICK_MS);
     activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
     this.view = this.snapshot();
     this.render();
@@ -271,6 +333,93 @@ export class NavigationSession {
     this.tracker.imHere();
   }
 
+  /** The heading used: compass, walking, "I'm facing…", start door (heading.js). */
+  currentHeading(): Heading {
+    return this.heading.resolve(this.tracker);
+  }
+
+  /**
+   * "I'm facing…": the person tapped the building in front of them. The heading points from the dot to its middle
+   * until a better source arrives. Returns the building, or null when the tap was on none.
+   */
+  faceBuilding(coord: LngLat, toleranceMeters?: number): NamedBuilding | null {
+    if (this.ended) return null;
+    const building = buildingAt(this.buildings, coord, toleranceMeters === undefined ? undefined : { toleranceMeters });
+    if (!building) return null;
+    this.heading.setManual(bearingBetween(this.tracker.position(), building.center));
+    this.updateFacing();
+    this.emit();
+    return building;
+  }
+
+  // Between fixes the heading can still change (a compass, "I'm facing…"); the screen only hears of it when it moved
+  // HEADING_TURN_DEG or more, so the map isn't re-rendered for every reading.
+  private headingTick() {
+    if (this.ended) return;
+    if (this.fakeCompass) {
+      const bearing = this.routeAhead() ?? this.tracker.routeBearing() ?? 0;
+      this.heading.compass.push(bearing + (Math.random() - 0.5) * 10, { accurate: true });
+    }
+    const heading = this.currentHeading();
+    const last = this.lastHeading;
+    const changed =
+      !last ||
+      last.source !== heading.source ||
+      (last.value === null) !== (heading.value === null) ||
+      (heading.value !== null && last.value !== null && Math.abs(turnDelta(last.value, heading.value)) >= HEADING_TURN_DEG);
+    if (!changed) return;
+    this.updateFacing();
+    this.emit();
+  }
+
+  // The way the route goes from the dot, a few meters on (bends and an off-route dot), or null.
+  private routeAhead(): number | null {
+    const dot = this.tracker.position();
+    const ahead = this.tracker.position(Math.min(this.tracker.length, this.tracker.progress + ROUTE_AHEAD_METERS));
+    return meters(dot, ahead) < 1 ? null : bearingBetween(dot, ahead);
+  }
+
+  // main.js renderFacing: the building in front, the destination's side, "Turn around" (said once, not for the door:
+  // the opening line covers it) and the "Face …" line.
+  private updateFacing() {
+    const tracker = this.tracker;
+    const heading = this.currentHeading();
+    this.lastHeading = heading;
+    const known = heading.value !== null;
+    const dot = tracker.position();
+    const ground = !tracker.waitingAt && tracker.floorAt() === 1;
+    const ahead = known && ground ? buildingInFront(this.buildings, dot, heading.value) : null;
+    const way = this.routeAhead();
+    const delta = known && heading.source !== 'gps' && !tracker.waitingAt && way !== null ? turnDelta(heading.value!, way) : null;
+    const check = this.facingCheck.update(delta);
+    if (check.started && heading.source !== 'door') voice.say(TURN_AROUND_TEXT);
+    const wrong = tracker.wrongWay || check.turnAround;
+    const leg = currentLeg(this.legs, tracker);
+    const side = known && !wrong && !tracker.waitingAt ? sideFor(heading.value!, bearingBetween(dot, leg.target.coord)) : null;
+    this.facing = {
+      ahead,
+      side: side ? directionText(side, { stairs: leg.target.kind === 'stairs' }) : null,
+      turnAround: check.turnAround && !tracker.wrongWay,
+      face: tracker.waitingAt ? null : stretchFace(this.plan.maneuvers, tracker.progress),
+      unknown: !known && !tracker.waitingAt,
+    };
+  }
+
+  /** Debug: which heading sources may be used (check the walk with and without a compass). */
+  setHeadingForce(force: HeadingForce) {
+    this.heading.force = force;
+    this.updateFacing();
+    this.emit();
+  }
+
+  /** Debug: a compass that reads the way the route goes (with jitter), on a phone without one. */
+  setFakeCompass(on: boolean) {
+    this.fakeCompass = on;
+    this.heading.compass.reset();
+    this.updateFacing();
+    this.emit();
+  }
+
   confirmFloor() {
     this.tracker.confirmFloor();
   }
@@ -316,8 +465,8 @@ export class NavigationSession {
   /** The person took another way: new directions from where the dot is to the same destination (main.js reroute). */
   private reroute() {
     const here = this.tracker.position();
-    // The new directions start from the way the person is walking (or name a landmark when that is unknown).
-    const heading = this.tracker.heading;
+    // The new directions start from the way the person faces (or name a landmark when that is unknown).
+    const heading = this.currentHeading();
     const start = attachPoint(this.navigation.graph, here);
     const route = start ? findRoute(this.navigation.graph, start.nodeId, this.plan.to.targets, this.plan.to.options?.()) : null;
     if (!route) {
@@ -346,6 +495,7 @@ export class NavigationSession {
     this.legIndex = 0;
     this.pinPlaced = false;
     this.lineKey++;
+    this.facingCheck.reset();
     const opening = this.planner.next(0);
     voice.say([say, legIntro(legs, legs[0]), maneuvers[0].now, opening?.text].filter(Boolean).join('. '));
     const previous = this.tracker;
@@ -409,13 +559,13 @@ export class NavigationSession {
     }
     // While on the stairs only the stairs prompt itself may play. Only a heading from GPS movement may skip a turn
     // the person is already walking out of.
-    const heading = tracker.heading;
     const stairs = tracker.waitingAt;
-    const walking = heading.source === 'gps' ? heading.value : null;
+    const walking = tracker.filter.heading.value;
     const prompt = !stairs || !this.planner.said.has(`near:${stairs.index}`) ? this.planner.next(tracker.progress, walking) : null;
     const intro = legChanged ? legIntro(this.legs, leg) : null;
     if (intro) voice.say([intro, prompt?.text].filter(Boolean).join('. '));
     else if (prompt) voice.say(prompt.text);
+    this.updateFacing();
     this.emit();
   }
 
@@ -436,6 +586,8 @@ export class NavigationSession {
     if (this.rerouteTimer) clearTimeout(this.rerouteTimer);
     if (this.holdTimer) clearTimeout(this.holdTimer);
     if (this.simTimer) clearInterval(this.simTimer);
+    if (this.headingTimer) clearInterval(this.headingTimer);
+    this.stopCompass();
     this.sim = null;
     this.steps.stop();
     deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
@@ -493,7 +645,9 @@ export class NavigationSession {
     return {
       plan: this.plan,
       dot: tracker.position(),
-      heading: tracker.heading,
+      heading: this.currentHeading(),
+      facing: this.facing,
+      target: stairs ? null : leg.target.coord,
       next,
       after: after ? after.text : null,
       distance: stairs ? 'Now' : formatDistance(tracker.distanceToNext),
@@ -525,6 +679,10 @@ export class NavigationSession {
         reroutes: this.reroutes,
         simulating: this.sim !== null,
         source: tracker.source,
+        compass: `${this.fakeCompass ? 'FAKE, ' : ''}${this.heading.compass.status()} (${this.heading.compass.readings} readings)`,
+        force: this.heading.force,
+        fakeCompass: this.fakeCompass,
+        ahead: this.facing.ahead ? `${this.facing.ahead.label} (${Math.round(this.facing.ahead.distance)} m)` : 'nothing',
       },
     };
   }

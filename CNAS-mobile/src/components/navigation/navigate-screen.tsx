@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCampusMap, type CampusMap } from '@/lib/campus-map';
-import { floorParts, GPS_MAX_ACCURACY, prepareNavigation, type Fix, type Navigation, type Place } from '@/lib/navigation/engine';
+import { floorParts, GPS_MAX_ACCURACY, MAP_UP_DEFAULT, prepareNavigation, type Fix, type MapUp, type Navigation, type Place } from '@/lib/navigation/engine';
 import { watchLocation, type LocationStatus } from '@/lib/navigation/location';
 import { placeDestination, placeDetail, titleCase, type Destination, type SearchResult } from '@/lib/navigation/places';
 import { checkHere, hereStart, NavigationSession, placeStart, planRoute, type Plan, type Start } from '@/lib/navigation/session';
@@ -12,12 +13,13 @@ import { voice } from '@/lib/navigation/voice';
 import { placesStore, recordRecentPlace, toggleSavedPlace } from '@/lib/portal-data';
 import { isAdmin } from '@/lib/roles';
 import { useSession } from '@/lib/session';
+import { readJson, writeJson } from '@/lib/storage';
 import { colors, fonts, space, type } from '@/theme';
 import { usePillSpace } from '../alert-overlays';
 import { Icon } from '../icon';
 import { useMapFrame, ZoomableMap, type CameraTarget } from '../zoomable-map';
-import { DestinationPin, RouteLayer, SAFE_COLOR, StartDot, UserDot } from './map-layers';
-import { ArrivedSheet, DebugPanel, InstructionBanner, MapButton, NavBottom, NavNotes } from './nav-panels';
+import { AheadHighlight, DestinationPin, EdgeArrow, RouteLayer, SAFE_COLOR, StartDot, UserDot } from './map-layers';
+import { ArrivedSheet, DebugPanel, InstructionBanner, MapButton, MapUpToggle, NavBottom, NavNotes, NorthButton, PickHint } from './nav-panels';
 import { QrGlyph, RouteCard, SearchField, SearchResults, StartChip, SuggestionCard } from './plan-panels';
 import { QrScanner } from './qr-scanner';
 
@@ -29,6 +31,13 @@ const PLAN_TOP = 128;
 const PLAN_BOTTOM = 230;
 // The web's default start (?from= missing): the Entrance Gate.
 const DEFAULT_START = 'p1';
+// "Facing up" or "North up" while walking, remembered (the web's cnas.nav.mapUp).
+const MAP_UP_KEY = 'cnas.nav.mapUp';
+// Facing up: the dot sits this share of the free height below the middle (the web's FACING_UP_OFFSET / 2).
+const FACING_UP_BELOW = 0.15;
+const FACING_NOTE_MS = 2500;
+// The round map buttons on the right edge: the edge arrow stays clear of them.
+const MAP_BUTTONS_WIDTH = 52 + space.md;
 
 type StartChoice = { kind: 'here' } | { kind: 'place'; place: Place };
 type Searching = 'to' | 'from' | null;
@@ -230,6 +239,38 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
   // ---------- Navigating
   const [following, setFollowing] = useState(true);
   const [recenter, setRecenter] = useState(0);
+  // "Facing up" turns the map with the person while walking; browsing is always north up.
+  const [mapUp, setMapUpState] = useState<MapUp>(MAP_UP_DEFAULT);
+  useEffect(() => {
+    readJson<MapUp>(MAP_UP_KEY, MAP_UP_DEFAULT).then((value) => setMapUpState(value === 'north' ? 'north' : 'facing'));
+  }, []);
+  const setMapUp = (value: MapUp) => {
+    setMapUpState(value);
+    writeJson(MAP_UP_KEY, value);
+    setFollowing(true);
+    setRecenter((n) => n + 1);
+  };
+  // "Which way am I facing?": the next tap on a building sets the heading.
+  const [picking, setPicking] = useState(false);
+  const [facingNote, setFacingNote] = useState<string | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showFacingNote = (text: string) => {
+    setFacingNote(text);
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setFacingNote(null), FACING_NOTE_MS);
+  };
+  const tapBuilding = (position: [number, number]) => {
+    const building = sessionRef.current?.faceBuilding(position) ?? null;
+    if (!building) {
+      showFacingNote('Tap a building to say which one is in front of you');
+      return;
+    }
+    setPicking(false);
+    showFacingNote(`Facing ${building.label}`);
+    setFollowing(true);
+  };
+  // The map's turn (degrees clockwise), shared with the north needle so it follows the map exactly.
+  const mapRotation = useSharedValue(0);
 
   const begin = () => {
     if (!planned?.plan || !destination) return;
@@ -254,6 +295,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
     sessionRef.current?.stop();
     sessionRef.current = null;
     setSession(null);
+    setPicking(false);
   };
   // End: back to the route preview, from where the person is now (main.js backToPlan).
   const end = () => {
@@ -294,18 +336,35 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
   const walking = view !== null && !view.ended;
   const plan = walking ? view.plan : planned?.plan ?? null;
 
+  // Facing up turns the map so the heading points up, with the dot a bit below the middle; with the heading unknown
+  // (or North up) north stays at the top. The session only reports a heading that moved 2° or more.
+  const turned = walking && mapUp === 'facing' && view.heading.value !== null;
+  const bearing = turned ? view.heading.value! : 0;
   let camera: CameraTarget | null = null;
   if (walking) {
     if (view.hold) camera = { key: `hold-${view.lineKey}`, fit: view.hold.coords };
-    else if (following) camera = { key: `follow-${recenter}-${view.dot.join(',')}`, center: view.dot, pixelsPerMeter: FOLLOW_PIXELS_PER_METER, duration: 450 };
+    else if (following)
+      camera = {
+        key: `follow-${recenter}-${view.dot.join(',')}-${Math.round(bearing)}`,
+        center: view.dot,
+        pixelsPerMeter: FOLLOW_PIXELS_PER_METER,
+        duration: 450,
+        bearing,
+        below: turned ? FACING_UP_BELOW : 0,
+      };
   } else if (planned?.plan) {
-    camera = { key: `plan-${planned.key}`, fit: planned.plan.route.line.geometry.coordinates };
+    camera = { key: `plan-${planned.key}`, fit: planned.plan.route.line.geometry.coordinates, bearing: 0 };
   }
 
   const routeColor = plan?.to.kind === 'evacuation' ? SAFE_COLOR : undefined;
   let overlay = null;
   if (walking) {
-    overlay = <RouteLayer map={map} frame={frame} parts={[view.line]} drawKey={`walk-${view.lineKey}`} color={routeColor} floor={view.floor} />;
+    overlay = (
+      <>
+        {view.facing.ahead && <AheadHighlight frame={frame} ring={view.facing.ahead.ring} />}
+        <RouteLayer map={map} frame={frame} parts={[view.line]} drawKey={`walk-${view.lineKey}`} color={routeColor} floor={view.floor} />
+      </>
+    );
   } else if (planned?.plan) {
     const parts = floorParts(planned.plan.route);
     const destinationFloor = planned.plan.route.nodes.at(-1)?.floor ?? 1;
@@ -349,6 +408,9 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
         camera={camera}
         viewport={{ top: topHeight, bottom: bottomHeight }}
         walkwayOpacity={floor > 1 ? 0.3 : 1}
+        rotatable
+        rotation={mapRotation}
+        onTap={walking && picking ? tapBuilding : undefined}
         onUserMove={() => walking && setFollowing(false)}>
         {!walking && plan && <StartDot frame={frame} coord={plan.route.nodes[0].coord} />}
         {!walking && plan && plan.to.showPin !== false && <DestinationPin frame={frame} coord={plan.route.nodes.at(-1)!.coord} dropKey={planned?.key ?? 0} />}
@@ -358,6 +420,14 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
         ) : here.ok ? (
           <UserDot frame={frame} coord={here.coord} heading={null} />
         ) : null}
+        {walking && view.target && (
+          <EdgeArrow
+            frame={frame}
+            coord={view.target}
+            box={{ top: topHeight, bottom: bottomHeight, right: MAP_BUTTONS_WIDTH }}
+            label={view.waitingAt || view.legLabel.startsWith('to the stairs') ? 'The stairs are this way' : 'Your destination is this way'}
+          />
+        )}
       </ZoomableMap>
 
       {walking ? (
@@ -365,8 +435,16 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
           <View style={styles.top} onLayout={measureTop}>
             <InstructionBanner view={view} topInset={topInset} />
             <NavNotes view={view} />
+            {picking && <PickHint onCancel={() => setPicking(false)} />}
+            {facingNote && (
+              <View style={styles.facingNote} pointerEvents="none" accessibilityLiveRegion="polite">
+                <Text style={styles.facingNoteText}>{facingNote}</Text>
+              </View>
+            )}
           </View>
           <View style={[styles.mapButtons, { bottom: bottomHeight + space.md }]}>
+            <MapUpToggle mapUp={mapUp} onToggle={() => setMapUp(mapUp === 'facing' ? 'north' : 'facing')} />
+            <NorthButton rotation={mapRotation} onPress={() => setMapUp('north')} />
             <MapButton label={muted ? 'Unmute voice' : 'Mute voice'} active={muted} onPress={() => voice.setMuted(!muted)}>
               <Icon name={muted ? 'mute' : 'volume'} size={24} color={colors.primary} strokeWidth={2.2} />
             </MapButton>
@@ -385,7 +463,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
             )}
           </View>
           <View style={styles.bottom} onLayout={measureBottom}>
-            <NavBottom view={view} session={session!} bottomInset={insets.bottom} onEnd={end} />
+            <NavBottom view={view} session={session!} bottomInset={insets.bottom} onEnd={end} picking={picking} onPick={() => setPicking((on) => !on)} />
           </View>
           {__DEV__ && (
             <View style={[styles.debugBox, { bottom: bottomHeight + space.sm }]}>
@@ -526,6 +604,8 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  mapButtons: { position: 'absolute', right: space.md, gap: space.sm },
+  mapButtons: { position: 'absolute', right: space.md, gap: space.sm, alignItems: 'flex-end' },
+  facingNote: { alignSelf: 'center', marginTop: space.sm, backgroundColor: colors.text, borderRadius: 20, paddingHorizontal: space.md, paddingVertical: 8 },
+  facingNoteText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
   debugBox: { position: 'absolute', left: 0, right: 80 },
 });

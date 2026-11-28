@@ -148,6 +148,11 @@ describe('street view: a tap on the map', () => {
         assert.equal(mapTapAction({ streetView: false, simulating: false, navigating: true }), 'none');
     });
 
+    test('"Which way am I facing?" takes the next tap while navigating, before street view and the simulator', () => {
+        assert.equal(mapTapAction({ streetView: true, simulating: true, navigating: true, picking: true }), 'facing');
+        assert.equal(mapTapAction({ streetView: false, simulating: false, navigating: false, picking: true }), 'none');
+    });
+
     test('off the route a photo opens facing along the path, the way closer to how the map is turned', () => {
         const pn1 = coverage.snaps.get('pn1');
         assert.equal(Math.round(alongPathFacing(pn1, 70)), 90);

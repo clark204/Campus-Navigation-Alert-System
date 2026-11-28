@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { ordinal } from '@/lib/navigation/engine';
+import { HEADING_FORCES, ordinal, type MapUp } from '@/lib/navigation/engine';
 import { floorButton, type NavigationSession, type SessionView } from '@/lib/navigation/session';
 import { colors, fonts, radius, space } from '@/theme';
 import { Icon } from '../icon';
@@ -22,10 +24,11 @@ export function InstructionBanner({ view, topInset }: { view: SessionView; topIn
           </Text>
         </View>
       </View>
-      {view.after ? (
+      {view.facing.face || view.after ? (
         <View style={styles.then}>
+          {/* For the first meters after the start or a turn: the building to face. */}
           <Text style={styles.thenText} numberOfLines={2}>
-            Then: {view.after}
+            {view.facing.face ?? `Then: ${view.after}`}
           </Text>
         </View>
       ) : null}
@@ -37,10 +40,10 @@ export function InstructionBanner({ view, topInset }: { view: SessionView; topIn
 export function NavNotes({ view }: { view: SessionView }) {
   return (
     <View style={styles.notes} pointerEvents="none">
-      {view.wrongWay && (
+      {(view.wrongWay || view.facing.turnAround) && (
         <View style={[styles.noteBar, styles.wrong]} accessibilityLiveRegion="assertive">
           <Icon name="back" size={20} color={colors.white} strokeWidth={2.6} />
-          <Text style={styles.wrongText}>You’re going the wrong way. Turn around.</Text>
+          <Text style={styles.wrongText}>{view.wrongWay ? 'You’re going the wrong way. Turn around.' : 'Turn around. Your route is behind you.'}</Text>
         </View>
       )}
       {view.rerouteNote && (
@@ -58,6 +61,86 @@ export function NavNotes({ view }: { view: SessionView }) {
           <Text style={styles.floorText}>{ordinal(view.floor)} floor</Text>
         </View>
       )}
+    </View>
+  );
+}
+
+/** "Which way am I facing?" is on: the next tap on a building sets the heading. */
+export function PickHint({ onCancel }: { onCancel: () => void }) {
+  return (
+    <View style={styles.pickHint} accessibilityLiveRegion="polite">
+      <Text style={styles.pickHintText}>Tap the building in front of you</Text>
+      <Pressable onPress={onCancel} accessibilityRole="button" hitSlop={8} style={({ pressed }) => [styles.pickCancel, pressed && styles.pressed]}>
+        <Text style={styles.pickCancelText}>Cancel</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** "Facing up" (the map turns with you) or "North up", while walking. Remembered. */
+export function MapUpToggle({ mapUp, onToggle }: { mapUp: MapUp; onToggle: () => void }) {
+  const facing = mapUp === 'facing';
+  return (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: facing }}
+      accessibilityLabel="Turn the map with me"
+      style={({ pressed }) => [styles.mapUp, facing && styles.mapUpOn, pressed && styles.pressed]}>
+      <Svg width={16} height={16} viewBox="0 0 24 24">
+        <Path d="M12 3 5 20l7-4 7 4z" fill="none" stroke={facing ? colors.white : colors.primary} strokeWidth={2.2} strokeLinejoin="round" />
+      </Svg>
+      <Text style={[styles.mapUpText, facing && styles.mapUpTextOn]}>{facing ? 'Facing up' : 'North up'}</Text>
+    </Pressable>
+  );
+}
+
+/** A compass needle showing where north is on the (maybe turned) map; a tap goes back to north up. */
+export function NorthButton({ rotation, onPress }: { rotation: SharedValue<number>; onPress: () => void }) {
+  // The map's turn is north's direction on screen.
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.get()}deg` }] }));
+  return (
+    <MapButton label="North up" onPress={onPress}>
+      <Animated.View style={style}>
+        <Svg width={30} height={30} viewBox="0 0 24 24">
+          <Path d="M12 2.5 15.2 12H8.8z" fill={colors.alarm} />
+          <Path d="M12 21.5 8.8 12h6.4z" fill="#d6d3d1" />
+          <Circle cx={12} cy={12} r={1.6} fill={colors.white} stroke="#57534e" strokeWidth={0.8} />
+        </Svg>
+      </Animated.View>
+    </MapButton>
+  );
+}
+
+/** What is in front of the person and where the destination is, or how to say which way they face. */
+function FacingRow({ view, picking, onPick }: { view: SessionView; picking: boolean; onPick: () => void }) {
+  const { ahead, side, unknown } = view.facing;
+  return (
+    <View style={styles.facing} accessibilityLiveRegion="polite">
+      {ahead && (
+        <View style={styles.aheadChip}>
+          <Svg width={15} height={15} viewBox="0 0 24 24">
+            <Path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke={colors.primary} strokeWidth={2.2} />
+            <Circle cx={12} cy={12} r={3} fill="none" stroke={colors.primary} strokeWidth={2.2} />
+          </Svg>
+          <Text style={styles.aheadText} numberOfLines={1}>
+            In front of you: <Text style={styles.aheadName}>{ahead.label}</Text>
+          </Text>
+        </View>
+      )}
+      <View style={styles.facingRow}>
+        <View style={styles.facingText}>
+          {unknown && <Text style={styles.facingHint}>Walk a few steps or tap the building in front of you</Text>}
+          {side && <Text style={styles.sideText}>{side}</Text>}
+        </View>
+        <Pressable
+        onPress={onPick}
+        accessibilityRole="button"
+        accessibilityState={{ selected: picking }}
+        style={({ pressed }) => [styles.pickButton, picking && styles.pickButtonOn, pressed && styles.pressed]}>
+          <Text style={[styles.pickButtonText, picking && styles.pickButtonTextOn]}>Which way am I facing?</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -82,13 +165,16 @@ type BottomProps = {
   session: NavigationSession;
   bottomInset: number;
   onEnd: () => void;
+  picking: boolean;
+  onPick: () => void;
 };
 
-/** Time and distance left, where this leg leads, and the one button that fits the moment. */
-export function NavBottom({ view, session, bottomInset, onEnd }: BottomProps) {
+/** Time and distance left, where this leg leads, what is in front, and the one button that fits the moment. */
+export function NavBottom({ view, session, bottomInset, onEnd, picking, onPick }: BottomProps) {
   const stairs = view.waitingAt;
   return (
     <View style={[styles.sheet, { paddingBottom: bottomInset + space.md }]}>
+      {!stairs && <FacingRow view={view} picking={picking} onPick={onPick} />}
       <View style={styles.tripRow}>
         <View style={styles.tripText}>
           <Text style={styles.eta}>
@@ -156,6 +242,8 @@ export function DebugPanel({ view, session }: { view: SessionView; session: Navi
     ['accuracy', d.accuracy === null ? '-' : `${Math.round(d.accuracy)} m (best ${d.best === null ? '-' : Math.round(d.best)} m, limit 25)`],
     ['gps', d.gps ? `${d.gps.used ? 'used' : d.gps.reason || 'not used'}${d.gps.speed !== null ? `, ${d.gps.speed.toFixed(1)} m/s` : ', no speed'}` : '-'],
     ['heading', view.heading.value === null ? 'unknown' : `${Math.round(view.heading.value)}° (${view.heading.source})`],
+    ['compass', d.compass],
+    ['in front', d.ahead],
     ['dot from', d.source],
     ['off route', `${d.offRoute.toFixed(1)} m (limit 10), ${d.offRouteStreak} fixes, ${d.reroutes} reroutes`],
     ['steps', `${d.steps}${d.stepSensor ? '' : ' (no sensor yet)'}`],
@@ -173,6 +261,12 @@ export function DebugPanel({ view, session }: { view: SessionView; session: Navi
         {d.simulating && <DebugButton label="Walk route" onPress={() => session.simulateWalk()} />}
         {d.simulating && <DebugButton label="Walk off" onPress={() => session.simulateWalkOff()} />}
         <DebugButton label="+1 step" onPress={() => session.applyStep()} />
+        {/* Check the walk with and without a compass: force one heading source, or fake a compass. */}
+        <DebugButton
+          label={`heading: ${d.force}`}
+          onPress={() => session.setHeadingForce(HEADING_FORCES[(HEADING_FORCES.indexOf(d.force) + 1) % HEADING_FORCES.length])}
+        />
+        <DebugButton label={d.fakeCompass ? 'Fake compass: on' : 'Fake compass: off'} onPress={() => session.setFakeCompass(!d.fakeCompass)} />
         <DebugButton label="Hide" onPress={() => setOpen(false)} />
       </View>
     </View>
@@ -219,6 +313,64 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   pressed: { opacity: 0.8 },
+  pickHint: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    backgroundColor: colors.primary,
+    borderRadius: 24,
+    paddingLeft: space.md,
+    paddingRight: 4,
+    paddingVertical: 4,
+    marginTop: space.sm,
+    elevation: 6,
+  },
+  pickHintText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
+  pickCancel: { minHeight: 40, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 20 },
+  pickCancelText: { fontFamily: fonts.bold, fontSize: 15, color: colors.secondary },
+  mapUp: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 12,
+    paddingRight: 14,
+    borderRadius: 22,
+    backgroundColor: colors.surface,
+    alignSelf: 'flex-end',
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 5,
+  },
+  mapUpOn: { backgroundColor: colors.primary },
+  mapUpText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
+  mapUpTextOn: { color: colors.white },
+  facing: { gap: 6 },
+  facingRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  facingText: { flex: 1, gap: 4 },
+  aheadChip: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(197,155,39,0.2)',
+    borderRadius: 16,
+    paddingVertical: 5,
+    paddingLeft: 8,
+    paddingRight: 11,
+  },
+  aheadText: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.primary },
+  aheadName: { fontFamily: fonts.bold },
+  facingHint: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.muted },
+  sideText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, color: colors.text },
+  pickButton: { minHeight: 40, maxWidth: 150, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1.5, borderColor: colors.primary, justifyContent: 'center' },
+  pickButtonOn: { backgroundColor: colors.primary },
+  pickButtonText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: colors.primary, textAlign: 'center' },
+  pickButtonTextOn: { color: colors.white },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.lg,

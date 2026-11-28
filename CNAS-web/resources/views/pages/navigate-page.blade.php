@@ -29,10 +29,21 @@
                 preview routes and move through the directions with “Next”.
             </p>
 
-            <div class="pointer-events-auto ml-auto flex flex-col gap-2">
-                <button type="button" data-rotate aria-pressed="false" aria-label="Turn the map with your heading"
-                    class="grid size-11 place-items-center rounded-full bg-white text-primary shadow-md transition aria-pressed:bg-primary aria-pressed:text-white">
-                    <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 5l3 7h-6z" fill="currentColor"/><path d="M12 19l-3-7h6z"/></svg>
+            <div class="pointer-events-auto ml-auto flex flex-col items-end gap-2">
+                {{-- While walking: "Facing up" turns the map with the person, "North up" keeps north at the top (remembered). --}}
+                <button type="button" data-map-up hidden aria-pressed="true"
+                    class="flex h-11 items-center gap-1.5 rounded-full bg-white pr-3.5 pl-3 text-xs font-semibold whitespace-nowrap text-primary shadow-md transition hover:bg-bg-light aria-pressed:bg-primary aria-pressed:text-white">
+                    <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 20l7-4 7 4z"/></svg>
+                    <span data-map-up-label>Facing up</span>
+                </button>
+                {{-- Where north is (the needle turns with the map); a tap goes back to north up. --}}
+                <button type="button" data-north aria-label="North up" title="North up"
+                    class="grid size-11 place-items-center rounded-full bg-white shadow-md transition hover:bg-bg-light">
+                    <svg data-needle viewBox="0 0 24 24" class="size-7 transition-transform duration-300 ease-out motion-reduce:transition-none" aria-hidden="true">
+                        <path d="M12 2.5 15.2 12H8.8z" fill="#B3121B"/>
+                        <path d="M12 21.5 8.8 12h6.4z" fill="#d6d3d1"/>
+                        <circle cx="12" cy="12" r="1.6" fill="#fff" stroke="#57534e" stroke-width=".8"/>
+                    </svg>
                 </button>
                 {{-- Street view mode: walkways with 360° photos light up; tap one to look around (street-view.js). --}}
                 <button type="button" data-street-view hidden aria-pressed="false"
@@ -51,14 +62,30 @@
         {{-- Which upper floor's corridors are drawn (resources/js/navigation/main.js showFloor). --}}
         <p data-floor-label hidden role="status"
             class="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 lg:left-[calc((100%-404px)/2)] rounded-full bg-white/95 px-3 py-1.5 text-sm font-semibold text-primary shadow-md"></p>
-        <p data-wrong-way hidden role="alert"
-            class="absolute top-20 left-1/2 -translate-x-1/2 lg:left-[calc((100%-404px)/2)] flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-lg">
-            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V9a4 4 0 0 0-8 0v6M4 11l4 4 4-4"/></svg>
-            Wrong way, turn around
-        </p>
-        {{-- Filled in by the script when the person leaves the route. --}}
-        <p data-rerouting hidden role="status"
-            class="absolute top-32 left-1/2 -translate-x-1/2 lg:left-[calc((100%-404px)/2)] rounded-full bg-primary px-4 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-lg"></p>
+        {{-- Status pills while walking, stacked below the map buttons: wrong way / turn around, rerouting, and
+             "Tap the building in front of you" while "Which way am I facing?" is on. --}}
+        <div class="pointer-events-none absolute inset-x-0 top-[7.5rem] flex flex-col items-center gap-2 px-3 lg:right-[404px]">
+            <p data-wrong-way hidden role="alert"
+                class="flex max-w-full items-center gap-2 rounded-2xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-lg">
+                <svg viewBox="0 0 24 24" class="size-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V9a4 4 0 0 0-8 0v6M4 11l4 4 4-4"/></svg>
+                <span data-wrong-way-text>Wrong way, turn around</span>
+            </p>
+            {{-- Filled in by the script when the person leaves the route (and to confirm "I'm facing…"). --}}
+            <p data-rerouting hidden role="status"
+                class="max-w-full rounded-full bg-primary px-4 py-2 text-center text-sm font-semibold text-white shadow-lg"></p>
+            {{-- "Which way am I facing?": the next tap on a building sets the heading toward it. --}}
+            <div data-facing-hint hidden role="status"
+                class="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-primary py-1 pr-1 pl-4 text-sm font-semibold text-white shadow-lg">
+                Tap the building in front of you
+                <button type="button" data-facing-cancel class="min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold text-secondary transition hover:bg-white/10">Cancel</button>
+            </div>
+        </div>
+
+        {{-- The end of this part of the route, when it is off screen: an arrow at the edge pointing to it (main.js). --}}
+        <div data-dest-arrow hidden role="img"
+            class="pointer-events-none absolute grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary shadow-lg ring-2 ring-white">
+            <svg data-dest-arrow-icon viewBox="0 0 24 24" class="size-5 text-secondary" fill="currentColor" aria-hidden="true"><path d="M12 3 19 19l-7-3.5L5 19z"/></svg>
+        </div>
 
         {{-- Street view mode: what to do, and a short note when a tap finds no photo. --}}
         <p data-street-view-hint hidden role="status"
@@ -179,6 +206,18 @@
                     </button>
                 </div>
 
+                {{-- Scan the QR code on a room's door: it becomes the starting point (navigation/qr-scanner.js). --}}
+                <button type="button" data-qr-scan-open
+                    class="flex w-full items-center gap-3 rounded-xl border border-dashed border-secondary/70 bg-secondary/10 px-3.5 py-2.5 text-left transition hover:border-secondary hover:bg-secondary/20 focus-visible:ring-4 focus-visible:ring-secondary/40 focus-visible:outline-none">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-white" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" /></svg>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-sm font-semibold text-primary">Scan QR code</span>
+                        <span class="block text-xs text-text-muted">On a room's door, to start from there</span>
+                    </span>
+                </button>
+
                 <p data-summary class="text-sm text-text-muted" aria-live="polite">Pick where you are and where you want to go.</p>
 
                 {{-- 360° photos on the route, in route order (filled in by the script; hidden when there are none). --}}
@@ -225,6 +264,24 @@
                     </button>
                 </div>
                 <p data-then class="mt-2 min-h-4 truncate text-xs text-text-muted"></p>
+
+                {{-- What is in front of the person and where the destination is, or how to say which way they face. --}}
+                <div data-facing-row hidden class="mt-2 space-y-1.5" aria-live="polite">
+                    <p data-ahead hidden class="flex w-fit max-w-full items-center gap-1.5 rounded-full bg-secondary/20 py-1 pr-3 pl-2 text-sm text-primary">
+                        <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <span class="truncate">In front of you: <strong data-ahead-name class="font-semibold"></strong></span>
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <div class="min-w-0 flex-1">
+                            <p data-heading-hint hidden class="text-xs leading-snug text-text-muted">Walk a few steps or tap the building in front of you</p>
+                            <p data-dest-side class="text-xs font-medium text-text-primary empty:hidden"></p>
+                        </div>
+                        <button type="button" data-facing-pick aria-pressed="false"
+                            class="shrink-0 rounded-full border border-primary/25 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/5 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-white">
+                            Which way am I facing?
+                        </button>
+                    </div>
+                </div>
 
                 <div data-stairs hidden class="mt-3">
                     <button type="button" data-confirm-floor
@@ -284,6 +341,13 @@
                 <p class="break-words">gps: <span data-dbg="gps"></span></p>
                 <p>speed: <span data-dbg="speed"></span></p>
                 <p>heading: <span data-dbg="heading"></span></p>
+                <p class="break-words">compass: <span data-dbg="compass"></span></p>
+                <p class="break-words">in front: <span data-dbg="ahead"></span></p>
+                {{-- Check the walk with and without a compass: force one heading source, or fake a compass. --}}
+                <label class="flex items-center justify-between gap-2">heading from
+                    <select data-dbg-heading-force class="w-28 rounded bg-white/15 px-1 py-0.5 text-white [&>option]:text-black"></select>
+                </label>
+                <label class="flex items-center gap-2"><input data-dbg-fake-compass type="checkbox"> fake compass (route way)</label>
                 <p>steps: <span data-dbg="steps"></span></p>
                 <p>motion events: <span data-dbg="motion"></span></p>
                 <p>last peak: <span data-dbg="peak"></span></p>
@@ -316,5 +380,27 @@
                 </div>
             </details>
         @endif
+
+        {{-- "Scan QR code": the back camera with a viewfinder; a room's door code fills in the starting point. --}}
+        <dialog data-qr-scan aria-labelledby="qr-scan-title" class="qr-scan text-white">
+            <div class="relative flex h-full flex-col">
+                <div class="flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
+                    <h2 id="qr-scan-title" class="text-base font-semibold">Scan the QR code on a door</h2>
+                    <button type="button" data-qr-scan-close class="min-h-11 rounded-xl bg-white/15 px-4 text-sm font-semibold transition hover:bg-white/25">Cancel</button>
+                </div>
+                <div class="relative min-h-0 flex-1 overflow-hidden">
+                    <video data-qr-video playsinline muted autoplay class="absolute inset-0 h-full w-full object-cover"></video>
+                    <div class="pointer-events-none absolute inset-0 grid place-items-center p-8" aria-hidden="true">
+                        <div class="app-download-viewfinder qr-scan-frame relative aspect-square w-[min(72vw,18rem)] rounded-3xl [--corner:2.25rem]">
+                            <span data-qr-line class="qr-scan-line"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">
+                    <p data-qr-status aria-live="polite" class="text-sm text-white/85">Point your camera at the code. It reads by itself.</p>
+                    <p data-qr-error hidden role="alert" class="mt-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-medium text-[#ffd6d6]"></p>
+                </div>
+            </div>
+        </dialog>
     </div>
 @endsection
