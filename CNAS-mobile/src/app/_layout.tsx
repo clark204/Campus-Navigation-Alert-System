@@ -86,6 +86,8 @@ function App({ fontsReady }: { fontsReady: boolean }) {
  * - guests: Welcome, Sign in, Register, Forgot password, the campus map and Alerts
  * - guests and both signed-in areas: Navigate (walking directions); each area also has its own Alerts screen
  *   (campus-alerts: the current alert and the last 30 days)
+ * - signed in with a temporary password from the administrator: Set a new password, first and with no way around it
+ *   (the server refuses everything else until then; emergencies still take over, AlertOverlays is outside the Stack)
  * - signed in with an unverified email: Verify email (until "Skip for now")
  * - the admin: the admin layout (app/admin: Dashboard, Map, Account tabs)
  * - students, faculty and staff: the portal (app/portal: Home, Map, Account tabs, and the pages they open: My schedule,
@@ -101,9 +103,10 @@ function App({ fontsReady }: { fontsReady: boolean }) {
  */
 function RootNavigator() {
   const { user, verifyLater } = useSession();
-  const mustVerify = user !== null && !user.email_verified && !verifyLater;
-  const admin = user !== null && isAdmin(user) && !mustVerify;
-  const portal = user !== null && !isAdmin(user) && !mustVerify;
+  const mustChangePassword = user !== null && user.must_change_password;
+  const mustVerify = user !== null && !mustChangePassword && !user.email_verified && !verifyLater;
+  const admin = user !== null && isAdmin(user) && !mustChangePassword && !mustVerify;
+  const portal = user !== null && !isAdmin(user) && !mustChangePassword && !mustVerify;
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
@@ -114,6 +117,9 @@ function RootNavigator() {
         <Stack.Screen name="forgot-password" />
         <Stack.Screen name="map" />
         <Stack.Screen name="campus-alerts" />
+      </Stack.Protected>
+      <Stack.Protected guard={mustChangePassword}>
+        <Stack.Screen name="set-password" />
       </Stack.Protected>
       <Stack.Protected guard={mustVerify}>
         <Stack.Screen name="verify-email" />

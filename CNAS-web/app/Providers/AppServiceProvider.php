@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Enums\EmailCodePurpose;
 use App\Enums\RoomType;
 use App\Enums\SafetyStatus;
+use App\Http\Controllers\Auth\RegisterController;
 use App\Models\Alert;
 use App\Models\EmergencyContact;
 use App\Models\Room;
@@ -15,6 +16,7 @@ use App\Services\MobileApp;
 use App\Services\PasswordRecovery;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -33,6 +35,31 @@ class AppServiceProvider extends ServiceProvider
 
     /** The College of Information Technology (colleges.id): its users see the map's IT rooms on the portal home. */
     public const IT_COLLEGE = 'C01';
+
+    /**
+     * Push token calls (POST and DELETE /api/push-tokens) one IP address may send a minute. Every app start sends one, so
+     * this is a ceiling for the campus network, not a per-person limit (that is per phone: 10 a minute, 60 an hour).
+     */
+    public const PUSH_TOKENS_PER_IP_PER_MINUTE = 120;
+
+    /**
+     * The app's admin API (`throttle:admin-api` in routes/api.php), per signed-in account and tier: reads are polled
+     * (the live view every 15 s, dashboards), changes are tighter, and the ones that reach everyone or can't be undone
+     * are the tightest. Each tier: [per minute, per hour].
+     *
+     * @var array<string, array{0: int, 1: int}>
+     */
+    public const ADMIN_API_LIMITS = [
+        'read' => [120, 3000],
+        'write' => [30, 300],
+        'sensitive' => [5, 30],
+    ];
+
+    /** The admin API routes in the "sensitive" tier: send an alert, delete an account, set a temporary password. */
+    public const ADMIN_API_SENSITIVE_ROUTES = ['api.alerts.store', 'api.admin.accounts.destroy', 'api.admin.accounts.password'];
+
+    /** Registration requests (COR uploads, and separately the last step) one IP address may send a minute. */
+    public const REGISTRATION_PER_IP_PER_MINUTE = 60;
 
     /**
      * Register any application services.
@@ -139,14 +166,17 @@ class AppServiceProvider extends ServiceProvider
 
     private function configureRateLimiting(): void
     {
-        // Registration (web and API): short burst limit plus an hourly cap, per IP.
-        // COR uploads get their own bucket so a student who re-uploads isn't locked out of the last step.
-        RateLimiter::for('register-cor', fn (Request $request) => $this->perIpLimits(
-            $request, 'register-cor', 'Too many COR uploads.',
+        // Registration (web and API). A whole class can register together on campus Wi-Fi, which is one IP address, so
+        // each student has their own bucket: COR uploads by the uploaded file (uploading the same COR again counts
+        // together), the last step by the registration draft (session on the web, draft_token in the API). A high
+        // per-IP ceiling stays for anyone sending many different files (deploy-review #3). COR uploads get their own
+        // buckets so a student who re-uploads isn't locked out of the last step.
+        RateLimiter::for('register-cor', fn (Request $request) => $this->registrationLimits(
+            $request, 'register-cor', $this->uploadedFileHash($request, 'cor'), 'Too many COR uploads.',
         ));
 
-        RateLimiter::for('register', fn (Request $request) => $this->perIpLimits(
-            $request, 'register', 'Too many sign-up attempts.',
+        RateLimiter::for('register', fn (Request $request) => $this->registrationLimits(
+            $request, 'register', $this->fromRequestOrSession($request, 'draft_token', RegisterController::DRAFT_TOKEN), 'Too many sign-up attempts.',
         ));
 
         // Emailed codes (EmailCodes): sending and checking, per user and per IP. EmailCodes itself already waits
@@ -175,8 +205,29 @@ class AppServiceProvider extends ServiceProvider
         // ceiling: the whole campus can share one IP.
         RateLimiter::for('push-tokens', fn (Request $request) => [
             Limit::perMinute(10)->by('push-tokens:token:'.hash('sha256', (string) $request->input('expo_token'))),
-            Limit::perMinute(300)->by('push-tokens:ip:'.$request->ip()),
+            Limit::perHour(60)->by('push-tokens:token-hour:'.hash('sha256', (string) $request->input('expo_token'))),
+            Limit::perMinute(self::PUSH_TOKENS_PER_IP_PER_MINUTE)->by('push-tokens:ip:'.$request->ip()),
         ]);
+
+        // The app's admin API: the admin's console, the alert senders' send and end screens and the help queue
+        // (deploy-review #27). Per account and route (these routes need a bearer token), in three tiers (ADMIN_API_LIMITS).
+        RateLimiter::for('admin-api', function (Request $request): array {
+            $tier = match (true) {
+                in_array($request->route()?->getName(), self::ADMIN_API_SENSITIVE_ROUTES, true) => 'sensitive',
+                $request->isMethodSafe() => 'read',
+                default => 'write',
+            };
+            [$perMinute, $perHour] = self::ADMIN_API_LIMITS[$tier];
+            // One bucket per route, so deleting accounts never holds up sending an alert or "All clear".
+            $key = "admin-api:{$tier}:".$request->route()?->getName().':'.($request->user()?->getAuthIdentifier() ?? $request->ip());
+            $message = $tier === 'read' ? 'Too many requests.' : 'Too many changes.';
+            $tooMany = fn (Request $request, array $headers) => $this->tooManyAttempts($request, $headers, $message);
+
+            return [
+                Limit::perMinute($perMinute)->by($key.':minute')->response($tooMany),
+                Limit::perHour($perHour)->by($key.':hour')->response($tooMany),
+            ];
+        });
 
         // Password recovery (PasswordRecovery). Per login (email or student ID: the API sends it, the web reset page
         // keeps it in the session) and per IP. The per-IP caps are high on purpose: the whole campus can share one IP.
@@ -225,16 +276,31 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * Per student ($key: a file hash or a draft token, together with the IP): 5 a minute and 20 an hour. Per IP:
+     * REGISTRATION_PER_IP_PER_MINUTE, enough for a class registering together.
+     *
      * @return list<Limit>
      */
-    private function perIpLimits(Request $request, string $name, string $message): array
+    private function registrationLimits(Request $request, string $name, string $key, string $message): array
     {
         $tooMany = fn (Request $request, array $headers) => $this->tooManyAttempts($request, $headers, $message);
+        $student = hash('sha256', $request->ip().'|'.$key);
 
         return [
-            Limit::perMinute(5)->by("{$name}:minute:".$request->ip())->response($tooMany),
-            Limit::perHour(20)->by("{$name}:hour:".$request->ip())->response($tooMany),
+            Limit::perMinute(5)->by("{$name}:minute:{$student}")->response($tooMany),
+            Limit::perHour(20)->by("{$name}:hour:{$student}")->response($tooMany),
+            Limit::perMinute(self::REGISTRATION_PER_IP_PER_MINUTE)->by("{$name}:ip:".$request->ip())->response($tooMany),
         ];
+    }
+
+    /**
+     * The SHA-256 of an uploaded file, or '' when there is none (those requests share one bucket per IP).
+     */
+    private function uploadedFileHash(Request $request, string $input): string
+    {
+        $file = $request->file($input);
+
+        return $file instanceof UploadedFile && $file->isValid() ? (string) hash_file('sha256', $file->getRealPath()) : '';
     }
 
     /**

@@ -109,13 +109,6 @@ export default function PortalHome() {
       </View>
 
 
-      {user.must_change_password && (
-        <View style={styles.card}>
-          <Text style={type.label}>Choose a new password</Text>
-          <Text style={styles.cardText}>You signed in with a temporary password from the administrator. Choose your own now.</Text>
-          <Button title="Change password" variant="link" onPress={() => router.push('/portal/change-password')} />
-        </View>
-      )}
 
       {!user.email_verified && (
         <View style={styles.card}>

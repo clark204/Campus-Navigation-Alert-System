@@ -59,7 +59,7 @@ class AuthController extends Controller
         if ($request->filled('expo_token')) {
             DevicePushToken::where('expo_token', $request->string('expo_token')->toString())
                 ->where('user_id', $user->id)
-                ->update(['user_id' => null]);
+                ->update(['user_id' => null, 'personal_access_token_id' => null]);
         }
 
         $activity->recordTokenLogout($token);

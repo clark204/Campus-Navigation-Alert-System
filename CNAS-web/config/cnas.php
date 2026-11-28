@@ -21,4 +21,21 @@ return [
         'address' => 'Tagoloan, Misamis Oriental, Philippines',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Phone Push Tokens
+    |--------------------------------------------------------------------------
+    |
+    | How many new guest phones (a token with no account) one IP address may
+    | add a day (Api\PushTokenController). High on purpose: on campus Wi-Fi,
+    | every student who installs the app shares one IP, and the app registers
+    | as a guest before signing in. It stops a script from filling the table
+    | with fake tokens that every alert would then be sent to.
+    |
+    */
+
+    'push_tokens' => [
+        'guest_per_ip_per_day' => 500,
+    ],
+
 ];

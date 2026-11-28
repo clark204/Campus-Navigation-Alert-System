@@ -26,6 +26,7 @@ use App\Http\Controllers\HelpPingController;
 use App\Http\Controllers\NeedHelpController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\SafetyCheckController;
+use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserCanSendAlerts;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsAdmin;
@@ -78,9 +79,12 @@ Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('api.login');
 
-Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/me', [AuthController::class, 'me'])->name('api.me');
-    Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
+// A temporary password from the admin (must_change_password) blocks every route here with 403 until it is replaced, like
+// the web portal (EnsurePasswordIsChanged), except who am I, sign out, the password change itself and "I'm safe" /
+// "I need help". GET /api/alerts/active is public, so the takeover keeps working.
+Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(function () {
+    Route::get('/me', [AuthController::class, 'me'])->withoutMiddleware(EnsurePasswordIsChanged::class)->name('api.me');
+    Route::post('/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnsurePasswordIsChanged::class)->name('api.logout');
 
     // "Verify your email" (docs/registration.md): the app shows its verify screen while the user's email_verified is false.
     Route::post('/email/verify', [EmailVerificationController::class, 'verify'])->middleware('throttle:email-code-verify')->name('api.email.verify');
@@ -107,7 +111,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/email/confirm', 'confirmEmail')->middleware('throttle:settings-email-code-verify')->name('email.confirm');
         Route::post('/email/resend', 'resendEmailCode')->middleware('throttle:settings-email-code-send')->name('email.resend');
         Route::delete('/email', 'cancelEmail')->name('email.cancel');
-        Route::put('/password', 'updatePassword')->middleware('throttle:6,1')->name('password');
+        Route::put('/password', 'updatePassword')->middleware('throttle:6,1')->withoutMiddleware(EnsurePasswordIsChanged::class)->name('password');
     });
 
     // The portal's Saved places, Help & contact and the bell, for students, faculty and staff (docs/portal.md). Saving,
@@ -134,8 +138,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Sending and ending alerts from the app: the admin and the faculty and staff the admin trusts, like the web
     // (docs/alerts.md). The same requests and Alert methods, so everything is logged and pushed the same way. Editing
     // the wording or level and the "I'm safe" live view are the admin's (UpdateAlertRequest, EnsureUserIsAdmin).
+    // Every admin route below has throttle:admin-api (AppServiceProvider: reads, changes, and the sensitive ones).
     Route::controller(AlertManagementController::class)->prefix('alerts')->name('api.alerts.')
-        ->middleware(EnsureUserCanSendAlerts::class)
+        ->middleware([EnsureUserCanSendAlerts::class, 'throttle:admin-api'])
         ->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/form', 'form')->name('form');
@@ -147,7 +152,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // The admin's help queue in the app: the web's controller, answering JSON (the check must belong to the alert).
     Route::controller(HelpRequestController::class)->prefix('alerts/{alert}/help/{safetyCheck}')->name('api.alerts.help.')
-        ->middleware(EnsureUserIsAdmin::class)->scopeBindings()
+        ->middleware([EnsureUserIsAdmin::class, 'throttle:admin-api'])->scopeBindings()
         ->group(function () {
             Route::post('/respond', 'respond')->name('respond');
             Route::post('/helped', 'helped')->name('helped');
@@ -155,7 +160,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Admin > Concerns and Admin > Accounts for the app (admin only), with the web's services and requests
     // (ConcernInbox, AccountAdministration; docs/portal.md, docs/accounts.md).
-    Route::middleware(EnsureUserIsAdmin::class)->prefix('admin')->name('api.admin.')->group(function () {
+    Route::middleware([EnsureUserIsAdmin::class, 'throttle:admin-api'])->prefix('admin')->name('api.admin.')->group(function () {
         Route::controller(AdminConcernController::class)->prefix('concerns')->name('concerns.')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/{concern}', 'show')->name('show');
@@ -199,7 +204,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // "I'm safe" from the app's takeover or banner. The web controller, answering JSON: 409 when the alert is over or
     // isn't an emergency. Unverified users can answer, like on the web.
-    Route::post('/alerts/{alert}/safe', SafetyCheckController::class)->middleware('throttle:10,1')->name('api.alerts.safe');
-    Route::post('/alerts/{alert}/help', NeedHelpController::class)->middleware('throttle:10,1')->name('api.alerts.help');
-    Route::post('/alerts/{alert}/help/ping', HelpPingController::class)->middleware('throttle:12,1')->name('api.alerts.help.ping');
+    // Open during a temporary password too: an emergency comes first.
+    Route::withoutMiddleware(EnsurePasswordIsChanged::class)->group(function () {
+        Route::post('/alerts/{alert}/safe', SafetyCheckController::class)->middleware('throttle:10,1')->name('api.alerts.safe');
+        Route::post('/alerts/{alert}/help', NeedHelpController::class)->middleware('throttle:10,1')->name('api.alerts.help');
+        Route::post('/alerts/{alert}/help/ping', HelpPingController::class)->middleware('throttle:12,1')->name('api.alerts.help.ping');
+    });
 });

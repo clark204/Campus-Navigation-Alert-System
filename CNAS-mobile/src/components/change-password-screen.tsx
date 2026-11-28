@@ -13,9 +13,13 @@ type Errors = { current_password?: string; password?: string; general?: string }
  * Change password, like Settings → My account on the web (PUT /api/account/password, same rules and messages): the
  * current password, then the new one twice. Every other device and the website are signed out; this phone stays signed
  * in. Also how a temporary password from the administrator is replaced.
+ *
+ * `forced`: "Set a new password" right after signing in with a temporary password (app/set-password.tsx). No way back,
+ * only Sign out: the server refuses everything else until it's done (EnsurePasswordIsChanged), except emergencies,
+ * which still take over the screen. Saving clears must_change_password, and the root layout moves on by itself.
  */
-export function ChangePasswordScreen() {
-  const { user, setUser } = useSession();
+export function ChangePasswordScreen({ forced = false }: { forced?: boolean }) {
+  const { user, setUser, signOut } = useSession();
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -33,7 +37,7 @@ export function ChangePasswordScreen() {
       });
       setUser(result.user);
       toast(result.message);
-      router.back();
+      if (!forced) router.back();
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 422) {
         setErrors({ current_password: failure.field('current_password'), password: failure.field('password') });
@@ -47,11 +51,11 @@ export function ChangePasswordScreen() {
 
   return (
     <Screen>
-      <BackLink label="Account" />
-      <Title>Change password</Title>
+      {!forced && <BackLink label="Account" />}
+      <Title>{forced ? 'Set a new password' : 'Change password'}</Title>
       <Body muted>
         {user?.must_change_password
-          ? 'You signed in with a temporary password from the administrator. Enter it below, then choose your own.'
+          ? 'You signed in with a temporary password from the administrator. Enter it below, then choose your own. You can use the app once it’s done; emergency alerts still reach you meanwhile.'
           : 'You’ll be signed out everywhere else, including the website. This phone stays signed in.'}
       </Body>
 
@@ -89,7 +93,8 @@ export function ChangePasswordScreen() {
         returnKeyType="done"
         onSubmitEditing={save}
       />
-      <Button title="Change password" loadingTitle="Changing…" loading={busy} onPress={save} />
+      <Button title={forced ? 'Set new password' : 'Change password'} loadingTitle="Saving…" loading={busy} onPress={save} />
+      {forced && <Button title="Sign out" variant="link" onPress={signOut} />}
     </Screen>
   );
 }
