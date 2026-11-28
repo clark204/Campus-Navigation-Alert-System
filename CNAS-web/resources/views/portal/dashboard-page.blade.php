@@ -26,7 +26,7 @@
 @endphp
 
 @section('content.portal')
-    <div class="mx-auto flex max-w-6xl flex-col gap-6">
+    <div class="flex flex-col gap-6">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">{{ $greeting }}, {{ $user->first_name }}</h1>
             <p class="mt-1 text-sm text-text-muted tabular-nums">{{ implode(' · ', array_filter([$user->role->label(), $college, $user->school_id])) }}</p>

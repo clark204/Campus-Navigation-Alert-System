@@ -11,6 +11,7 @@ use App\Models\Room;
 use App\Models\SafetyCheck;
 use App\Services\ContactDetails;
 use App\Services\EmailCodes;
+use App\Services\MobileApp;
 use App\Services\PasswordRecovery;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -53,6 +54,25 @@ class AppServiceProvider extends ServiceProvider
 
         // Site footer and portal Help & contact page: the contact details the admin saved on /admin/settings.
         View::composer('partials.contact-details', fn (ViewInstance $view) => $view->with('contact', app(ContactDetails::class)->all()));
+
+        // "Get the CNAS app" (docs/settings.md "Mobile app"): the download prompt, the footer and landing links and the
+        // Settings cards. $appDownload is null while the switch is off or the link is empty, so nothing renders.
+        View::composer(['partials.app-download', 'partials.app-download-link', 'partials.app-download-card'], function (ViewInstance $view) {
+            $mobileApp = app(MobileApp::class);
+            if (! $mobileApp->available()) {
+                $view->with('appDownload', null);
+
+                return;
+            }
+
+            $platform = $mobileApp->platform(request()->userAgent());
+            $view->with('appDownload', [
+                ...$mobileApp->settings(),
+                'platform' => $platform,
+                'qr' => $platform === 'desktop' ? $mobileApp->qrSvg() : null,
+            ]);
+        });
+        View::composer('partials.app-download-card', fn (ViewInstance $view) => $view->with('appDevice', app(MobileApp::class)->deviceFor(request()->user())));
 
         // Portal home: the emergency numbers the admin shows on /admin/settings (none = the block is hidden).
         View::composer('portal.dashboard-page', fn (ViewInstance $view) => $view->with('emergencyContacts', EmergencyContact::listed()));

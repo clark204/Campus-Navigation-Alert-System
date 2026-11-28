@@ -180,6 +180,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::delete('/emergency-contacts/{emergencyContact}', 'destroyEmergencyContact')->name('emergency-contacts.destroy');
             Route::patch('/emergency-contacts/{emergencyContact}/move', 'moveEmergencyContact')->name('emergency-contacts.move');
             Route::patch('/emergency-contacts/{emergencyContact}/visibility', 'emergencyContactVisibility')->name('emergency-contacts.visibility');
+            Route::get('/mobile-app', 'mobileApp')->name('mobile-app');
             Route::get('/system-status', 'status')->middleware('throttle:30,1')->name('status');
         });
 

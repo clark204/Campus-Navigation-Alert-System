@@ -70,7 +70,8 @@
     <div class="border-t border-white/15">
         <div class="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-5 text-xs text-white/55 sm:flex-row sm:items-center sm:justify-between sm:px-8">
             <p>© {{ date('Y') }} Tagoloan Community College. All rights reserved.</p>
-            <div class="flex items-center gap-6">
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                @include('partials.app-download-link', ['class' => 'font-semibold text-secondary hover:text-white'])
                 <a href="#" class="hover:text-white">Privacy & transparency</a>
                 <a href="#top" aria-label="Back to top"
                     class="flex size-10 items-center justify-center rounded-full border border-secondary/50 bg-primary text-lg text-white hover:bg-primary-hover">↑</a>

@@ -15,6 +15,7 @@ use App\Http\Requests\Admin\UpdateEmergencyContactVisibilityRequest;
 use App\Models\AcademicTerm;
 use App\Models\EmergencyContact;
 use App\Services\ContactDetails;
+use App\Services\MobileApp;
 use App\Services\StatusCheck;
 use App\Services\SystemStatus;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +23,7 @@ use Illuminate\Http\Request;
 
 /**
  * The admin's Settings in the mobile app (admin only, docs/settings.md), with the web's requests, models, services and
- * messages: Academic term, Emergency contacts, Contact details and System status. My account is the shared
+ * messages: Academic term, Emergency contacts, Contact details, Mobile app (read-only) and System status. My account is the shared
  * /api/account (Api\AccountController). Every answer that changes something has `message`.
  */
 class SettingsController extends Controller
@@ -119,6 +120,16 @@ class SettingsController extends Controller
     }
 
     // ---------- System status
+
+    // ---------- Mobile app (read-only here: edited on the website's Settings → Mobile app)
+
+    /**
+     * The APK link, its version label, the switch, and `available` (on and with a link: "Get the CNAS app" shows).
+     */
+    public function mobileApp(MobileApp $mobileApp): JsonResponse
+    {
+        return response()->json(['data' => [...$mobileApp->settings(), 'available' => $mobileApp->available()]]);
+    }
 
     /**
      * The web's checks (SystemStatus), read-only: OK or Needs attention, what was found, and the fix when not OK.

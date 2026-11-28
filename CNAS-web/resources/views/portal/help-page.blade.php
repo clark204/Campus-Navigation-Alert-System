@@ -18,7 +18,7 @@
 @endphp
 
 @section('content.portal')
-    <div class="mx-auto flex max-w-5xl flex-col gap-6">
+    <div class="flex flex-col gap-6">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Help &amp; contact</h1>
             <p class="mt-1 text-sm text-text-muted">A problem with your account, your schedule or the campus map? Tell the CNAS administrator here.</p>

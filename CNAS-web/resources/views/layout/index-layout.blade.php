@@ -28,6 +28,9 @@
 
     @include('partials.toasts')
 
+    {{-- "Get the CNAS app": opens by itself on the landing page; the footer link opens it on every page here. --}}
+    @include('partials.app-download', ['autoPrompt' => request()->routeIs('landing')])
+
     @stack('scripts.index')
 </body>
 

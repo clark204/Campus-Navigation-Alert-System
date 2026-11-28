@@ -71,6 +71,8 @@
 
     @include('partials.toasts')
 
+    @include('partials.app-download', ['autoPrompt' => true])
+
     @stack('scripts.portal')
 </body>
 

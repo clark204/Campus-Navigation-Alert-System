@@ -131,6 +131,108 @@
     }
     .toast:is(:hover, :focus-within) .toast-timer { animation-play-state: paused; }
 
+    /* "Get the CNAS app" (partials/app-download, resources/js/app-download.js): a modal <dialog>. Android gets a bottom
+       sheet that slides up, desktop a centred card that scales in; with reduced motion both only fade. */
+    .app-download {
+        max-width: none;
+        max-height: none;
+        padding: 0;
+        border: 0;
+        background: var(--color-surface);
+        box-shadow: 0 24px 60px -20px rgb(61 15 24 / 0.5);
+        opacity: 1;
+        transition: opacity 0.22s ease-out, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+
+        &:not([open]) { opacity: 0; }
+        @starting-style { &[open] { opacity: 0; } }
+
+        &::backdrop {
+            background: rgb(33 12 19 / 0.55);
+            opacity: 1;
+            transition: opacity 0.22s ease-out, overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+        }
+        &:not([open])::backdrop { opacity: 0; }
+        @starting-style { &[open]::backdrop { opacity: 0; } }
+    }
+    .app-download--sheet {
+        inset: auto 0 0 0;
+        width: 100%;
+        margin: 0;
+        border-radius: 1.5rem 1.5rem 0 0;
+        &::backdrop { background: rgb(33 12 19 / 0.35); }
+
+        @media (min-width: 32rem) {
+            width: 30rem;
+            margin: 0 auto;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            &:not([open]) { transform: translateY(100%); }
+            @starting-style { &[open] { transform: translateY(100%); } }
+        }
+    }
+    .app-download--modal {
+        width: min(44rem, calc(100vw - 2rem));
+        max-height: calc(100dvh - 2rem);
+        overflow-y: auto;
+        margin: auto;
+        border-radius: 1.5rem;
+
+        @media (prefers-reduced-motion: no-preference) {
+            &:not([open]) { transform: scale(0.96); }
+            @starting-style { &[open] { transform: scale(0.96); } }
+        }
+    }
+    /* The QR code in a camera viewfinder: four gold corner brackets around it. */
+    .app-download-qr svg { display: block; width: 100%; height: auto; }
+    .app-download-qr svg .dark { fill: currentColor; }
+    .app-download-viewfinder {
+        --corner: 1.5rem;
+        background-image:
+            linear-gradient(var(--color-secondary), var(--color-secondary)), linear-gradient(var(--color-secondary), var(--color-secondary)),
+            linear-gradient(var(--color-secondary), var(--color-secondary)), linear-gradient(var(--color-secondary), var(--color-secondary)),
+            linear-gradient(var(--color-secondary), var(--color-secondary)), linear-gradient(var(--color-secondary), var(--color-secondary)),
+            linear-gradient(var(--color-secondary), var(--color-secondary)), linear-gradient(var(--color-secondary), var(--color-secondary));
+        background-repeat: no-repeat;
+        background-size: var(--corner) 3px, 3px var(--corner), var(--corner) 3px, 3px var(--corner), var(--corner) 3px, 3px var(--corner), var(--corner) 3px, 3px var(--corner);
+        background-position: left top, left top, right top, right top, left bottom, left bottom, right bottom, right bottom;
+    }
+
+    /* /navigate "Scan QR code" (navigation/qr-scanner.js): the camera full screen in a modal <dialog>, with the gold
+       viewfinder corners and a scan line that sweeps down (still with reduced motion). */
+    .qr-scan {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: #1a0a0f;
+        &::backdrop { background: #1a0a0f; }
+        @media (min-width: 40rem) {
+            width: 32rem;
+            height: min(44rem, calc(100dvh - 2rem));
+            margin: auto;
+            border-radius: 1.5rem;
+            overflow: hidden;
+            &::backdrop { background: rgb(33 12 19 / 0.7); }
+        }
+    }
+    .qr-scan-frame { box-shadow: 0 0 0 100vmax rgb(26 10 15 / 0.45); }
+    .qr-scan-line {
+        position: absolute;
+        inset: 12% 10% auto;
+        height: 2px;
+        border-radius: 1px;
+        background: var(--color-secondary);
+        box-shadow: 0 0 12px 2px rgb(197 155 39 / 0.6);
+        top: 50%;
+        @media (prefers-reduced-motion: no-preference) {
+            animation: qr-sweep 2.2s ease-in-out infinite alternate;
+        }
+    }
+    .qr-scan[data-found] .qr-scan-line { animation: none; background: #7fd39b; box-shadow: 0 0 16px 4px rgb(127 211 155 / 0.7); }
+
     /* Inputs on the dark site footer (feedback form). */
     .footer-input { @apply w-full rounded-xl border border-white/25 bg-white/5 px-4 py-2.5 text-sm text-white transition placeholder:text-white/55 focus:border-secondary focus:bg-white/10 focus:ring-4 focus:ring-secondary/20 focus:outline-none; }
 }
@@ -138,6 +240,11 @@
 /* A banner that arrives after the page loaded drops in over the top (alert-banner, data-floating). */
 @keyframes banner-drop {
     from { transform: translateY(-100%); }
+}
+
+@keyframes qr-sweep {
+    from { top: 12%; }
+    to { top: 88%; }
 }
 
 @keyframes toast-timer {

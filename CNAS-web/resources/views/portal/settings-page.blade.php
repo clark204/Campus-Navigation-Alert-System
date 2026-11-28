@@ -30,7 +30,7 @@
 @endphp
 
 @section('content.portal')
-    <div class="mx-auto flex max-w-3xl flex-col gap-6">
+    <div class="flex flex-col gap-6">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Settings</h1>
             <p class="mt-1 text-sm text-text-muted">Your profile, how you sign in, and emergency alerts and directions on this device.</p>
@@ -41,7 +41,7 @@
             @foreach ($tabs as $id => $name)
                 <a id="tab-{{ $id }}" role="tab" href="{{ route("{$portal}.settings", ['tab' => $id]) }}" aria-controls="{{ $id }}"
                     aria-selected="{{ $id === $activeTab ? 'true' : 'false' }}"
-                    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-2 text-center sm:px-4 text-sm font-semibold text-text-primary transition focus-visible:ring-4 focus-visible:ring-secondary/40 focus-visible:outline-none aria-selected:border-primary aria-selected:bg-primary aria-selected:text-white aria-[selected=false]:hover:border-primary aria-[selected=false]:hover:text-primary">
+                    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-2 text-center odd:last:col-span-2 sm:px-4 text-sm font-semibold text-text-primary transition focus-visible:ring-4 focus-visible:ring-secondary/40 focus-visible:outline-none aria-selected:border-primary aria-selected:bg-primary aria-selected:text-white aria-[selected=false]:hover:border-primary aria-[selected=false]:hover:text-primary">
                     <span data-tab-label>{{ $name }}</span>
                     <span data-tab-dirty hidden class="size-2 shrink-0 rounded-full bg-secondary"><span class="sr-only">(unsaved changes)</span></span>
                 </a>
@@ -155,5 +155,12 @@
                 </noscript>
             </div>
         </section>
+
+        {{-- 5. Get the app: only while the admin's "Get the CNAS app" is on with a link (Portal\SettingsController::APP_TAB). --}}
+        @if (array_key_exists('get-the-app', $tabs))
+            <section id="get-the-app" role="tabpanel" aria-labelledby="tab-get-the-app" @if ($activeTab !== 'get-the-app') hidden @endif>
+                @include('partials.app-download-card')
+            </section>
+        @endif
     </div>
 @endsection

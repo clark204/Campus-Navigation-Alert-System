@@ -272,7 +272,62 @@
             @endif
         </section>
 
-        {{-- 4. My account --}}
+        {{-- 4. Mobile app (MobileAppController): the APK link behind "Get the CNAS app". The card above the form is what
+             people see, and only shows once the switch is on with a link. --}}
+        @php($appErrors = $errors->getBag('mobileApp'))
+        <section id="mobile-app" role="tabpanel" aria-labelledby="tab-mobile-app" @if ($activeTab !== 'mobile-app') hidden @endif>
+            <div class="flex flex-col gap-6">
+                @include('partials.app-download-card')
+
+                <div class="rounded-2xl border border-border bg-surface p-5">
+                    <h2 class="font-semibold">Mobile app download</h2>
+                    <p class="mt-1 text-sm text-text-muted">The Android app link for "Get the CNAS app": a prompt on the landing page, /navigate and the portals, a link in the site footer, and a card in everyone's Settings. Nothing shows while it's off or the link is empty.</p>
+                    @include('admin.settings-message', ['section' => 'mobile-app', 'class' => 'mt-4'])
+
+                    <form method="POST" action="{{ route('admin.settings.mobile-app.update') }}" novalidate data-submit-once class="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
+                        @csrf
+                        @method('PUT')
+
+                        <div>
+                            <label for="mobile-app-url" class="{{ $label }}">APK download link</label>
+                            <input id="mobile-app-url" name="url" type="url" maxlength="2048" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"
+                                value="{{ $value('mobileApp', 'url', $mobileApp['url']) }}" placeholder="https://…/cnas.apk" class="login-input"
+                                aria-describedby="mobile-app-url-hint @if ($appErrors->has('url')) mobile-app-url-error @endif"
+                                @if ($appErrors->has('url')) aria-invalid="true" @endif>
+                            <p id="mobile-app-url-hint" class="{{ $hint }}">The full https:// link to the .apk file, e.g. from an EAS build or a file host.</p>
+                            @if ($appErrors->has('url')) <p id="mobile-app-url-error" class="{{ $fieldError }}">{{ $appErrors->first('url') }}</p> @endif
+                        </div>
+
+                        <div>
+                            <label for="mobile-app-version" class="{{ $label }}">Version</label>
+                            <input id="mobile-app-version" name="version" type="text" maxlength="20" autocomplete="off" spellcheck="false"
+                                value="{{ $value('mobileApp', 'version', $mobileApp['version']) }}" placeholder="e.g. 1.0.0" class="login-input"
+                                @if ($appErrors->has('version')) aria-invalid="true" aria-describedby="mobile-app-version-error" @endif>
+                            @if ($appErrors->has('version')) <p id="mobile-app-version-error" class="{{ $fieldError }}">{{ $appErrors->first('version') }}</p> @endif
+                        </div>
+
+                        @php($enabled = $appErrors->any() ? (bool) old('enabled') : $mobileApp['enabled'])
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-bg-light px-4 py-3 sm:col-span-2">
+                            <input type="hidden" name="enabled" value="0">
+                            <input type="checkbox" name="enabled" value="1" @checked($enabled) role="switch"
+                                class="peer sr-only">
+                            <span class="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-border transition peer-checked:bg-primary peer-focus-visible:ring-4 peer-focus-visible:ring-secondary/40
+                                after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" aria-hidden="true"></span>
+                            <span>
+                                <span class="block text-sm font-semibold">Show "Get the CNAS app"</span>
+                                <span class="block text-xs text-text-muted">Never on iPhone, in the installed web app, or during an emergency alert.</span>
+                            </span>
+                        </label>
+
+                        <div class="sm:col-span-2">
+                            <button type="submit" class="{{ $primaryButton }}">Save mobile app</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        {{-- 5. My account --}}
         <section id="my-account" role="tabpanel" aria-labelledby="tab-my-account" @if ($activeTab !== 'my-account') hidden @endif
             class="overflow-hidden rounded-2xl border border-border bg-surface">
             <div class="px-5 pt-5">

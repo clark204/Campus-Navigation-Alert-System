@@ -11,7 +11,7 @@
 @endphp
 
 @section('content.portal')
-    <div class="mx-auto flex max-w-4xl flex-col gap-6">
+    <div class="flex flex-col gap-6">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Emergency alerts</h1>
             <p class="mt-1 text-sm text-text-muted">The administrator trusts you to warn everyone on campus. Use it for real emergencies and planned drills.</p>

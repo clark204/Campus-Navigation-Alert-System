@@ -7,12 +7,13 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicTerm;
 use App\Models\EmergencyContact;
 use App\Services\ContactDetails;
+use App\Services\MobileApp;
 use App\Services\SystemStatus;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Admin "Settings": one page with five tabs that each save on their own (see docs/settings.md). ?tab= picks the open
+ * Admin "Settings": one page with six tabs that each save on their own (see docs/settings.md). ?tab= picks the open
  * tab, so a reload or a save comes back to the same tab; resources/js/settings-tabs.js switches tabs without a reload.
  */
 class SettingsController extends Controller
@@ -22,11 +23,12 @@ class SettingsController extends Controller
         'contact-details' => 'Contact details',
         'emergency-contacts' => 'Emergency contacts',
         'academic-term' => 'Academic term',
+        'mobile-app' => 'Mobile app',
         'my-account' => 'My account',
         'system-status' => 'System status',
     ];
 
-    public function __invoke(Request $request, ContactDetails $contactDetails, SystemStatus $status): View
+    public function __invoke(Request $request, ContactDetails $contactDetails, MobileApp $mobileApp, SystemStatus $status): View
     {
         $tab = $request->query('tab');
 
@@ -39,6 +41,7 @@ class SettingsController extends Controller
             'terms' => AcademicTerm::newestFirst(),
             'semesters' => Semester::cases(),
             'checks' => $status->checks($request),
+            'mobileApp' => $mobileApp->settings(),
         ]);
     }
 

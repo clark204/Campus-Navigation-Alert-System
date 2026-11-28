@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\ContactDetailsController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EmergencyContactController;
 use App\Http\Controllers\Admin\HelpRequestController;
+use App\Http\Controllers\Admin\MobileAppController;
 use App\Http\Controllers\Admin\PanoramaController;
 use App\Http\Controllers\Admin\QrCodeController;
 use App\Http\Controllers\Admin\RoomController;
@@ -73,10 +74,11 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->prefix('admin')->name('ad
     Route::post('/academic-terms', [AcademicTermController::class, 'store'])->name('academic-terms.store');
     Route::post('/academic-terms/{academicTerm}/current', [AcademicTermController::class, 'makeCurrent'])->name('academic-terms.current');
 
-    // Settings: one page, four tabs (?tab=) that each save on their own (docs/settings.md).
+    // Settings: one page, six tabs (?tab=) that each save on their own (docs/settings.md).
     Route::get('/settings', SettingsController::class)->name('settings');
     Route::prefix('settings')->name('settings.')->group(function () {
         Route::put('/contact', [ContactDetailsController::class, 'update'])->name('contact.update');
+        Route::put('/mobile-app', [MobileAppController::class, 'update'])->name('mobile-app.update');
 
         Route::controller(EmergencyContactController::class)->prefix('emergency-contacts')->name('emergency-contacts.')->group(function () {
             Route::post('/', 'store')->name('store');

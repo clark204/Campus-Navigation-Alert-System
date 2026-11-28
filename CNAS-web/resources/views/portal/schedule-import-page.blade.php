@@ -9,7 +9,7 @@
 @section('heading', 'My schedule')
 
 @section('content.portal')
-    <div class="mx-auto flex max-w-xl flex-col gap-6">
+    <div class="flex flex-col gap-6">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Import from COR</h1>
         </div>

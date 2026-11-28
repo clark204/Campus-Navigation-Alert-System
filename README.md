@@ -222,6 +222,10 @@ CNAS/
     └── app.config.js, eas.json, metro.config.js   build and bundler settings
 ```
 
+## Getting the app
+
+The Android app is an APK: the admin adds its download link in Settings → Mobile app, and the site then offers it (a QR code on a computer, a download on an Android phone, and a card in every Settings page).
+
 ## Getting started (local)
 
 You need PHP 8.3 with Composer, Node.js, and MySQL 8. Laragon on Windows works.

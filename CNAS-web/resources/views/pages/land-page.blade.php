@@ -26,6 +26,7 @@
                     Explore the campus <span aria-hidden="true">→</span>
                 </a>
                 <p class="mt-4 text-xs text-white/55">Campus directions are open to everyone. No login needed.</p>
+                @include('partials.app-download-link', ['class' => 'mt-3 text-sm font-semibold text-[#ead59c] underline-offset-4 hover:text-white hover:underline'])
                 <div class="mt-9 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/15 pt-5 text-xs text-white/70">
                     <span>⌖ Baluarte, Tagoloan, Misamis Oriental</span>
                     <span>For students, faculty & visitors</span>

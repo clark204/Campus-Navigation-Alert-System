@@ -6,7 +6,7 @@
 @section('heading', 'Saved places')
 
 @section('content.portal')
-    <div class="mx-auto flex max-w-3xl flex-col gap-6 sm:gap-8">
+    <div class="flex flex-col gap-6 sm:gap-8">
         <div class="border-b border-border pb-6">
             <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Saved places</h1>
             <p class="mt-2 text-sm leading-relaxed text-text-muted">Tap a place for walking directions.</p>
