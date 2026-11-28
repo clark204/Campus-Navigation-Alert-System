@@ -91,6 +91,7 @@ class AdminSearch
             ['Academic term', 'Settings', 'admin.settings', $tab('academic-term'), 'academic term semester school year registration cor'],
             ['Contact details', 'Settings', 'admin.settings', $tab('contact-details'), 'contact footer email phone facebook address'],
             ['Emergency contacts', 'Settings', 'admin.settings', $tab('emergency-contacts'), 'emergency numbers hotline clinic security guidance'],
+            ['Directions', 'Settings', 'admin.settings', $tab('directions'), 'directions navigation navigate beta note gps trees accuracy'],
             ['My account', 'Settings', 'admin.settings', $tab('my-account'), 'my account password email sign-in change'],
             ['System status', 'Settings', 'admin.settings', $tab('system-status'), 'system status https push keys vapid subscribers health'],
         ];

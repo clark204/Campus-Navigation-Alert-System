@@ -552,11 +552,13 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
                   onStart={begin}
                   onClose={() => choose(startChoice, null)}
                   save={saveButton}
+                  betaNote={map.betaNote}
                 />
               ) : (
                 <SuggestionCard
                   navigation={navigation}
                   bottomInset={insets.bottom}
+                  betaNote={map.betaNote}
                   onBrowse={(building) => {
                     setSearching('to');
                     setQuery(building);

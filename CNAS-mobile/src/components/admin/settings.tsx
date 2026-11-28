@@ -75,6 +75,27 @@ export function TermWarningCard({ warning }: { warning: TermWarning }) {
   );
 }
 
+/**
+ * The dashboard's warning while System status → Background jobs is red (CNAS-web SystemStatus::backgroundJobs): pushes
+ * or emails may not be going out. Opens System status, which has the fix.
+ */
+export function JobsWarningCard({ warning }: { warning: string | null | undefined }) {
+  if (!warning) return null;
+  return (
+    <Pressable
+      onPress={() => router.push('/admin/system-status')}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.warning, styles.warningClosed, pressed && { opacity: 0.85 }]}>
+      <Icon name="send" size={22} color={colors.error} />
+      <View style={styles.flex}>
+        <Text style={[styles.warningText, { color: colors.error, fontFamily: fonts.bold }]}>Alert pushes and emails may not be going out.</Text>
+        <Text style={[styles.warningText, { color: colors.error }]}>{warning}</Text>
+        <Text style={[styles.warningLink, { color: colors.error }]}>Open System status</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 /** Settings → Academic term: the current term, every term with "Set as current" (confirmed), and Add a term. */
 export function AcademicTermScreen() {
   const [data, setData] = useState<Terms | null>(null);

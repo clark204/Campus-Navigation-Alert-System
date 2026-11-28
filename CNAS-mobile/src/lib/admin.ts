@@ -237,6 +237,8 @@ export type DashboardStats = {
   colleges: { name: string; students: number }[];
   places: { started: { name: string; count: number }[]; saved: { name: string; count: number }[] };
   term_warning: { kind: 'closed' | 'outdated'; message: string } | null;
+  /** System status → Background jobs while it is red (failed or stuck jobs: counts only), else null. */
+  jobs_warning?: string | null;
 };
 
 /** The dashboard's numbers, kept on the phone too (the last copy shows offline). */

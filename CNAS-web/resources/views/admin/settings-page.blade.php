@@ -1,4 +1,4 @@
-{{-- Admin "Settings" (SettingsController): five tabs. The server opens $activeTab (?tab=, Contact details by default)
+{{-- Admin "Settings" (SettingsController): seven tabs. The server opens $activeTab (?tab=, Contact details by default)
      and hides the other panels; resources/js/settings-tabs.js switches tabs without a reload. Each section saves on its
      own, with its own message (admin/settings-message) and its own error bag, so an error shows only on its form. --}}
 @extends('layout.admin-layout')
@@ -325,6 +325,38 @@
                     </form>
                 </div>
             </div>
+        </section>
+
+        {{-- Directions: the beta note on /navigate and the app's navigation screen (DirectionsBetaNote). --}}
+        <section id="directions" role="tabpanel" aria-labelledby="tab-directions" @if ($activeTab !== 'directions') hidden @endif
+            class="rounded-2xl border border-border bg-surface p-5">
+            <h2 class="font-semibold">Beta note on directions</h2>
+            <p class="mt-1 text-sm text-text-muted">GPS can be 10 to 30 m off under the campus trees and roofs. While the note is on, /navigate and the app's navigation screen say so above the route.</p>
+
+            <p class="mt-4 inline-flex items-center gap-2 rounded-full bg-secondary/15 px-3 py-1.5 text-xs font-semibold text-primary">
+                <span class="rounded-full bg-secondary px-1.5 py-0.5 text-[0.65rem] tracking-wide text-primary uppercase">Beta</span>
+                {{ Str::after(App\Services\DirectionsBetaNote::TEXT, 'Beta: ') }}
+            </p>
+
+            <form method="POST" action="{{ route('admin.settings.directions.update') }}" novalidate data-submit-once class="mt-4 grid gap-4">
+                @csrf
+                @method('PUT')
+
+                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-bg-light px-4 py-3">
+                    <input type="hidden" name="beta_note" value="0">
+                    <input type="checkbox" name="beta_note" value="1" @checked($betaNoteShown) role="switch" class="peer sr-only">
+                    <span class="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-border transition peer-checked:bg-primary peer-focus-visible:ring-4 peer-focus-visible:ring-secondary/40
+                        after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" aria-hidden="true"></span>
+                    <span>
+                        <span class="block text-sm font-semibold">Show the beta note</span>
+                        <span class="block text-xs text-text-muted">Turn it off once directions have been checked on campus. The app picks it up the next time it loads the map.</span>
+                    </span>
+                </label>
+
+                <div>
+                    <button type="submit" class="{{ $primaryButton }}">Save directions</button>
+                </div>
+            </form>
         </section>
 
         {{-- 5. My account --}}

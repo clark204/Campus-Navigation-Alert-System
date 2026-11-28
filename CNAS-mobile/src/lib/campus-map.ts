@@ -38,6 +38,12 @@ export type CampusMap = {
   /** Friendly names by building code ("the Library"). */
   landmarks: Record<string, string>;
   nav: NavData;
+  /**
+   * "Beta: directions may be off by a few meters under trees." while the admin has it on (Settings → Directions on the
+   * website, `meta.beta_note`); null when turned off. Missing on copies saved before it existed: shown after the next
+   * download.
+   */
+  betaNote?: string | null;
 };
 
 type Cached = { etag: string | null; map: CampusMap };
@@ -130,7 +136,7 @@ export async function loadCampusMap(force = false) {
     }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = await response.json();
-    const map = slim(body?.data);
+    const map: CampusMap = { ...slim(body?.data), betaNote: typeof body?.meta?.beta_note === 'string' ? body.meta.beta_note : null };
     etag = response.headers.get('ETag');
     set({ map, loading: false });
     // Saving is only for next time: writeJson swallows its errors, so a failed save never hides the map.

@@ -15,6 +15,7 @@ use App\Models\Room;
 use App\Models\Stair;
 use App\Models\User;
 use App\Services\AdminAnalytics;
+use App\Services\SystemStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -29,7 +30,7 @@ class DashboardController extends Controller
 
     private const RECENT_SIGN_UPS = 5;
 
-    public function __invoke(Request $request, AdminAnalytics $analytics): View
+    public function __invoke(Request $request, AdminAnalytics $analytics, SystemStatus $status): View
     {
         // Filters for "User activity". Unknown roles are ignored rather than rejected: it's only a filter.
         $role = UserRole::tryFrom((string) $request->query('role'));
@@ -42,6 +43,8 @@ class DashboardController extends Controller
         return view('admin.dashboard-page', [
             'activeAlert' => Alert::active()->latest('sent_at')->first(),
             'termWarning' => AcademicTerm::warning(),
+            // Only while "Background jobs" on System status is red (pushes or emails may not go out).
+            'jobsWarning' => ($jobs = $status->backgroundJobs())->ok ? null : $jobs->summary,
             // The analytics (tiles, sign-ins per day, accounts, colleges, concerns, alerts, places): the app's too.
             'analytics' => $analytics->summary(),
             // Campus map: what the map tables hold (the campus outline, facilities, the evacuation area and gates

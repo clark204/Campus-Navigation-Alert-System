@@ -83,6 +83,13 @@
                 <a href="{{ route('admin.alerts.index') }}" class="rounded-lg bg-white px-3 py-1.5 font-semibold text-alarm transition hover:bg-red-50">Manage alert</a>
             </div>
         @endif
+        {{-- Only while System status → Background jobs is red (SystemStatus::backgroundJobs; the app's dashboard too). --}}
+        @if ($jobsWarning)
+            <p role="alert" data-jobs-warning class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <strong>Alert pushes and emails may not be going out.</strong> {{ $jobsWarning }}
+                <a href="{{ route('admin.settings', ['tab' => 'system-status']) }}" class="font-semibold underline underline-offset-4">Open System status</a>
+            </p>
+        @endif
         {{-- Only when the admin should act (AcademicTerm::warning, the app's dashboard card says the same). --}}
         @if ($termWarning && $termWarning['kind'] === 'closed')
             <p role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

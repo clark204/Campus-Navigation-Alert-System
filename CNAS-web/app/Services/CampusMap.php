@@ -12,6 +12,7 @@ use App\Models\Stair;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The campus map as the rest of the app reads it: the GeoJSON payload every map draws (GET /api/map), the list of
@@ -41,7 +42,8 @@ class CampusMap
      */
     public static function forgetPayload(): void
     {
-        Cache::forget(self::PAYLOAD_CACHE_KEY);
+        // After the commit, like Alert::forgetCurrent: photo and 360° photo changes are saved in transactions.
+        DB::afterCommit(fn () => Cache::forget(self::PAYLOAD_CACHE_KEY));
     }
 
     /**

@@ -26,6 +26,11 @@ Read this before touching /navigate, routing, voice, tracking, or the 360 photos
 - Debug (web `?debug=1`, app dev builds): heading source shown, compass status, "heading from" to force one source (auto, compass, gps, manual, door, none), and "fake compass" (reads the route's direction with jitter) to check the walk with and without a compass.
 - Performance: the heading is looked at every 200 ms (app 250 ms) and the screen only updates when it moved 2° or more. App: the map turns on the UI thread (`zoomable-map.tsx` pivot transform: camera point, screen point, scale, rotation); names stay upright and are spaced for any turn (`rotatable`).
 
+## Beta note (built 2026-11-28)
+- "Beta: directions may be off by a few meters under trees." (`DirectionsBetaNote::TEXT`) while the admin has it on (Settings → Directions, settings.md). On by default.
+- Web: `pages/navigate-page` under "Where to?" (`data-beta-note`, `@inject` of `DirectionsBetaNote`; server-rendered, no JS).
+- App: `GET /api/map` sends `meta.beta_note` (the text, or null when off), so it rides along with the map's ETag and offline copy (`campus-map.ts` `betaNote`). `BetaNote` in `components/navigation/plan-panels.tsx`, on the "Where do you want to go?" card and the route card. A copy saved before this shows nothing until the next download.
+
 ## Where the code is
 All in `resources/js/navigation/`, page `resources/views/pages/navigate-page.blade.php` (route `/navigate`):
 - `graph.js`: builds the walk graph from paths, doors, and stairs. A path end within 2 m of another path joins it at the closest point on that path (splitting the segment), not at its nearest vertex. Joining at a vertex moved Main Walkway's start 1.5 m along the Entrance Gate and the route slanted off the drawn walkway.

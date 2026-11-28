@@ -3,7 +3,7 @@
 Read this before touching /admin/settings, the footer contact details, emergency contacts, the admin's own account, or the system status checks.
 
 ## Decisions
-- One page, `/admin/settings` (route `admin.settings`), admin only, with six tabs: Contact details (default), Emergency contacts, Academic term, Mobile app, My account, System status (`SettingsController::TABS`).
+- One page, `/admin/settings` (route `admin.settings`), admin only, with seven tabs: Contact details (default), Emergency contacts, Academic term, Directions, Mobile app, My account, System status (`SettingsController::TABS`).
 - **Academic term** (moved here 2026-11-23, no longer in the sidebar): the current term, Add a term (`StoreAcademicTermRequest`, bag `academicTerm`) and "Set as current" with a confirmation (`AcademicTermController`, messages `addedMessage`/`currentMessage`). GET /admin/academic-terms redirects to the tab. The dashboard only shows the warning banner when action is needed (`AcademicTerm::warning`), linking here. See registration.md.
   - `?tab=` picks the open tab. The server renders the other panels with `hidden`, and every tab is a plain link, so the page works without JavaScript.
   - Each save and each validation error redirects to its own tab (`SettingsController::tabUrl()`).
@@ -20,17 +20,23 @@ Read this before touching /admin/settings, the footer contact details, emergency
 - **System status** (`App\Services\SystemStatus`, `StatusCheck`): read-only checks shown as an icon plus "OK" or "Needs attention", with one fix sentence when red. `checks()` is keyed. The checks are:
   - push keys (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` set; values never shown)
   - app push (Expo): never red; says whether the optional `EXPO_ACCESS_TOKEN` is set (value never shown)
-  - HTTPS (`$request->isSecure()`, proxies are trusted)
+  - HTTPS (`$request->isSecure()`, behind a proxy only when `TRUSTED_PROXIES` trusts it)
+  - visitor IP addresses (`SystemStatus::proxy`, key `proxy`): whether `TRUSTED_PROXIES` (`config/trustedproxy.php`) fits what the request shows. Requests with `X-Forwarded-For`/`-Proto` came through a proxy: red when the setting is empty (everyone looks like the proxy, one shared rate limit) or `*` (visitors can fake their IP). Requests without them came straight from visitors: red when anything is trusted. Shows the proxy's address and the admin's own address as seen, nobody else's. Never red with `APP_ENV=local` (tunnels). This is how to find out the host's proxy setup (deploy-checklist.md 2.3).
   - current academic term
   - map data (buildings, paths and rooms all above 0, with the counts)
   - push subscribers (browsers in `push_subscriptions` plus phones in `device_push_tokens`, with both counts; red at 0)
-- The queue worker check and the admin test notification were removed at the user's request (2026-11-16). Don't add them back unless asked.
+  - background jobs (`SystemStatus::backgroundJobs`, key `jobs`, built 2026-11-28 at the user's request): red when a job failed in the last `FAILED_JOBS_HOURS` (24) (with the count and `php artisan queue:failed`; the fix says to clear them with `queue:flush`, never to retry: a retried alert push would alert everyone again), or when the oldest job ready to run has waited over `WAITING_JOB_MINUTES` (5), which means no worker or cron fallback is running. Delayed jobs (the receipt check) and reserved ones don't count. Counts only, never a payload (they can hold names and email codes). Always OK when `QUEUE_CONNECTION` isn't `database`. While red, the admin dashboard shows a warning linking here (web `data-jobs-warning`; app `JobsWarningCard`, `jobs_warning` in `GET /api/admin/dashboard`). Tests: `Admin/BackgroundJobsStatusTest.php`.
+- The old queue worker check (a heartbeat) and the admin test notification were removed at the user's request (2026-11-16) and stay out; "Background jobs" above replaced the worker check on 2026-11-28, also at the user's request.
 - **Live push subscribers**: `resources/js/push-subscribers-live.js` polls `GET admin.settings.push-subscribers` (`SystemStatusController`, JSON `{ok, summary, fix, checked_at}`, `no-store`, throttle 30/min). It polls every 10 s, only while the System status tab is open and the browser tab is visible.
   - It refreshes right away when the tab opens, the page is shown again, the connection returns (`online`), or this browser turns alerts on or off (`push.js` dispatches `cnas:push-subscription-changed`).
   - Failures back off to 20, 40, then 60 s. The last count stays on screen with "Can't reach the server…". On 401, 403 or 419 it stops and asks for a reload.
   - It polls rather than using Server-Sent Events: `php artisan serve` on Windows handles one request at a time, so a held-open stream would block the site. Reverb isn't installed.
   - The count is the database. A device that blocks notifications in its browser settings stays counted until the next alert push to it fails (404/410), when the push package deletes it.
 - The page includes `partials.push-alerts` so the admin can turn alerts on or off for this browser.
+
+## Directions: the beta note (built 2026-11-28)
+- Settings → Directions (`Admin\DirectionsController`, `Admin\UpdateDirectionsRequest`, `beta_note` boolean): one switch, "Show the beta note". `App\Services\DirectionsBetaNote` stores it in `settings` (`navigation.beta_note`, `'0'` = hidden; no row = shown, so a new site shows it), cached forever (`settings.navigation_beta_note`, cleared on save). Text: `DirectionsBetaNote::TEXT`.
+- Where it shows: navigation.md, "Beta note". Tests: `tests/Feature/Admin/DirectionsBetaNoteTest.php`.
 
 ## Mobile app download, "Get the CNAS app" (built 2026-11-25)
 - **Setting** (Settings → Mobile app, `MobileAppController`, `Admin\UpdateMobileAppRequest`, bag `mobileApp`): the APK link (`url:https`, max 2048), a version label (e.g. `1.0.0`, max 20) and an on/off switch. It can't be switched on without a link. `App\Services\MobileApp` stores them in `settings` (`mobile_app.url`, `.version`, `.enabled`), caches them forever (`settings.mobile_app`, cleared on save) and caches the QR code per link. Each save is written to the log (`Mobile app settings changed`, with the admin id). The app's admin API reads it: `GET /api/admin/mobile-app` (read-only, `{data: {url, version, enabled, available}}`).

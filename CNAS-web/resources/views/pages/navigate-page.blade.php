@@ -185,6 +185,15 @@
                     </button>
                 </div>
 
+                {{-- Settings → Directions (DirectionsBetaNote): on until the admin turns it off. --}}
+                @inject('betaNote', 'App\Services\DirectionsBetaNote')
+                @if ($betaNote->shown())
+                    <p data-beta-note class="flex items-start gap-2 rounded-lg bg-secondary/15 px-3 py-2 text-xs leading-snug text-text-primary">
+                        <span class="mt-px shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[0.65rem] font-bold tracking-wide text-primary uppercase">Beta</span>
+                        <span>{{ Str::after($betaNote::TEXT, 'Beta: ') }}</span>
+                    </p>
+                @endif
+
                 <div class="relative grid gap-2 pr-12">
                     <label class="relative block">
                         <span class="sr-only">Starting point</span>

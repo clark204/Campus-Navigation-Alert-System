@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { LastEmergency, RankedBars, roleRows, SignInsChart, StatTiles } from '@/components/admin/analytics';
-import { TermWarningCard } from '@/components/admin/settings';
+import { JobsWarningCard, TermWarningCard } from '@/components/admin/settings';
 import { ActiveAlertPanel, useLiveAlerts } from '@/components/alert-admin/active-alert-panel';
 import { Icon } from '@/components/icon';
 import { MiniMap } from '@/components/mini-map';
@@ -51,6 +51,7 @@ export default function AdminDashboard() {
         <MiniMap />
       </View>
 
+      {stats && <JobsWarningCard warning={stats.jobs_warning} />}
       {stats && <TermWarningCard warning={stats.term_warning} />}
       <LoadState resource={overview} what="alerts" onRetry={() => alertsStore.load(true)} />
       <ActiveAlertPanel overview={overview.data} area="/admin" />

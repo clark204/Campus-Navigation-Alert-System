@@ -113,6 +113,55 @@ class SystemStatusTest extends TestCase
             'Open the site through its https address (for example the ngrok tunnel) and set APP_URL in .env to it.');
     }
 
+    private function pageThroughProxy(string $forwardedFor): TestResponse
+    {
+        return $this->actingAs($this->admin())->withHeader('X-Forwarded-For', $forwardedFor)
+            ->get(route('admin.settings', ['tab' => 'system-status']))
+            ->assertOk();
+    }
+
+    public function test_visitor_addresses_are_ok_without_a_proxy_and_trusted_proxies_empty(): void
+    {
+        config(['trustedproxy.proxies' => null]);
+
+        $this->assertCheck($this->settingsPage(), 'Visitor IP addresses', true, 'Visitors connect straight to the server. Your address is seen as 127.0.0.1.');
+    }
+
+    public function test_visitor_addresses_need_attention_when_proxies_are_trusted_without_a_proxy(): void
+    {
+        config(['trustedproxy.proxies' => '*']);
+
+        $this->assertCheck($this->settingsPage(), 'Visitor IP addresses', false,
+            'Visitors connect straight to the server, but TRUSTED_PROXIES is set (*), so a visitor can fake their IP address',
+            'Leave TRUSTED_PROXIES empty in .env (TRUSTED_PROXIES=)');
+    }
+
+    public function test_visitor_addresses_need_attention_behind_a_proxy_that_is_not_trusted(): void
+    {
+        config(['trustedproxy.proxies' => null]);
+
+        $this->assertCheck($this->pageThroughProxy('203.0.113.7'), 'Visitor IP addresses', false,
+            'Requests come through a proxy at 127.0.0.1, but TRUSTED_PROXIES is empty, so every visitor looks like 127.0.0.1',
+            'Set TRUSTED_PROXIES=REMOTE_ADDR in .env');
+    }
+
+    public function test_visitor_addresses_need_attention_behind_a_proxy_when_every_address_is_trusted(): void
+    {
+        config(['trustedproxy.proxies' => '*']);
+
+        $this->assertCheck($this->pageThroughProxy('203.0.113.7'), 'Visitor IP addresses', false,
+            'but TRUSTED_PROXIES=* believes any X-Forwarded-For');
+    }
+
+    public function test_visitor_addresses_are_ok_behind_a_trusted_proxy_and_show_the_real_address(): void
+    {
+        config(['trustedproxy.proxies' => 'REMOTE_ADDR']);
+
+        // A visitor's own fake entry stays to the left of what the proxy adds, so it is not believed.
+        $this->assertCheck($this->pageThroughProxy('10.9.9.9, 203.0.113.7'), 'Visitor IP addresses', true,
+            'Requests come through a proxy at 127.0.0.1. Your address is seen as 203.0.113.7;');
+    }
+
     public function test_the_academic_term_is_ok_when_one_is_current(): void
     {
         AcademicTerm::factory()->term('2026-2027', Semester::First)->current()->create();

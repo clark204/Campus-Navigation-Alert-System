@@ -9,6 +9,7 @@ use App\Models\DevicePushToken;
 use App\Models\Path;
 use App\Models\Room;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use NotificationChannels\WebPush\PushSubscription;
 
@@ -25,6 +26,12 @@ class SystemStatus
         'webpush.vapid.subject' => 'VAPID_SUBJECT',
     ];
 
+    /** "Background jobs" turns red for a job that failed this recently… */
+    public const FAILED_JOBS_HOURS = 24;
+
+    /** …or one that has been waiting this long (no worker is taking jobs). */
+    public const WAITING_JOB_MINUTES = 5;
+
     /**
      * Keyed so the page can find a check (push-subscribers updates itself while the tab is open).
      *
@@ -36,9 +43,11 @@ class SystemStatus
             'push-keys' => $this->pushKeys(),
             'expo-push' => $this->expoPush(),
             'https' => $this->https($request),
+            'proxy' => $this->proxy($request),
             'academic-term' => $this->academicTerm(),
             'map-data' => $this->mapData(),
             'push-subscribers' => $this->pushSubscribers(),
+            'jobs' => $this->backgroundJobs(),
         ];
     }
 
@@ -96,6 +105,47 @@ class SystemStatus
         );
     }
 
+    /**
+     * Whether TRUSTED_PROXIES (config/trustedproxy.php) fits how requests reach the server: through a proxy (they carry
+     * X-Forwarded-* headers) or straight from visitors. A wrong setting either lets visitors fake their IP address
+     * (and get around the sign-in and sign-up limits) or makes every visitor look like the proxy (one shared limit).
+     * Shows only the admin's own address. On a local machine it only reports what it sees.
+     */
+    public function proxy(Request $request): StatusCheck
+    {
+        $name = 'Visitor IP addresses';
+        $peer = (string) $request->server('REMOTE_ADDR');
+        $you = (string) $request->ip();
+        $proxied = $request->headers->has('X-Forwarded-For') || $request->headers->has('X-Forwarded-Proto');
+        $setting = trim(implode(',', (array) config('trustedproxy.proxies')));
+        $restart = 'then run “php artisan config:cache”.';
+
+        $problem = match (true) {
+            app()->isLocal() => null,
+            $proxied && $setting === '' => [
+                "Requests come through a proxy at {$peer}, but TRUSTED_PROXIES is empty, so every visitor looks like {$peer} and they all share one sign-in limit.",
+                "Set TRUSTED_PROXIES=REMOTE_ADDR in .env, {$restart}",
+            ],
+            $proxied && in_array($setting, ['*', '**'], true) => [
+                "Requests come through a proxy at {$peer}, but TRUSTED_PROXIES=* believes any X-Forwarded-For, so a visitor can fake their IP address.",
+                "Set TRUSTED_PROXIES=REMOTE_ADDR (or the proxy's own address) in .env, {$restart}",
+            ],
+            ! $proxied && $setting !== '' => [
+                "Visitors connect straight to the server, but TRUSTED_PROXIES is set ({$setting}), so a visitor can fake their IP address with an X-Forwarded-For header.",
+                "Leave TRUSTED_PROXIES empty in .env (TRUSTED_PROXIES=), {$restart}",
+            ],
+            default => null,
+        };
+
+        if ($problem !== null) {
+            return new StatusCheck($name, false, $problem[0], $problem[1]);
+        }
+
+        return new StatusCheck($name, true, $proxied
+            ? "Requests come through a proxy at {$peer}. Your address is seen as {$you}; it should be your real public address."
+            : "Visitors connect straight to the server. Your address is seen as {$you}.");
+    }
+
     public function academicTerm(): StatusCheck
     {
         $name = 'Academic term';
@@ -132,6 +182,47 @@ class SystemStatus
             "The map has {$summary}, so directions can't work everywhere.",
             'Import campus.geojson on the Map data page.',
         );
+    }
+
+    /**
+     * Alert pushes and emails are queued jobs (docs/deploy-checklist.md 1.11). Red when one failed in the last
+     * FAILED_JOBS_HOURS, or when the oldest job ready to run has waited more than WAITING_JOB_MINUTES (the worker or the
+     * cron fallback isn't running). Counts only: never a job's payload, which can hold names and email codes. Also on
+     * the admin dashboard (web and app) while red.
+     */
+    public function backgroundJobs(): StatusCheck
+    {
+        $name = 'Background jobs';
+
+        if (config('queue.default') !== 'database') {
+            return new StatusCheck($name, true, 'Jobs run as soon as they are sent (QUEUE_CONNECTION is not database), so none can wait.');
+        }
+
+        $failed = DB::connection(config('queue.failed.database'))->table(config('queue.failed.table', 'failed_jobs'))
+            ->where('failed_at', '>=', now()->subHours(self::FAILED_JOBS_HOURS))
+            ->count();
+        $oldest = DB::connection(config('queue.connections.database.connection'))->table(config('queue.connections.database.table', 'jobs'))
+            ->whereNull('reserved_at')
+            ->where('available_at', '<=', now()->getTimestamp())
+            ->min('available_at');
+        $waitedMinutes = $oldest === null ? 0 : intdiv(now()->getTimestamp() - (int) $oldest, 60);
+
+        $problems = [];
+        $fixes = [];
+        if ($failed > 0) {
+            $problems[] = $failed.' '.Str::plural('job', $failed).' failed in the last '.self::FAILED_JOBS_HOURS.' hours, so some alert pushes or emails may not have gone out.';
+            $fixes[] = 'See them with “php artisan queue:failed”. Once the cause is fixed, clear them with “php artisan queue:flush” (don’t retry old alert pushes: they would alert everyone again).';
+        }
+        if ($waitedMinutes > self::WAITING_JOB_MINUTES) {
+            $problems[] = "The oldest waiting job has waited {$waitedMinutes} minutes, so the queue worker isn’t running.";
+            $fixes[] = 'Start the queue worker, or check the cron fallback (QUEUE_WORK_FROM_SCHEDULER, docs/deploy-checklist.md 1.11).';
+        }
+
+        if ($problems === []) {
+            return new StatusCheck($name, true, 'No job failed in the last '.self::FAILED_JOBS_HOURS.' hours, and none has waited more than '.self::WAITING_JOB_MINUTES.' minutes.');
+        }
+
+        return new StatusCheck($name, false, implode(' ', $problems), implode(' ', $fixes));
     }
 
     public function pushSubscribers(): StatusCheck

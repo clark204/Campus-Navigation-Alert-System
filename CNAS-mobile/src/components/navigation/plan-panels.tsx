@@ -151,13 +151,35 @@ export function SearchResults({
   );
 }
 
+/** "Beta: directions may be off…" (the web's /navigate note), while the admin has it on. */
+export function BetaNote({ text }: { text: string | null | undefined }) {
+  if (!text) return null;
+  return (
+    <View style={styles.beta} accessible accessibilityLabel={text}>
+      <Text style={styles.betaBadge}>BETA</Text>
+      <Text style={styles.betaText}>{text.replace(/^Beta:\s*/, '')}</Text>
+    </View>
+  );
+}
+
 /** Buildings to tap with nothing searched yet: one tap lists that building's rooms (and the building itself). */
-export function SuggestionCard({ navigation, onBrowse, bottomInset }: { navigation: Navigation; onBrowse: (building: string) => void; bottomInset: number }) {
+export function SuggestionCard({
+  navigation,
+  onBrowse,
+  bottomInset,
+  betaNote,
+}: {
+  navigation: Navigation;
+  onBrowse: (building: string) => void;
+  bottomInset: number;
+  betaNote?: string | null;
+}) {
   const suggestions = suggestedPlaces(navigation);
   return (
     <View style={[styles.sheet, { paddingBottom: bottomInset + space.md }]}>
       <Text style={styles.sheetTitle}>Where do you want to go?</Text>
       <Text style={styles.sheetText}>Search a room or building, or tap a building to see its rooms.</Text>
+      <BetaNote text={betaNote} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestions}>
         {suggestions.map((result) => (
           <Pressable
@@ -186,10 +208,11 @@ type RouteCardProps = {
   onClose: () => void;
   /** Signed in (portal) with a room as destination: the star that saves it (main.js renderSave). */
   save?: { saved: boolean; message: string | null; onToggle: () => void } | null;
+  betaNote?: string | null;
 };
 
 /** The route before Start: how far, how long, the steps (main.js updatePlan). */
-export function RouteCard({ title, detail, plan, error, note, bottomInset, onStart, onClose, save }: RouteCardProps) {
+export function RouteCard({ title, detail, plan, error, note, bottomInset, onStart, onClose, save, betaNote }: RouteCardProps) {
   const [showSteps, setShowSteps] = useState(false);
   const stairs = plan ? plan.maneuvers.some((m) => m.type === 'stairs') : false;
   return (
@@ -229,6 +252,7 @@ export function RouteCard({ title, detail, plan, error, note, bottomInset, onSta
             {`  ·  about ${formatMinutes(plan.route.length)} walk${stairs ? '  ·  includes stairs' : ''}`}
           </Text>
           {note ? <Text style={styles.note}>{note}</Text> : null}
+          <BetaNote text={betaNote} />
           <Pressable onPress={() => setShowSteps(!showSteps)} accessibilityRole="button" accessibilityState={{ expanded: showSteps }} style={styles.stepsToggle}>
             <Text style={styles.stepsToggleText}>{showSteps ? 'Hide steps' : `Show ${plan.maneuvers.length} steps`}</Text>
             <View style={{ transform: [{ rotate: showSteps ? '-90deg' : '90deg' }] }}>
@@ -328,6 +352,9 @@ const styles = StyleSheet.create({
   summary: { fontFamily: fonts.regular, fontSize: 16, color: colors.muted },
   summaryStrong: { fontFamily: fonts.bold, fontSize: 20, color: colors.text },
   note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.warning },
+  beta: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: radius.md, backgroundColor: '#FBF3DC', paddingHorizontal: 12, paddingVertical: 8 },
+  betaBadge: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: colors.primary, backgroundColor: colors.secondary, borderRadius: 8, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 1, marginTop: 1 },
+  betaText: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.text },
   stepsToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, alignSelf: 'flex-start' },
   stepsToggleText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
   steps: { maxHeight: 200 },
