@@ -1,12 +1,32 @@
-# EAS uploads the whole repo from here. The app only needs CNAS-mobile
-# and the shared navigation code in CNAS-web/resources/js.
+# EAS uploads the whole repo from here. The app only needs CNAS-mobile and the shared
+# navigation code in CNAS-web/resources/js. Every other CNAS-web folder and file is listed
+# below by name (no "!" re-include rules: EAS doesn't apply them like git does).
 # This file replaces .gitignore for EAS, so the mobile ignores are repeated below.
 
-# Skip CNAS-web except resources/js
-CNAS-web/*
-!CNAS-web/resources/
-CNAS-web/resources/*
-!CNAS-web/resources/js/
+# CNAS-web: everything except resources/js
+CNAS-web/app/
+CNAS-web/bootstrap/
+CNAS-web/config/
+CNAS-web/database/
+CNAS-web/docs/
+CNAS-web/node_modules/
+CNAS-web/public/
+CNAS-web/routes/
+CNAS-web/storage/
+CNAS-web/tests/
+CNAS-web/vendor/
+CNAS-web/resources/css/
+CNAS-web/resources/views/
+CNAS-web/.env
+CNAS-web/.env.*
+CNAS-web/*.txt
+CNAS-web/*.json
+CNAS-web/*.lock
+CNAS-web/*.md
+CNAS-web/*.xml
+CNAS-web/*.js
+CNAS-web/artisan
+CNAS-web/.claude/
 
 # Dependencies and generated folders
 node_modules/
@@ -29,6 +49,8 @@ CNAS-mobile/google-services.json
 *.pem
 *-service-account*.json
 *firebase-adminsdk*.json
+env-command.txt
+env-production.txt
 
 # Local tools
 .claude/
