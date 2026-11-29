@@ -6,7 +6,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Settings → Mobile app: the APK download link (https only), its version label and whether "Get the CNAS app" shows.
+ * Settings → Mobile app: the APK download link (https only), its version label and whether "Get the TCC NAV app" shows.
  * Errors go to their own bag ("mobileApp") so they show only on this tab.
  */
 class UpdateMobileAppRequest extends FormRequest

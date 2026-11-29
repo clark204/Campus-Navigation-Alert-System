@@ -1,4 +1,4 @@
-// The rules behind "Get the CNAS app" (partials/app-download, app-download.js): when the prompt may open by itself and
+// The rules behind "Get the TCC NAV app" (partials/app-download, app-download.js): when the prompt may open by itself and
 // what this browser remembers. "Not now" hides it for 14 days; Download (Android) and Done (desktop) hide it for good.
 
 export const STORAGE_KEY = 'cnas.app-download';

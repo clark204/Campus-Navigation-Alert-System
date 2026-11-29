@@ -82,7 +82,7 @@ class AppServiceProvider extends ServiceProvider
         // Site footer and portal Help & contact page: the contact details the admin saved on /admin/settings.
         View::composer('partials.contact-details', fn (ViewInstance $view) => $view->with('contact', app(ContactDetails::class)->all()));
 
-        // "Get the CNAS app" (docs/settings.md "Mobile app"): the download prompt, the footer and landing links and the
+        // "Get the TCC NAV app" (docs/settings.md "Mobile app"): the download prompt, the footer and landing links and the
         // Settings cards. $appDownload is null while the switch is off or the link is empty, so nothing renders.
         View::composer(['partials.app-download', 'partials.app-download-link', 'partials.app-download-card'], function (ViewInstance $view) {
             $mobileApp = app(MobileApp::class);

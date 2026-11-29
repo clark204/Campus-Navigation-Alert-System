@@ -27,7 +27,7 @@ class RegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const DUPLICATE_MESSAGE = 'An account already exists for this student ID. If this wasn\'t you, please contact the CNAS administrator using the contact details on the home page.';
+    private const DUPLICATE_MESSAGE = 'An account already exists for this student ID. If this wasn\'t you, please contact the TCC NAV administrator using the contact details on the home page.';
 
     private const NAME_MESSAGE = 'Your name must match your COR (Juan Miguel Dela Cruz S). You can only change how it is split into first, middle and last name, and write your middle initial out in full.';
 

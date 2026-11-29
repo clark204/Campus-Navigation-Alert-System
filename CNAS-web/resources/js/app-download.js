@@ -1,4 +1,4 @@
-// "Get the CNAS app" (partials/app-download, app-download-link, app-download-card; rules in app-download-state.js).
+// "Get the TCC NAV app" (partials/app-download, app-download-link, app-download-card; rules in app-download-state.js).
 // Its own entry point, since the map layout doesn't load app.js. The prompt is a modal <dialog>: the page behind is
 // inert, Tab stays inside, Esc and "Not now" snooze it for 14 days, focus goes back where it was. It opens by itself
 // about 3 s after load where the server marked it data-auto, steps aside for the "Enable emergency sound" prompt and

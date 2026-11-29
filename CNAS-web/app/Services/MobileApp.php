@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * "Get the CNAS app" (docs/settings.md "Mobile app"): the Android APK link, its version label and an on/off switch,
+ * "Get the TCC NAV app" (docs/settings.md "Mobile app"): the Android APK link, its version label and an on/off switch,
  * edited on Settings → Mobile app and stored in the settings table (mobile_app.url, mobile_app.version,
  * mobile_app.enabled). Cached until the admin saves. Nothing about the app shows anywhere unless available().
  */

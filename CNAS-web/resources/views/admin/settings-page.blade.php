@@ -272,7 +272,7 @@
             @endif
         </section>
 
-        {{-- 4. Mobile app (MobileAppController): the APK link behind "Get the CNAS app". The card above the form is what
+        {{-- 4. Mobile app (MobileAppController): the APK link behind "Get the TCC NAV app". The card above the form is what
              people see, and only shows once the switch is on with a link. --}}
         @php($appErrors = $errors->getBag('mobileApp'))
         <section id="mobile-app" role="tabpanel" aria-labelledby="tab-mobile-app" @if ($activeTab !== 'mobile-app') hidden @endif>
@@ -281,7 +281,7 @@
 
                 <div class="rounded-2xl border border-border bg-surface p-5">
                     <h2 class="font-semibold">Mobile app download</h2>
-                    <p class="mt-1 text-sm text-text-muted">The Android app link for "Get the CNAS app": a prompt on the landing page, /navigate and the portals, a link in the site footer, and a card in everyone's Settings. Nothing shows while it's off or the link is empty.</p>
+                    <p class="mt-1 text-sm text-text-muted">The Android app link for "Get the TCC NAV app": a prompt on the landing page, /navigate and the portals, a link in the site footer, and a card in everyone's Settings. Nothing shows while it's off or the link is empty.</p>
                     @include('admin.settings-message', ['section' => 'mobile-app', 'class' => 'mt-4'])
 
                     <form method="POST" action="{{ route('admin.settings.mobile-app.update') }}" novalidate data-submit-once class="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -314,7 +314,7 @@
                             <span class="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-border transition peer-checked:bg-primary peer-focus-visible:ring-4 peer-focus-visible:ring-secondary/40
                                 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" aria-hidden="true"></span>
                             <span>
-                                <span class="block text-sm font-semibold">Show "Get the CNAS app"</span>
+                                <span class="block text-sm font-semibold">Show "Get the TCC NAV app"</span>
                                 <span class="block text-xs text-text-muted">Never on iPhone, in the installed web app, or during an emergency alert.</span>
                             </span>
                         </label>

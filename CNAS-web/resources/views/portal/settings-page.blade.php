@@ -129,7 +129,7 @@
                 <div class="overflow-hidden rounded-2xl border border-border bg-surface">
                     <div class="px-5 pt-5">
                         <h2 class="font-semibold">What each alert means</h2>
-                        <p class="mt-1 text-sm text-text-muted">The administrator picks a level for every alert. While CNAS is open you get all of these, even with notifications off.</p>
+                        <p class="mt-1 text-sm text-text-muted">The administrator picks a level for every alert. While TCC NAV is open you get all of these, even with notifications off.</p>
                     </div>
                     <ul class="mt-4 divide-y divide-border border-t border-border">
                         @foreach (AlertSeverity::cases() as $level)
@@ -156,7 +156,7 @@
             </div>
         </section>
 
-        {{-- 5. Get the app: only while the admin's "Get the CNAS app" is on with a link (Portal\SettingsController::APP_TAB). --}}
+        {{-- 5. Get the app: only while the admin's "Get the TCC NAV app" is on with a link (Portal\SettingsController::APP_TAB). --}}
         @if (array_key_exists('get-the-app', $tabs))
             <section id="get-the-app" role="tabpanel" aria-labelledby="tab-get-the-app" @if ($activeTab !== 'get-the-app') hidden @endif>
                 @include('partials.app-download-card')

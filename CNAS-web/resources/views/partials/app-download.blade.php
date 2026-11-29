@@ -1,4 +1,4 @@
-{{-- "Get the CNAS app" (docs/settings.md "Mobile app"), in the index, portal and map layouts. $appDownload comes from the
+{{-- "Get the TCC NAV app" (docs/settings.md "Mobile app"), in the index, portal and map layouts. $appDownload comes from the
      view composer in AppServiceProvider: null while the admin's switch is off or the link is empty, so nothing renders.
      The server picks the version from the user agent: a bottom sheet on Android phones, a QR code modal on desktop,
      nothing on iPhone/iPad. resources/js/app-download.js opens it about 3 s after load when $autoPrompt (landing page,
@@ -24,7 +24,7 @@
                         <img src="{{ asset('logo/nav-logo.svg') }}" alt="" class="size-12">
                     </span>
                     <div class="min-w-0">
-                        <h2 id="app-download-title" class="text-lg font-semibold tracking-tight text-primary">Get the CNAS app</h2>
+                        <h2 id="app-download-title" class="text-lg font-semibold tracking-tight text-primary">Get the TCC NAV app</h2>
                         <p class="text-xs text-text-muted">For Android @if ($version)<span class="tabular-nums">({{ $version }})</span>@endif</p>
                     </div>
                 </div>
@@ -50,7 +50,7 @@
                 <figure class="mx-auto w-52 sm:mx-0">
                     {{-- The viewfinder: gold corners around the code, like a phone camera's scan frame. --}}
                     <div class="app-download-viewfinder relative rounded-2xl bg-white p-4">
-                        <div class="app-download-qr text-primary-hover" role="img" aria-label="QR code of the CNAS app download link">{!! $appDownload['qr'] !!}</div>
+                        <div class="app-download-qr text-primary-hover" role="img" aria-label="QR code of the TCC NAV app download link">{!! $appDownload['qr'] !!}</div>
                     </div>
                     <figcaption class="mt-3 text-center text-xs font-medium text-text-muted">Scan with your Android phone's camera</figcaption>
                 </figure>
@@ -58,7 +58,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-3">
                         <img src="{{ asset('logo/nav-logo.svg') }}" alt="" class="size-11 shrink-0">
-                        <h2 id="app-download-title" class="text-lg leading-snug font-semibold tracking-tight text-primary">Get the CNAS app on your Android phone</h2>
+                        <h2 id="app-download-title" class="text-lg leading-snug font-semibold tracking-tight text-primary">Get the TCC NAV app on your Android phone</h2>
                     </div>
                     <p id="app-download-why" class="mt-2 text-sm text-text-muted">Faster directions and emergency alerts even when your phone is locked.</p>
                     @if ($version)

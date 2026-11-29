@@ -4,7 +4,7 @@
     @foreach ([
         'Open the downloaded file from your notifications or the Downloads folder.',
         'If your phone asks, allow "Install unknown apps" for your browser, then tap Install.',
-        'Open CNAS and sign in with your web account.',
+        'Open TCC NAV and sign in with your web account.',
     ] as $step)
         <li class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5">
             <span @class([

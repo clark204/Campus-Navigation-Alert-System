@@ -41,7 +41,7 @@ async function jsqrReader() {
 }
 
 const DEFAULT_STATUS = 'Point your camera at the code. It reads by itself.';
-const NOT_OURS = "That isn't a CNAS door code. Scan the QR code on a room's door.";
+const NOT_OURS = "That isn't a TCC NAV door code. Scan the QR code on a room's door.";
 const BLOCKED = "Camera access is blocked for this site. Allow the camera in your browser's settings, or choose your starting point from the list.";
 const NO_CAMERA = "No camera could be opened. Choose your starting point from the list instead.";
 // How long the "found" state shows before the dialog closes.

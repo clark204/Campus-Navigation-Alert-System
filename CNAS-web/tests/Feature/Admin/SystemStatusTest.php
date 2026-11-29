@@ -204,7 +204,7 @@ class SystemStatusTest extends TestCase
     public function test_push_subscribers_need_attention_when_no_device_has_alerts_on(): void
     {
         $this->assertCheck($this->settingsPage(), 'Push subscribers', false, 'No device has emergency alerts turned on yet.',
-            'Ask students to tap “Turn on emergency alerts” on their portal home or the landing page, or to install the CNAS app.');
+            'Ask students to tap “Turn on emergency alerts” on their portal home or the landing page, or to install the TCC NAV app.');
     }
 
     public function test_the_live_count_follows_devices_turning_alerts_on_and_off(): void
@@ -217,7 +217,7 @@ class SystemStatusTest extends TestCase
             ->assertJson([
                 'ok' => false,
                 'summary' => 'No device has emergency alerts turned on yet.',
-                'fix' => 'Ask students to tap “Turn on emergency alerts” on their portal home or the landing page, or to install the CNAS app.',
+                'fix' => 'Ask students to tap “Turn on emergency alerts” on their portal home or the landing page, or to install the TCC NAV app.',
             ]);
 
         $student = $this->subscribe('https://fcm.googleapis.com/fcm/send/student', User::factory()->create());

@@ -244,7 +244,7 @@ class ApiRegistrationTest extends TestCase
         $this->uploadCor()
             ->assertUnprocessable()
             ->assertJsonPath('errors.cor', [
-                'An account already exists for this student ID. If this wasn\'t you, please contact the CNAS administrator using the contact details on the home page.',
+                'An account already exists for this student ID. If this wasn\'t you, please contact the TCC NAV administrator using the contact details on the home page.',
             ]);
     }
 

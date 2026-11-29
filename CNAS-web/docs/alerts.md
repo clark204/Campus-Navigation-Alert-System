@@ -11,7 +11,7 @@ Read this before touching alerts, push notifications, or the "I'm safe" check.
 - Drills (`is_drill`) work at every level and say DRILL.
 - Changing the level of an active alert is logged (`alert_logs` action `severity`, with detail like "Warning → Emergency") and pushed again. The same tag on the phone replaces the old notification.
 - `GET /api/alerts/active` also sends `severity`, `severity_label` and `has_location`.
-- Delivery: full-screen takeover with alarm sound when CNAS is open, red banner after that, browser push when CNAS is closed, and phone push to the CNAS app (see "Phone push").
+- Delivery: full-screen takeover with alarm sound when CNAS is open, red banner after that, browser push when CNAS is closed, and phone push to the TCC NAV app (see "Phone push").
 - Admin marks the incident on the map (pin + danger radius + affected buildings). Whole-campus alerts have no pin.
 - Drills (`is_drill`) show "DRILL" and use a softer sound.
 - An alert ends as "All clear" or "False alarm" (`AlertResolution`).
@@ -44,7 +44,7 @@ Read this before touching alerts, push notifications, or the "I'm safe" check.
 - Route to safety: `resources/js/navigation/evacuation.js` (blocks paths inside the danger zone, routes to the nearest evacuation area)
 - "Already answered" for the app: `GET /api/alerts/active` adds `data.my_safety_status` (`"safe"` or null) when the request has a bearer token. The alert still comes from the shared cache (`Alert::current`). The token is only checked during an active emergency, so ordinary polls cost nothing extra (a bad token then gets null, like a guest). Guests never get the key. The response stays `no-store` (this route has no ETag).
 
-## Phone push (CNAS app, built 2026-11-22)
+## Phone push (TCC NAV app, built 2026-11-22)
 - **Tokens**: `device_push_tokens` (`DevicePushToken`): `expo_token` (unique, `ExponentPushToken[…]` or `ExpoPushToken[…]`), `user_id` (nullable, null on account delete), `platform` (android/ios), `device_name`, `last_seen_at`. `Api\PushTokenController`:
   - `POST /api/push-tokens {expo_token, platform, device_name?}` is public. The app sends it on every start and after sign-in. A valid bearer token links the phone to that account (`$request->user('sanctum')`, no auth middleware) and records the app session that did it (`personal_access_token_id`, migration `2026_11_28_153825`, null when that Sanctum token is deleted). It answers `{subscribed, linked}`.
   - **Ownership** (built 2026-11-28, deploy-review #33, `DevicePushToken::isHeldByAnotherAccount`): while the linking session still exists and hasn't expired, only that account may relink, refresh or delete the phone (or `/api/logout` with its `expo_token` unlink it). A guest or another account gets the answer a successful call would give (`linked` false for a guest, true for an account; 204 on DELETE) and nothing changes, so the call doesn't show that the token exists. Once the session is gone (sign-out, the 30-day expiry, a password change), the link stops protecting the phone, so a phone signed out offline isn't stuck on the old account: the next person to sign in links it. Normal flows: sign out (unlinks) then another person signs in; the same person signing in again after a reinstall; Turn alerts off/on while signed in (the app sends the bearer). Tests in `DevicePushTokenTest`.

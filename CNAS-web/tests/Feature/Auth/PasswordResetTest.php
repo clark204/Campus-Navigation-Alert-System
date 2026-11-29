@@ -77,7 +77,7 @@ class PasswordResetTest extends TestCase
         // No self-service recovery: a COR can be copied, so it can't prove who someone is.
         $this->get(route('password.no-email'))
             ->assertOk()
-            ->assertSee('Go to the CNAS administrator')
+            ->assertSee('Go to the TCC NAV administrator')
             ->assertSee('Bring your school ID')
             ->assertSee(route('password.no-email', ['topic' => 'account']).'#feedback', false);
 
