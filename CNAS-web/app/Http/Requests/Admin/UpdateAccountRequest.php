@@ -46,9 +46,9 @@ class UpdateAccountRequest extends FormRequest
         $hasProgram = in_array($account->role, [UserRole::Student, UserRole::Faculty], true);
 
         return [
-            'first_name' => ['required', 'string', 'max:100'],
-            'middle_name' => ['nullable', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
+            'first_name' => ['required', 'string', 'max:'.User::NAME_MAX],
+            'middle_name' => ['nullable', 'string', 'max:'.User::NAME_MAX],
+            'last_name' => ['required', 'string', 'max:'.User::NAME_MAX],
             'email' => ['required', 'string', 'email:rfc,strict', 'max:255', Rule::unique('users', 'email')->ignore($account)],
             'school_id' => $isStudent
                 ? ['required', 'digits:8', Rule::unique('users', 'school_id')->ignore($account)]
@@ -68,6 +68,9 @@ class UpdateAccountRequest extends FormRequest
         return [
             'first_name.required' => 'Enter their first name.',
             'last_name.required' => 'Enter their last name.',
+            'first_name.max' => 'Keep the first name to '.User::NAME_MAX.' characters or fewer.',
+            'middle_name.max' => 'Keep the middle name to '.User::NAME_MAX.' characters or fewer.',
+            'last_name.max' => 'Keep the last name to '.User::NAME_MAX.' characters or fewer.',
             'email.required' => 'Enter the email they sign in with.',
             'email.email' => 'Enter a real email address, like name@example.com.',
             'email.unique' => 'Another account already uses this email.',

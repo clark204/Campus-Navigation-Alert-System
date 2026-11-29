@@ -97,7 +97,7 @@
                                 </time>
                             </td>
                             <td class="min-w-0 md:px-3 md:py-3.5 md:align-top">
-                                <a href="{{ route('admin.alerts.show', $alert) }}" class="font-semibold leading-snug text-text-primary wrap-anywhere after:absolute after:inset-0 hover:text-primary focus-visible:outline-none">{{ $alert->title }}</a>
+                                <a href="{{ route('admin.alerts.show', $alert) }}" title="{{ $alert->title }}" class="block truncate font-semibold leading-snug text-text-primary after:absolute after:inset-0 hover:text-primary focus-visible:outline-none">{{ $alert->title }}</a>
                                 <span class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
                                     <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $alert->type->icon() }}" /></svg>
                                     {{ $alert->type->label() }}

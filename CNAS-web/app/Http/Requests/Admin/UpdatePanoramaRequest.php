@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Panorama;
 use App\Services\CampusMap;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -25,7 +26,7 @@ class UpdatePanoramaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:'.Panorama::NAME_MAX],
             'floor' => ['required', 'integer', 'between:1,'.CampusMap::MAX_FLOORS],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
@@ -44,7 +45,7 @@ class UpdatePanoramaRequest extends FormRequest
 
         return [
             'name.required' => 'Enter a name.',
-            'name.max' => 'Keep the name to 100 characters or fewer.',
+            'name.max' => 'Keep the name to '.Panorama::NAME_MAX.' characters or fewer.',
             'floor.required' => $floor,
             'floor.integer' => $floor,
             'floor.between' => $floor,

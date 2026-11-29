@@ -24,8 +24,11 @@
                 @method('PUT')
 
                 <div>
-                    <label for="name" class="mb-1.5 block text-xs font-semibold text-text-primary">Name</label>
-                    <input id="name" name="name" type="text" required maxlength="100" value="{{ old('name', $room->name) }}" class="login-input"
+                    <div class="mb-1.5 flex items-baseline justify-between gap-3">
+                        <label for="name" class="text-xs font-semibold text-text-primary">Name</label>
+                        @include('partials.char-counter', ['for' => 'name', 'max' => \App\Models\Room::NAME_MAX, 'value' => old('name', $room->name)])
+                    </div>
+                    <input id="name" name="name" type="text" required maxlength="{{ \App\Models\Room::NAME_MAX }}" value="{{ old('name', $room->name) }}" class="login-input"
                         @error('name') aria-invalid="true" aria-describedby="name-error" @enderror>
                     @error('name') <p id="name-error" class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                 </div>

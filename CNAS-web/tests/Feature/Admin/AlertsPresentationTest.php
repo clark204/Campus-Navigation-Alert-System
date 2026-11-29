@@ -126,7 +126,9 @@ class AlertsPresentationTest extends TestCase
         Http::preventStrayRequests();
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         Alert::factory()->count(25)->resolved()->create(['created_by' => $admin->id, 'sent_at' => now()]);
-        Alert::factory()->resolved()->create(['created_by' => $admin->id, 'title' => 'Older archived advisory', 'sent_at' => now()->subDay()]);
+        // Resolved a day ago too: with resolved_at = now() it could be the newest resolved alert (the clock ticks while
+        // the 25 are made) and show in the alert banner on page 1.
+        Alert::factory()->resolved()->create(['created_by' => $admin->id, 'title' => 'Older archived advisory', 'sent_at' => now()->subDay(), 'resolved_at' => now()->subDay()]);
 
         $this->actingAs($admin)->get(route('admin.alerts.index'))
             ->assertOk()->assertDontSee('Older archived advisory')->assertSee('page=2', false);

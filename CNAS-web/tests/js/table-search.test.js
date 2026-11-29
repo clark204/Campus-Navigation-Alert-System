@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { matchesQuery, paginate } from '../../resources/js/table-search.js';
+import { matchesQuery, pageNumbers, paginate } from '../../resources/js/table-search.js';
 
 describe('table search: matching', () => {
     test('every word of the query must appear, in any order and any case', () => {
@@ -41,5 +41,19 @@ describe('table search: paging', () => {
 
     test('an empty list has one empty page', () => {
         assert.deepEqual(paginate([], 1, 10), { items: [], page: 1, pages: 1, start: 0 });
+    });
+});
+
+describe('page numbers shown in the pages bar', () => {
+    test('every page up to 9', () => {
+        assert.deepEqual(pageNumbers(1, 3), [1, 2, 3]);
+        assert.deepEqual(pageNumbers(5, 9), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    });
+
+    test('a long list keeps the ends and the pages around the current one, with gaps', () => {
+        assert.deepEqual(pageNumbers(1, 20), [1, 2, 3, '…', 19, 20]);
+        assert.deepEqual(pageNumbers(10, 20), [1, 2, '…', 8, 9, 10, 11, 12, '…', 19, 20]);
+        assert.deepEqual(pageNumbers(20, 20), [1, 2, '…', 18, 19, 20]);
+        assert.deepEqual(pageNumbers(4, 20), [1, 2, 3, 4, 5, 6, '…', 19, 20]);
     });
 });

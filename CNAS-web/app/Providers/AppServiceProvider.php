@@ -17,6 +17,7 @@ use App\Services\PasswordRecovery;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -75,6 +76,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureRateLimiting();
+
+        // Every paged list uses the site's own pages bar (resources/views/pagination/pages.blade.php). Laravel's
+        // built-in Tailwind view lives in vendor/, which Tailwind 4 doesn't scan, so its classes were never built.
+        Paginator::defaultView('pagination.pages');
+        Paginator::defaultSimpleView('pagination.pages');
 
         // Password::defaults() (the admin's "Change password"): the same strength registration asks for.
         Password::defaults(fn () => Password::min(8)->letters()->numbers());

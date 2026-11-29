@@ -272,7 +272,7 @@
                         @foreach ($analytics['colleges'] as $college)
                             <li class="text-sm">
                                 <div class="flex justify-between gap-3">
-                                    <span class="truncate">{{ $college['name'] }}</span>
+                                    <span class="truncate" title="{{ $college['name'] }}">{{ $college['name'] }}</span>
                                     <span class="font-semibold tabular-nums">{{ number_format($college['students']) }}</span>
                                 </div>
                                 <div class="mt-1.5 h-1.5 rounded-full bg-bg-light">
@@ -350,7 +350,7 @@
                     <ul class="mt-3 flex flex-col gap-2.5">
                         @foreach ($places['started'] as $place)
                             <li class="grid grid-cols-[minmax(0,7rem)_1fr_auto] items-center gap-3 text-sm">
-                                <span class="truncate">{{ $place['name'] }}</span>
+                                <span class="truncate" title="{{ $place['name'] }}">{{ $place['name'] }}</span>
                                 <span class="h-2.5 rounded-r bg-bg-light"><span class="block h-full rounded-r" style="width: {{ round($place['count'] / $maxStarted * 100) }}%; background: {{ $web }}"></span></span>
                                 <span class="w-8 text-right font-semibold tabular-nums">{{ $place['count'] }}</span>
                             </li>
@@ -377,7 +377,7 @@
                     <div data-campus-map data-map-url="{{ route('api.map') }}" class="aspect-4/3 w-full sm:aspect-16/9"
                         role="region" aria-label="Interactive 3D map of the Tagoloan Community College campus"></div>
                     <p data-campus-map-label hidden
-                        class="pointer-events-none absolute bottom-4 left-4 rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-primary shadow-md"></p>
+                        class="pointer-events-none absolute bottom-4 left-4 max-w-[calc(100%-2rem)] truncate rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-primary shadow-md"></p>
                     <p class="absolute inset-0 hidden items-center justify-center text-sm text-text-muted group-data-failed:flex">
                         The campus map couldn't load.
                     </p>
@@ -409,7 +409,7 @@
                         @foreach ($recentSignUps as $newAccount)
                             <li class="flex items-center justify-between gap-3 py-2.5">
                                 <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold">{{ $newAccount->full_name }}</p>
+                                    <p class="truncate text-sm font-semibold" title="{{ $newAccount->full_name }}">{{ $newAccount->full_name }}</p>
                                     <p class="truncate text-xs text-text-muted tabular-nums">
                                         {{ collect([$newAccount->school_id ?? $newAccount->email, $newAccount->college?->name])->filter()->join(' · ') }}
                                     </p>
@@ -478,7 +478,7 @@
                                         {{ $onlineUser->initials }}
                                         <span class="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-surface bg-emerald-500"></span>
                                     </span>
-                                    <span class="font-semibold">{{ $onlineUser->full_name }}</span>
+                                    <span class="max-w-56 truncate font-semibold" title="{{ $onlineUser->full_name }}">{{ $onlineUser->full_name }}</span>
                                     <span class="text-xs text-text-muted">
                                         {{ $onlineUser->role->label() }} · {{ $onlineUser->latestLoginActivity?->device ?? 'Unknown device' }} · seen {{ $onlineUser->last_seen_at->diffForHumans() }}
                                     </span>
@@ -544,19 +544,10 @@
                             </table>
                         </div>
 
-                        <nav aria-label="Sign-in pages" class="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-sm">
                             <p class="text-text-muted tabular-nums">Showing {{ $signIns->firstItem() }}–{{ $signIns->lastItem() }} of {{ number_format($signIns->total()) }}</p>
-                            <div class="flex gap-2">
-                                @foreach (['Previous' => $signIns->previousPageUrl(), 'Next' => $signIns->nextPageUrl()] as $label => $url)
-                                    @if ($url)
-                                        <a href="{{ $url }}" rel="{{ $label === 'Next' ? 'next' : 'prev' }}"
-                                            class="rounded-lg border border-border px-3 py-1.5 font-semibold text-primary transition hover:border-secondary hover:bg-secondary/10">{{ $label }}</a>
-                                    @else
-                                        <span class="rounded-lg border border-border px-3 py-1.5 text-text-muted/60" aria-disabled="true">{{ $label }}</span>
-                                    @endif
-                                @endforeach
-                            </div>
-                        </nav>
+                            {{ $signIns->links(data: ['label' => 'Sign-in pages']) }}
+                        </div>
                     @endif
                 </div>
             </div>

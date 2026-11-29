@@ -54,20 +54,7 @@
                 <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5 text-xs text-text-muted">
                     <span>{{ $showResolved ? 'Resolved, most recently resolved first' : 'Open, newest first' }}</span>
                     @if ($concerns->total() > 0)
-                        <span class="flex items-center gap-1 tabular-nums">
-                            {{ $concerns->firstItem() }}–{{ $concerns->lastItem() }} of {{ $concerns->total() }}
-                            @foreach ([['Newer', $concerns->previousPageUrl(), 'm15 6-6 6 6 6'], ['Older', $concerns->nextPageUrl(), 'm9 6 6 6-6 6']] as [$label, $url, $path])
-                                @if ($url)
-                                    <a href="{{ $url }}" aria-label="{{ $label }}" class="grid size-8 place-items-center rounded-full text-text-primary hover:bg-black/5">
-                                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $path }}" /></svg>
-                                    </a>
-                                @else
-                                    <span class="grid size-8 place-items-center rounded-full opacity-35" aria-hidden="true">
-                                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $path }}" /></svg>
-                                    </span>
-                                @endif
-                            @endforeach
-                        </span>
+                        <span class="tabular-nums">{{ $concerns->firstItem() }}–{{ $concerns->lastItem() }} of {{ $concerns->total() }}</span>
                     @endif
                 </div>
 
@@ -122,6 +109,9 @@
                             </li>
                         @endforeach
                     </ul>
+                    @if ($concerns->hasPages())
+                        <div class="border-t border-border px-4 py-3">{{ $concerns->links() }}</div>
+                    @endif
                 @endif
             </section>
         </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Building;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -20,8 +21,8 @@ class UpdateBuildingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:100'],
-            'landmark_name' => ['nullable', 'string', 'max:60'],
+            'name' => ['required', 'string', 'max:'.Building::NAME_MAX],
+            'landmark_name' => ['nullable', 'string', 'max:'.Building::LANDMARK_MAX],
         ];
     }
 
@@ -32,8 +33,8 @@ class UpdateBuildingRequest extends FormRequest
     {
         return [
             'name.required' => 'Enter the name students see.',
-            'name.max' => 'Keep the name to 100 characters or fewer.',
-            'landmark_name.max' => 'Keep the landmark name to 60 characters or fewer.',
+            'name.max' => 'Keep the name to '.Building::NAME_MAX.' characters or fewer.',
+            'landmark_name.max' => 'Keep the landmark name to '.Building::LANDMARK_MAX.' characters or fewer.',
         ];
     }
 }

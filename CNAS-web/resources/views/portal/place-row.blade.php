@@ -22,7 +22,7 @@
             </svg>
         </span>
         <span class="min-w-0 flex-1">
-            <span class="block text-sm font-semibold wrap-anywhere group-hover:text-primary">{{ $room->name }}</span>
+            <span class="block truncate text-sm font-semibold group-hover:text-primary" title="{{ $room->name }}">{{ $room->name }}</span>
             <span class="mt-0.5 block text-xs leading-relaxed text-text-muted wrap-anywhere">{{ $room->locationLabel() }}</span>
         </span>
         @if ($usedAt)

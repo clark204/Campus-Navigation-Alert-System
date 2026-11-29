@@ -45,7 +45,7 @@
                             <li>
                                 <a href="{{ $result['url'] }}" class="flex items-center justify-between gap-4 px-5 py-3 transition hover:bg-bg-light">
                                     <span class="min-w-0">
-                                        <span class="block text-sm font-semibold break-words">{{ $result['title'] }}</span>
+                                        <span class="block truncate text-sm font-semibold" title="{{ $result['title'] }}">{{ $result['title'] }}</span>
                                         <span class="block text-xs break-words text-text-muted">{{ $result['detail'] }}</span>
                                     </span>
                                     <svg class="size-4 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

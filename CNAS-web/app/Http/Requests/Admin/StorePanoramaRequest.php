@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Panorama;
 use App\Services\PanoramaImages;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -45,7 +46,7 @@ class StorePanoramaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['nullable', 'string', 'max:100'],
+            'name' => ['nullable', 'string', 'max:'.Panorama::NAME_MAX],
             'photo' => [
                 'bail', 'required', 'file', 'max:'.intdiv(self::maxBytes(), 1024), 'mimes:jpg,jpeg',
                 'dimensions:ratio=2/1,min_width='.PanoramaImages::MIN_WIDTH,
@@ -59,7 +60,7 @@ class StorePanoramaRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.max' => 'Keep the name to 100 characters or fewer.',
+            'name.max' => 'Keep the name to '.Panorama::NAME_MAX.' characters or fewer.',
             'photo.required' => 'Choose a 360° photo to upload.',
             'photo.uploaded' => self::tooBigMessage(),
             'photo.max' => self::tooBigMessage(),

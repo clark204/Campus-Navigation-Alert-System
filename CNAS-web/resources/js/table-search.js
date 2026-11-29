@@ -18,10 +18,43 @@ export function paginate(items, page, size) {
     return { items: items.slice(start, start + size), page: current, pages, start };
 }
 
-const BUTTON = 'inline-flex min-w-9 items-center justify-center rounded-lg border px-3 py-1.5 text-sm font-semibold transition';
-const BUTTON_IDLE = 'border-border text-primary hover:border-secondary hover:bg-secondary/10';
+// The page numbers to show: all of them up to 9 pages, else the first two, the last two and two each side of the
+// current page, with '…' for the gaps. The same idea as Laravel's pages on the server-paged lists.
+export function pageNumbers(current, last) {
+    if (last <= 9) return Array.from({ length: last }, (_, index) => index + 1);
+    const shown = new Set([1, 2, last - 1, last]);
+    for (let page = current - 2; page <= current + 2; page++) if (page >= 1 && page <= last) shown.add(page);
+    const sorted = [...shown].sort((a, b) => a - b);
+    return sorted.flatMap((page, index) => (index > 0 && page - sorted[index - 1] > 1 ? ['…', page] : [page]));
+}
+
+// The same buttons as the server-paged lists (resources/views/pagination/pages.blade.php).
+const BUTTON =
+    'inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg border px-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+const BUTTON_IDLE = 'border-border bg-surface text-primary hover:border-secondary hover:bg-secondary/10';
 const BUTTON_CURRENT = 'border-primary bg-primary text-white';
-const BUTTON_OFF = 'border-border text-text-muted/60';
+const BUTTON_OFF = 'cursor-not-allowed border-border bg-surface text-text-muted/50';
+const ARROW = { previous: 'm15 6-6 6 6 6', next: 'm9 6 6 6-6 6' };
+
+const arrowIcon = (direction) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [name, value] of Object.entries({
+        viewBox: '0 0 24 24',
+        class: 'size-4 shrink-0',
+        fill: 'none',
+        stroke: 'currentColor',
+        'stroke-width': '2.2',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        'aria-hidden': 'true',
+    })) {
+        svg.setAttribute(name, value);
+    }
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', ARROW[direction]);
+    svg.append(path);
+    return svg;
+};
 
 export function initTableSearch(root) {
     const input = root.querySelector('[data-table-search]');
@@ -32,14 +65,29 @@ export function initTableSearch(root) {
     const noMatch = root.querySelector('[data-no-match]');
     let page = 1;
 
-    const button = (label, target, { current = false, disabled = false, text = label } = {}) => {
+    const item = (child, className = '') => {
+        const li = document.createElement('li');
+        if (className) li.className = className;
+        li.append(child);
+        return li;
+    };
+
+    const button = (label, target, { current = false, disabled = false, text = label, arrow = null } = {}) => {
         const el = document.createElement('button');
         el.type = 'button';
-        el.textContent = text;
         el.setAttribute('aria-label', label);
         el.className = `${BUTTON} ${disabled ? BUTTON_OFF : current ? BUTTON_CURRENT : BUTTON_IDLE}`;
         el.disabled = disabled;
         if (current) el.setAttribute('aria-current', 'page');
+        if (arrow) {
+            // The word hides under 640 px, like the server-paged lists, so the bar fits a phone.
+            const word = document.createElement('span');
+            word.className = 'hidden sm:inline';
+            word.textContent = text;
+            el.append(...(arrow === 'previous' ? [arrowIcon(arrow), word] : [word, arrowIcon(arrow)]));
+        } else {
+            el.textContent = text;
+        }
         el.addEventListener('click', () => {
             page = target;
             render();
@@ -50,12 +98,28 @@ export function initTableSearch(root) {
 
     const renderPager = (view) => {
         pager.hidden = view.pages <= 1;
-        const buttons = [button('Previous page', view.page - 1, { text: 'Previous', disabled: view.page === 1 })];
-        for (let number = 1; number <= view.pages; number++) {
-            buttons.push(button(`Page ${number}`, number, { text: String(number), current: number === view.page }));
-        }
-        buttons.push(button('Next page', view.page + 1, { text: 'Next', disabled: view.page === view.pages }));
-        pager.replaceChildren(...buttons);
+        const where = document.createElement('span');
+        where.className = 'px-1.5 text-sm text-text-muted tabular-nums';
+        where.textContent = `Page ${view.page} of ${view.pages}`;
+        const numbers = pageNumbers(view.page, view.pages).map((number) => {
+            if (number === '…') {
+                const gap = document.createElement('span');
+                gap.className = 'px-1 text-sm text-text-muted';
+                gap.setAttribute('aria-hidden', 'true');
+                gap.textContent = '…';
+                return item(gap, 'hidden sm:block');
+            }
+            return item(button(`Page ${number}`, number, { text: String(number), current: number === view.page }), 'hidden sm:block');
+        });
+        const list = document.createElement('ul');
+        list.className = 'flex flex-wrap items-center gap-1.5';
+        list.append(
+            item(button('Previous page', view.page - 1, { text: 'Previous', disabled: view.page === 1, arrow: 'previous' })),
+            item(where, 'sm:hidden'),
+            ...numbers,
+            item(button('Next page', view.page + 1, { text: 'Next', disabled: view.page === view.pages, arrow: 'next' })),
+        );
+        pager.replaceChildren(list);
     };
 
     const render = () => {

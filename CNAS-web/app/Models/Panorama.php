@@ -33,6 +33,9 @@ use Illuminate\Support\Facades\Storage;
 #[Fillable(['code', 'name', 'latitude', 'longitude', 'floor', 'north_offset', 'is_visible', 'image_path', 'thumb_path', 'phone_path', 'hd_path', 'original_path', 'copies_version'])]
 class Panorama extends Model
 {
+    /** Names fit one line of the admin table, the street view pill and the app (longer ones are cut with "…"). */
+    public const NAME_MAX = 60;
+
     /** @use HasFactory<PanoramaFactory> */
     use HasFactory;
 

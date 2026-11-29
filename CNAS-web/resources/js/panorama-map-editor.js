@@ -193,6 +193,7 @@ export async function initPanoramaMapEditor(root) {
         panel.hidden = !draft;
         if (!draft) return;
         $('[data-panel-title]').textContent = draft.name;
+        $('[data-panel-title]').title = draft.name;
         $('[data-panel-code]').textContent = `${draft.code} · ${draft.floor === 1 ? '1st' : `${draft.floor}`} floor`;
         $('[data-panel-coords]').textContent = `${draft.latitude.toFixed(6)}, ${draft.longitude.toFixed(6)}`;
         setValue('[data-field="name"]', draft.name);
@@ -211,7 +212,11 @@ export async function initPanoramaMapEditor(root) {
     // Writes a field's value unless the user is typing in it (so the cursor does not jump).
     function setValue(selector, value) {
         const element = $(selector);
-        if (document.activeElement !== element && element.value !== value) element.value = value;
+        if (document.activeElement !== element && element.value !== value) {
+            element.value = value;
+            // The name's character counter (char-counter.js) follows values set from here too.
+            element.dispatchEvent(new Event('char-counter:refresh'));
+        }
     }
 
     function renderNorthStatus() {

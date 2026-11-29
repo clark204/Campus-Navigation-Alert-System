@@ -62,7 +62,7 @@
                 <div data-panel hidden class="grid gap-4">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <h2 data-panel-title class="break-words text-base font-semibold"></h2>
+                            <h2 data-panel-title class="truncate text-base font-semibold"></h2>
                             <p data-panel-code class="font-mono text-xs text-text-muted"></p>
                         </div>
                         {{-- A new shot of this spot: sent at once; position, north, name and visibility stay. --}}
@@ -113,8 +113,11 @@
                     {{-- Name, floor and north share one row when the panel is wide. --}}
                     <div class="grid grid-cols-2 gap-3 @md:grid-cols-4">
                         <div class="col-span-2">
-                            <label for="panel-name" class="mb-1 block text-xs font-semibold">Name</label>
-                            <input id="panel-name" data-field="name" type="text" maxlength="100" class="login-input">
+                            <div class="mb-1 flex items-baseline justify-between gap-3">
+                                <label for="panel-name" class="text-xs font-semibold">Name</label>
+                                @include('partials.char-counter', ['for' => 'panel-name', 'max' => \App\Models\Panorama::NAME_MAX, 'value' => ''])
+                            </div>
+                            <input id="panel-name" data-field="name" type="text" maxlength="{{ \App\Models\Panorama::NAME_MAX }}" class="login-input">
                         </div>
                         <div>
                             <label for="panel-floor" class="mb-1 block text-xs font-semibold">Floor</label>

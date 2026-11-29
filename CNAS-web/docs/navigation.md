@@ -67,6 +67,7 @@ Packages: MapLibre GL and single Turf modules (along, bearing, distance, length,
 
 ## Panoramas (360 photos)
 - Shot about every 3 m along walkways, named p1, p2, ... Admin places each one on the map.
+- Photo names: at most 60 characters (`Panorama::NAME_MAX`) on upload, edit and the map editor's Save all, with a live counter. The list cuts longer names with "…" (full name in the tooltip).
 - Table `panoramas`: code, name, lat/lng, floor, north_offset, is_visible, image_path, thumb_path, phone_path, hd_path, original_path, copies_version
 - Server: `Panorama` model, `PanoramaImages`, `PanoramaEncoder`, `PanoramaImporter`, `Admin/PanoramaController`, commands `ImportPanoramas` (`--replace`), `RebuildPanoramaCopies`
 - Admin JS: `panoramas*.js`, `panorama-*.js`, `photo-links.js`

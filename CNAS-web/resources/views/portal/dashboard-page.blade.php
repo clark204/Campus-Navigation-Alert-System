@@ -130,14 +130,14 @@
                                     <h3 class="text-xs font-medium text-text-muted">{{ $building }}</h3>
                                     <ul class="mt-2 flex flex-wrap gap-2">
                                         @foreach ($rooms as $room)
-                                            <li>
-                                                <a href="{{ $directions($room->code) }}"
-                                                    class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg-light px-3 py-2 text-sm font-medium transition hover:border-secondary hover:bg-secondary/10">
-                                                    <svg class="size-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                            <li class="max-w-full">
+                                                <a href="{{ $directions($room->code) }}" title="{{ $room->name }}"
+                                                    class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-bg-light px-3 py-2 text-sm font-medium transition hover:border-secondary hover:bg-secondary/10">
+                                                    <svg class="size-4 shrink-0 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                         <path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zm0-9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />
                                                     </svg>
-                                                    {{ $room->name }}
+                                                    <span class="truncate">{{ $room->name }}</span>
                                                 </a>
                                             </li>
                                         @endforeach
@@ -208,7 +208,7 @@
                             @foreach ($offices as $office)
                                 <li class="flex items-center justify-between gap-3 py-2.5">
                                     <div class="min-w-0">
-                                        <p class="text-sm font-semibold">{{ $office->name }}</p>
+                                        <p class="truncate text-sm font-semibold" title="{{ $office->name }}">{{ $office->name }}</p>
                                         <p class="text-xs text-text-muted">{{ $office->locationLabel() }}</p>
                                     </div>
                                     <a href="{{ $directions($office->code) }}" aria-label="Directions to {{ $office->name }}"

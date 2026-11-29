@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\UserRole;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -46,9 +47,9 @@ class StoreAccountRequest extends FormRequest
 
         return [
             'role' => ['required', Rule::in(array_map(fn (UserRole $role) => $role->value, self::ROLES))],
-            'first_name' => ['required', 'string', 'max:100'],
-            'middle_name' => ['nullable', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
+            'first_name' => ['required', 'string', 'max:'.User::NAME_MAX],
+            'middle_name' => ['nullable', 'string', 'max:'.User::NAME_MAX],
+            'last_name' => ['required', 'string', 'max:'.User::NAME_MAX],
             'email' => ['required', 'string', 'email:rfc,strict', 'max:255', Rule::unique('users', 'email')],
             // Students: the 8-digit ID on their COR. Faculty and staff: an employee ID, if they have one.
             'school_id' => $isStudent
@@ -70,6 +71,9 @@ class StoreAccountRequest extends FormRequest
             'role.in' => 'Choose faculty, staff or student.',
             'first_name.required' => 'Enter their first name.',
             'last_name.required' => 'Enter their last name.',
+            'first_name.max' => 'Keep the first name to '.User::NAME_MAX.' characters or fewer.',
+            'middle_name.max' => 'Keep the middle name to '.User::NAME_MAX.' characters or fewer.',
+            'last_name.max' => 'Keep the last name to '.User::NAME_MAX.' characters or fewer.',
             'email.required' => 'Enter the email they will sign in with.',
             'email.email' => 'Enter a real email address, like name@example.com.',
             'email.unique' => 'Another account already uses this email.',
