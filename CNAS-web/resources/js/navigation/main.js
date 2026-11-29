@@ -31,6 +31,7 @@ import { buildManeuvers, doorHeading, ordinal } from './instructions.js';
 import { currentLeg, floorParts, legIntro, legLabel, legLine, routeLegs } from './legs.js';
 import { rerouteFrom } from './position.js';
 import { initQrScan } from './qr-scanner.js';
+import { createSheet, sheetSummary } from './sheet.js';
 import { createRouteGuide, debugLines } from './route-panoramas.js';
 import { findRoute } from './router.js';
 import { focusFor } from './focus.js';
@@ -421,6 +422,28 @@ async function init(root) {
         sheet.style.maxHeight = top ? `calc(100dvh - ${top} - 0.75rem)` : '';
     };
     placeSheet();
+    // Below 1024 px the sheet opens and closes (sheet.js); the map's padding follows it, so the route and the dot
+    // move into the room it leaves.
+    const shownPanel = () => [...sheet.querySelectorAll('[data-panel]')].find((panel) => !panel.hidden)?.dataset.panel ?? 'plan';
+    const chosenName = (select) => (select?.value ? (select.selectedOptions[0]?.textContent.trim() ?? '') : '');
+    const sheetPanel = createSheet({
+        sheet,
+        toggle: $('[data-sheet-toggle]'),
+        summaryEl: $('[data-sheet-summary]'),
+        desktop,
+        summary: () =>
+            sheetSummary({
+                panel: shownPanel(),
+                start: chosenName($('[data-start]')),
+                destination: chosenName($('[data-destination]')),
+                distance: $('[data-next-distance]')?.textContent.trim() ?? '',
+                instruction: $('[data-instruction]')?.textContent.trim() ?? '',
+                arrived: $('[data-arrived-text]')?.textContent.trim() ?? '',
+            }),
+        onChange: () => sheetMoved(),
+    });
+    // Set once the map's camera code below exists: recentres for the sheet's new height.
+    let sheetMoved = () => {};
     // Switching between the sheet and the card (a window resized across 1024 px).
     desktop.addEventListener('change', () => {
         placeSheet();
@@ -432,7 +455,7 @@ async function init(root) {
         return mapPadding({
             desktop: desktop.matches,
             viewport: { width: innerWidth, height: innerHeight },
-            sheetHeight: sheet.offsetHeight,
+            sheetHeight: sheetPanel.visibleHeight(),
             card: sheet.getBoundingClientRect(),
             debug: debug ? { right: debug.right, bottom: debug.bottom } : null,
             bannerBottom: bannerBottom(),
@@ -603,6 +626,10 @@ async function init(root) {
         streetViewToast.hidden = true;
         openPhoto(photo, map.getBearing());
     });
+    // A tap on the map folds the sheet away on phones, like Google Maps (not while picking the building in front).
+    map.on('click', () => {
+        if (!desktop.matches && !picking) sheetPanel.close();
+    });
     map.on('mousemove', (event) => {
         if (streetView && !picking) map.getCanvas().style.cursor = photoAt(event, TAP_PIXELS) ? 'pointer' : '';
     });
@@ -713,6 +740,8 @@ async function init(root) {
 
     const showPanel = (name) => {
         $$('[data-panel]').forEach((panel) => (panel.hidden = panel.dataset.panel !== name));
+        // An emergency route and "You have arrived" are never left folded away.
+        if (name === 'emergency' || name === 'arrived') sheetPanel.open();
     };
 
     const routeColor = () => (plan?.evacuation ? SAFE_COLOR : ROUTE_COLOR);
@@ -852,6 +881,7 @@ async function init(root) {
         apply: ({ from, to }) => {
             if (from) startSelect.value = from;
             if (to) destSelect.value = to;
+            sheetPanel.open();
             updatePlan();
             return placeById.get(from ?? to);
         },
@@ -1314,10 +1344,18 @@ async function init(root) {
         destArrow.style.left = `${middle.x + dx * reach}px`;
         destArrow.style.top = `${middle.y + dy * reach}px`;
         destArrow.querySelector('[data-dest-arrow-icon]').style.transform = `rotate(${(Math.atan2(dx, -dy) * 180) / Math.PI}deg)`;
-        destArrow.setAttribute('aria-label', target.kind === 'stairs' ? 'The stairs are this way' : 'Your destination is this way');
+        const arrowLabel = target.kind === 'stairs' ? 'The stairs are this way' : 'Your destination is this way';
+        destArrow.setAttribute('aria-label', arrowLabel);
+        destArrow.title = arrowLabel;
         destArrow.hidden = false;
     }
     map.on('move', () => session && renderEdgeArrow());
+    // The sheet opened or closed: the route (or the dot being followed) recentres in the map left showing.
+    sheetMoved = () => {
+        if (session && following) followCamera(true);
+        else map.easeTo({ padding: padding(), duration: reducedMotion.matches ? 0 : 250 });
+        if (session) renderEdgeArrow();
+    };
 
     function render(tracker) {
         if (!session) return;

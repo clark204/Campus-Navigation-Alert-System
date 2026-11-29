@@ -115,7 +115,31 @@ export function initQrScan({ isPlace, apply }) {
         }
     };
 
-    openButton.addEventListener('click', open);
+    // A long press on the small QR button shows what it does (hover and keyboard focus show it through CSS), without
+    // opening the camera; a normal tap opens it.
+    let pressTimer = 0;
+    let hinted = false;
+    const hideHint = () => openButton.removeAttribute('data-hint');
+    openButton.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse') return;
+        hinted = false;
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => {
+            hinted = true;
+            openButton.setAttribute('data-hint', '');
+            setTimeout(hideHint, 1800);
+        }, 500);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => openButton.addEventListener(type, () => clearTimeout(pressTimer)));
+    openButton.addEventListener('contextmenu', (event) => event.preventDefault());
+    openButton.addEventListener('click', () => {
+        if (hinted) {
+            hinted = false;
+            return;
+        }
+        hideHint();
+        open();
+    });
     dialog.querySelector('[data-qr-scan-close]').addEventListener('click', close);
     dialog.addEventListener('cancel', (event) => {
         event.preventDefault();

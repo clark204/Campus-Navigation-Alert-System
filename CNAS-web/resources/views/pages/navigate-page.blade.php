@@ -85,10 +85,17 @@
             </div>
         </div>
 
-        {{-- The end of this part of the route, when it is off screen: an arrow at the edge pointing to it (main.js). --}}
-        <div data-dest-arrow hidden role="img"
-            class="pointer-events-none absolute grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary shadow-lg ring-2 ring-white">
-            <svg data-dest-arrow-icon viewBox="0 0 24 24" class="size-5 text-secondary" fill="currentColor" aria-hidden="true"><path d="M12 3 19 19l-7-3.5L5 19z"/></svg>
+        {{-- The end of this part of the route (destination or stairs), when it is off screen: a pin at the map's edge with
+             a pointer on its rim turned toward it (main.js renderEdgeArrow). Only while navigating. It used to be a
+             small arrow inside a circle, which read as a "⊘" button. --}}
+        <div data-dest-arrow hidden role="img" title="Your destination is this way"
+            class="pointer-events-none absolute size-11 -translate-x-1/2 -translate-y-1/2">
+            <span data-dest-arrow-icon class="absolute inset-0" aria-hidden="true">
+                <span class="absolute -top-2 left-1/2 -translate-x-1/2 border-x-[7px] border-b-[10px] border-x-transparent border-b-primary drop-shadow"></span>
+            </span>
+            <span class="absolute inset-0 grid place-items-center rounded-full bg-primary shadow-lg ring-2 ring-white" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="size-5 text-secondary" fill="currentColor"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12z"/><circle cx="12" cy="10" r="2.5" fill="#581825"/></svg>
+            </span>
         </div>
 
         {{-- Street view mode: what to do, and a short note when a tap finds no photo. --}}
@@ -102,10 +109,17 @@
         </p>
 
         {{-- Bottom sheet on phones and tablets; a card at the top right of the map from 1024 px (its top is set below an
-             alert banner by the script). --}}
-        <section data-sheet aria-label="Directions"
-            class="absolute inset-x-0 bottom-0 mx-auto max-w-lg rounded-t-3xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(0,0,0,.15)] lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-auto lg:mx-0 lg:max-h-[calc(100dvh-1.5rem)] lg:w-[380px] lg:max-w-none lg:overflow-y-auto lg:rounded-3xl lg:pb-4 lg:shadow-xl">
-            <div class="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border lg:hidden" aria-hidden="true"></div>
+             alert banner by the script). Below 1024 px it opens and closes (navigation/sheet.js): closed, only the
+             handle and the summary line show, and the map gets the room. --}}
+        <section data-sheet id="directions-sheet" aria-label="Directions"
+            class="group/sheet absolute inset-x-0 bottom-0 mx-auto max-w-lg rounded-t-3xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(0,0,0,.15)] will-change-transform motion-safe:transition-transform motion-safe:duration-250 motion-safe:ease-out lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-auto lg:mx-0 lg:max-h-[calc(100dvh-1.5rem)] lg:w-[380px] lg:max-w-none lg:overflow-y-auto lg:rounded-3xl lg:pb-4 lg:shadow-xl lg:transition-none lg:will-change-auto data-collapsed:[&>[data-panel]]:opacity-0 motion-safe:[&>[data-panel]]:transition-opacity motion-safe:[&>[data-panel]]:duration-200">
+            {{-- The handle: tap or drag it. Closed, the summary line under it says what the sheet holds. --}}
+            <button type="button" data-sheet-toggle aria-controls="directions-sheet" aria-expanded="true" aria-label="Hide directions panel" aria-describedby="directions-sheet-summary"
+                class="block w-full cursor-grab touch-none rounded-t-3xl px-4 pt-2.5 pb-1 select-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-secondary/40 focus-visible:ring-inset active:cursor-grabbing lg:hidden">
+                <span class="mx-auto block h-1 w-10 rounded-full bg-border transition-colors group-data-collapsed/sheet:bg-text-muted/50" aria-hidden="true"></span>
+                <span data-sheet-summary id="directions-sheet-summary"
+                    class="hidden truncate pt-2 pb-1 text-center text-base font-semibold text-primary group-data-collapsed/sheet:block"></span>
+            </button>
 
             {{-- Emergency (while an alert is active): route to the evacuation area around the danger zone. Filled by
                  resources/js/navigation/main.js from the current alert. --}}
@@ -199,13 +213,25 @@
                 @endif
 
                 <div class="relative grid gap-2 pr-12">
-                    <label class="relative block">
-                        <span class="sr-only">Starting point</span>
-                        <span class="absolute top-1/2 left-4 size-3 -translate-y-1/2 rounded-full border-[3px] border-primary bg-white" aria-hidden="true"></span>
-                        <select data-start class="login-input appearance-none truncate pl-10">
-                            <option value="">Choose your starting point</option>
-                        </select>
-                    </label>
+                    <div class="relative">
+                        <label class="relative block">
+                            <span class="sr-only">Starting point</span>
+                            <span class="absolute top-1/2 left-4 size-3 -translate-y-1/2 rounded-full border-[3px] border-primary bg-white" aria-hidden="true"></span>
+                            <select data-start class="login-input appearance-none truncate pr-12 pl-10">
+                                <option value="">Choose your starting point</option>
+                            </select>
+                        </label>
+                        {{-- Scan the QR code on a room's door: it becomes the starting point (navigation/qr-scanner.js).
+                             The hint shows on hover, keyboard focus, or a long press. --}}
+                        <button type="button" data-qr-scan-open aria-label="Scan QR code on a room's door"
+                            class="group/qr absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-primary transition select-none [-webkit-touch-callout:none] hover:bg-primary/10 focus-visible:ring-4 focus-visible:ring-secondary/40 focus-visible:outline-none">
+                            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" /></svg>
+                            <span role="tooltip" aria-hidden="true"
+                                class="pointer-events-none absolute right-0 bottom-full z-10 mb-2 hidden rounded-lg bg-neutral-900 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/qr:block group-focus-visible/qr:block group-data-hint/qr:block">
+                                Scan QR code on a room's door
+                            </span>
+                        </button>
+                    </div>
                     <label class="relative block">
                         <span class="sr-only">Destination</span>
                         <svg viewBox="0 0 24 24" class="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-primary" fill="currentColor" aria-hidden="true"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12z"/></svg>
@@ -218,18 +244,6 @@
                         <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M21 16l-4 4-4-4"/></svg>
                     </button>
                 </div>
-
-                {{-- Scan the QR code on a room's door: it becomes the starting point (navigation/qr-scanner.js). --}}
-                <button type="button" data-qr-scan-open
-                    class="flex w-full items-center gap-3 rounded-xl border border-dashed border-secondary/70 bg-secondary/10 px-3.5 py-2.5 text-left transition hover:border-secondary hover:bg-secondary/20 focus-visible:ring-4 focus-visible:ring-secondary/40 focus-visible:outline-none">
-                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-white" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" /></svg>
-                    </span>
-                    <span class="min-w-0">
-                        <span class="block text-sm font-semibold text-primary">Scan QR code</span>
-                        <span class="block text-xs text-text-muted">On a room's door, to start from there</span>
-                    </span>
-                </button>
 
                 <p data-summary class="text-sm text-text-muted" aria-live="polite">Pick where you are and where you want to go.</p>
 

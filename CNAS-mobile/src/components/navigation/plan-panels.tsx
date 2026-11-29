@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Navigation } from '@/lib/navigation/engine';
@@ -48,15 +48,24 @@ export function SearchField({
   );
 }
 
-/** Where the trip starts, and the QR button beside it. */
+const QR_LABEL = "Scan QR code on a room's door";
+const HINT_MS = 1800;
+
+/** Where the trip starts, with a small QR button inside it on the right (a long press says what it does). */
 export function StartChip({ label, detail, onPress, onScan }: { label: string; detail: string | null; onPress: () => void; onScan: () => void }) {
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!hint) return;
+    const timer = setTimeout(() => setHint(false), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [hint]);
   return (
     <View style={styles.chips}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`Starting from ${label}. Change where you start.`}
-        style={({ pressed }) => [styles.chip, styles.chipWide, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.chip, styles.chipWide, styles.chipWithQr, pressed && styles.pressed]}>
         <View style={styles.fromDot} />
         <Text style={styles.chipLabel} numberOfLines={1}>
           <Text style={styles.chipMuted}>From </Text>
@@ -64,10 +73,20 @@ export function StartChip({ label, detail, onPress, onScan }: { label: string; d
         </Text>
         {detail ? <Text style={styles.chipDetail}>{detail}</Text> : null}
       </Pressable>
-      <Pressable onPress={onScan} accessibilityRole="button" accessibilityLabel="Scan a TCC NAV QR code to start where it is posted" style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
+      <Pressable
+        onPress={onScan}
+        onLongPress={() => setHint(true)}
+        accessibilityRole="button"
+        accessibilityLabel={QR_LABEL}
+        hitSlop={6}
+        style={({ pressed }) => [styles.qrButton, pressed && styles.qrPressed]}>
         <QrGlyph />
-        <Text style={styles.chipLabel}>Scan QR</Text>
       </Pressable>
+      {hint && (
+        <View style={styles.qrHint} pointerEvents="none" accessibilityLiveRegion="polite">
+          <Text style={styles.qrHintText}>{QR_LABEL}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -305,6 +324,12 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: space.sm },
   chip: { minHeight: 42, borderRadius: 21, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, ...shadow, elevation: 3 },
   chipWide: { flex: 1 },
+  // Room on the right for the QR button laid over the chip.
+  chipWithQr: { paddingRight: 50 },
+  qrButton: { position: 'absolute', right: 4, top: 3, width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  qrPressed: { backgroundColor: '#F4EEEA' },
+  qrHint: { position: 'absolute', right: 0, top: 48, backgroundColor: colors.text, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, ...shadow },
+  qrHintText: { fontFamily: fonts.medium, fontSize: 13, color: colors.white },
   chipLabel: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
   chipMuted: { fontFamily: fonts.regular, color: colors.muted },
   chipDetail: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
