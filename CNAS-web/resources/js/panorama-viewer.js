@@ -6,9 +6,11 @@ import { escapeHtml, groundArrow } from './panoramas.js';
 import {
     DEFAULT_FOV,
     MAX_FOV,
-    canShowHd,
     createHdGuard,
     createSharpener,
+    debugBadgeText,
+    hdDecision,
+    isPhone,
     isSlowConnection,
     minFovFor,
     sharpCopy,
@@ -57,9 +59,24 @@ const guard = () => {
             // Storage blocked: no memory of crashes.
         }
         hdGuard = createHdGuard(storage);
+        // A page closed normally while an HD photo was being decoded is not a crash (a crashed page fires nothing).
+        globalThis.addEventListener?.('pagehide', () => hdGuard.done());
     }
     return hdGuard;
 };
+
+// The ?debug=1 badge in the corner of the viewer (web and the app's viewer page): which copy is on screen and why.
+function createDebugBadge(parent) {
+    if (!new URLSearchParams(globalThis.location?.search ?? '').has('debug')) return () => {};
+    const badge = document.createElement('div');
+    badge.dataset.photoDebug = '';
+    badge.style.cssText =
+        'position:absolute;left:8px;bottom:8px;z-index:200;max-width:calc(100% - 16px);padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font:11px/1.4 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none';
+    parent.append(badge);
+    return (state) => {
+        badge.textContent = debugBadgeText(state);
+    };
+}
 // Until the first photo is drawn, zooming stops at the viewer's usual 30°; then at what the photo's pixels allow.
 const START_MIN_FOV = 30;
 
@@ -132,27 +149,39 @@ export async function loadViewer(
     viewer.addEventListener('panorama-loaded', ({ data }) => {
         textureWidth = widthOf(data);
         fitZoom();
+        showDebug({ width: textureWidth, height: data?.texture?.image?.height ?? 0, decision: null, status: 'first copy' });
     });
     viewer.addEventListener('size-updated', fitZoom);
 
-    // Once a photo is in view, the sharpest copy this device can show is swapped in (photo-sharpen.js): the HD copy
-    // where the GPU takes 8192 px textures and memory allows, else the web copy after the app's phone copy. The texture
-    // is made without setPanorama, so a failed download shows no error, and swapped in place, so the view doesn't
-    // move. The next photo starting to load (an arrow, Next spot) stops the download.
+    // Once a photo is in view, the sharpest copy this device can show is swapped in (photo-sharpen.js hdDecision): HD on
+    // desktops whenever the GPU takes 8192 px textures; on phones too unless on Data Saver/2G or after an HD crash;
+    // else the web copy after the app's phone copy. The texture is made without setPanorama, so a failed download
+    // shows no error, and swapped in place, so yaw, pitch and zoom stay. The next photo starting to load (an arrow,
+    // Next spot) stops the download.
+    const phone = isPhone(navigator);
+    const slowLink = () => phone && isSlowConnection(navigator.connection);
     const isHd = (node, url) => Boolean(url) && url === node?.data?.hd;
+    const badge = createDebugBadge(viewer.container);
+    const debug = { width: 0, height: 0, maxTexture: SYSTEM.maxTextureWidth, decision: null, status: '' };
+    const showDebug = (change) => {
+        Object.assign(debug, change);
+        badge(debug);
+    };
+    let wanted = null;
     const sharpener = createSharpener({
-        pick: (node) =>
-            sharpCopy(
-                node,
-                canShowHd({ maxTexture: SYSTEM.maxTextureWidth, deviceMemory: navigator.deviceMemory, connection: navigator.connection, guard: guard() }),
-            ),
+        pick: (node) => {
+            const decision = hdDecision({ maxTexture: SYSTEM.maxTextureWidth, phone, slow: slowLink(), guard: phone ? guard() : null });
+            wanted = sharpCopy(node, decision.hd);
+            showDebug({ decision, status: wanted ? 'loading the sharper copy…' : 'no sharper copy for this photo' });
+            return wanted;
+        },
         download: (url, signal) =>
             fetch(url, { signal }).then((response) => {
                 if (!response.ok) throw new Error(`The full photo answered ${response.status}.`);
                 return response.blob();
             }),
         toTexture: async (blob, node, copy) => {
-            if (isHd(node, copy)) guard().trying();
+            if (phone && isHd(node, copy)) guard().trying();
             const url = URL.createObjectURL(blob);
             try {
                 return await viewer.adapter.loadTexture(url, false, node.panoData, false);
@@ -169,6 +198,7 @@ export async function loadViewer(
             viewer.needsUpdate();
             textureWidth = widthOf(texture);
             fitZoom();
+            showDebug({ width: textureWidth, height: texture?.texture?.image?.height ?? 0, status: 'swapped in' });
             // Drawn twice without the page dying: this device can show HD photos.
             if (isHd(node, copy)) requestAnimationFrame(() => requestAnimationFrame(() => guard().done()));
         },
@@ -176,7 +206,12 @@ export async function loadViewer(
             viewer.adapter.disposeTexture(texture);
             guard().done();
         },
-        slow: () => isSlowConnection(navigator.connection),
+        // Desktops never look at the connection (privacy browsers fake it).
+        slow: () => {
+            if (!slowLink()) return false;
+            showDebug({ decision: { hd: false, reason: 'phone on Data Saver or 2G' }, status: 'kept the first copy' });
+            return true;
+        },
     });
     viewer.addEventListener('panorama-load', () => sharpener.cancel());
     // Where the photo looks, told once a frame however often the viewer moves.
@@ -197,7 +232,12 @@ export async function loadViewer(
         onNode(node.id);
         tellView();
         placeArrow(node.id);
-        sharpener.sharpen(node).catch((error) => console.error('The full 360° photo could not be swapped in', error));
+        sharpener
+            .sharpen(node)
+            .then((swapped) => {
+                if (!swapped && wanted && debug.status !== 'kept the first copy') showDebug({ status: 'kept the first copy: the sharper one failed, was too slow, or you moved on' });
+            })
+            .catch((error) => console.error('The full 360° photo could not be swapped in', error));
     });
     // A first photo that can't be downloaded never makes the viewer ready: fail instead of loading forever.
     try {

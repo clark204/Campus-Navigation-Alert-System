@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-    canShowHd,
+    copyLabel,
     createHdGuard,
+    debugBadgeText,
+    hdDecision,
+    isPhone,
     createSharpener,
     DEFAULT_FOV,
     isSlowConnection,
@@ -177,17 +180,43 @@ describe('the sharpest copy a device gets', () => {
     const NODE_HD = { id: 'pn5', panorama: '/pn5-phone.jpg', data: { full: '/pn5.jpg', hd: '/pn5-hd.jpg' } };
 
     test('HD where the GPU takes 8192 px textures, the web copy where it does not', () => {
-        assert.equal(sharpCopy(NODE_HD, canShowHd({ maxTexture: 16384 })), '/pn5-hd.jpg');
-        assert.equal(sharpCopy(NODE_HD, canShowHd({ maxTexture: 8192 })), '/pn5-hd.jpg');
-        assert.equal(sharpCopy(NODE_HD, canShowHd({ maxTexture: 4096 })), '/pn5.jpg');
+        assert.equal(sharpCopy(NODE_HD, hdDecision({ maxTexture: 16384 }).hd), '/pn5-hd.jpg');
+        assert.equal(sharpCopy(NODE_HD, hdDecision({ maxTexture: 8192, phone: true }).hd), '/pn5-hd.jpg');
+        const small = hdDecision({ maxTexture: 4096 });
+        assert.equal(sharpCopy(NODE_HD, small.hd), '/pn5.jpg');
+        assert.equal(small.reason, 'GPU max texture 4096 is under 8192');
     });
 
-    test('phones short of memory or on 3G keep the web copy; unknown memory is allowed', () => {
-        assert.equal(canShowHd({ maxTexture: 8192, deviceMemory: 2 }), false);
-        assert.equal(canShowHd({ maxTexture: 8192, deviceMemory: 4 }), true);
-        assert.equal(canShowHd({ maxTexture: 8192, deviceMemory: undefined }), true);
-        assert.equal(canShowHd({ maxTexture: 8192, connection: { effectiveType: '3g' } }), false);
-        assert.equal(canShowHd({ maxTexture: 8192, connection: { effectiveType: '4g' } }), true);
+    test('desktops always get HD: a crash memory or a slow-looking link (privacy browsers fake them) never blocks it', () => {
+        const crashed = { allowed: () => false };
+        assert.deepEqual(hdDecision({ maxTexture: 16384, phone: false, slow: true, guard: crashed }), { hd: true, reason: 'desktop: HD always' });
+    });
+
+    test('phones get HD unless on Data Saver or 2G, or after an HD crash', () => {
+        assert.equal(hdDecision({ maxTexture: 8192, phone: true }).hd, true);
+        assert.deepEqual(hdDecision({ maxTexture: 8192, phone: true, slow: true }), { hd: false, reason: 'phone on Data Saver or 2G' });
+        assert.equal(hdDecision({ maxTexture: 8192, phone: true, guard: { allowed: () => false } }).hd, false);
+        assert.equal(hdDecision({ maxTexture: 8192, phone: true, guard: { allowed: () => true } }).hd, true);
+    });
+
+    test('phones and desktops are told apart by the browser, else the user agent', () => {
+        assert.equal(isPhone({ userAgentData: { mobile: false }, userAgent: 'Mozilla/5.0 (Linux; Android 14) Mobile' }), false);
+        assert.equal(isPhone({ userAgentData: { mobile: true } }), true);
+        assert.equal(isPhone({ userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A155F) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36' }), true);
+        assert.equal(isPhone({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }), true);
+        assert.equal(isPhone({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131 Safari/537.36' }), false);
+        assert.equal(isPhone({}), false);
+    });
+
+    test('the debug badge says which copy is on screen and why', () => {
+        assert.equal(copyLabel(8192), 'HD 8192');
+        assert.equal(copyLabel(4096), 'web 4096');
+        assert.equal(copyLabel(2048), 'phone 2048');
+        assert.equal(
+            debugBadgeText({ width: 8192, height: 4096, maxTexture: 16384, decision: { hd: true, reason: 'desktop: HD always' }, status: 'swapped in' }),
+            'On screen: HD 8192 (8192×4096)\nGPU max texture: 16384\nHD: yes, desktop: HD always\nswapped in',
+        );
+        assert.match(debugBadgeText({}), /On screen: loading/);
     });
 
     test('a photo without an HD copy gets its web copy (the app) or nothing (the website)', () => {
@@ -210,7 +239,7 @@ describe('the HD crash guard', () => {
         // The page dies here (out of GPU memory); the next page load notices.
         const next = createHdGuard(storage);
         assert.equal(next.allowed(), false);
-        assert.equal(canShowHd({ maxTexture: 8192, guard: next }), false);
+        assert.equal(hdDecision({ maxTexture: 8192, phone: true, guard: next }).hd, false);
     });
 
     test('an HD photo that was drawn keeps HD allowed', () => {
@@ -255,7 +284,8 @@ describe('how far zooming goes', () => {
     });
 
     test('the zoom level that opens the photo at the default view', () => {
-        assert.equal(Math.round(zoomLevelFor(DEFAULT_FOV, 30, 90)), 33);
+        assert.equal(Math.round(zoomLevelFor(DEFAULT_FOV, 30, 90)), 17);
+        assert.equal(DEFAULT_FOV, 80);
         assert.equal(zoomLevelFor(90, 30, 90), 0);
         assert.equal(zoomLevelFor(30, 30, 90), 100);
     });
