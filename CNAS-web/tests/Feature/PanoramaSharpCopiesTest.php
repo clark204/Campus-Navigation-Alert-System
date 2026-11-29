@@ -144,7 +144,7 @@ class PanoramaSharpCopiesTest extends TestCase
 
         $photos = collect($this->getJson(route('api.map'))->assertOk()->json('data.panoramas.features'))->keyBy('properties.id');
 
-        $this->assertSame($sharp->hdUrl(), $photos[$sharp->code]['properties']['hd']);
+        $this->assertSame($sharp->hdDataUrl(), $photos[$sharp->code]['properties']['hd']);
         // Empty properties are left out of the map.
         $this->assertArrayNotHasKey('hd', $photos[$plain->code]['properties']);
     }

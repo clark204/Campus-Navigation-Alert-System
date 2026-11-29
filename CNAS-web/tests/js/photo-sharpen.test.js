@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+    asJpeg,
     copyOf,
     createHdGuard,
     debugBadgeText,
@@ -225,6 +226,16 @@ describe('the sharpest copy a device gets', () => {
         assert.match(text, /HD copy pn1-a-hd\.jpg, texture 1600×800/);
         assert.match(text, /SMALLER than the 8192 file/);
         assert.doesNotMatch(debugBadgeText({ url: '/p-phone.jpg', width: 2048, height: 1024 }), /SMALLER/);
+    });
+
+    test('plain bytes from /panorama-data become a JPEG image again; an image stays as it is', async () => {
+        const plain = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'application/octet-stream' });
+        const jpeg = asJpeg(plain);
+        assert.equal(jpeg.type, 'image/jpeg');
+        assert.deepEqual([...new Uint8Array(await jpeg.arrayBuffer())], [0xff, 0xd8, 0xff]);
+        const image = new Blob([], { type: 'image/jpeg' });
+        assert.equal(asJpeg(image), image);
+        assert.equal(asJpeg(new Blob([1])).type, 'image/jpeg');
     });
 
     test('?debug=1&copy= picks one copy to show on its own', () => {

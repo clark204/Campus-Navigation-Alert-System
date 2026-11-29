@@ -174,7 +174,8 @@ class MapApiTest extends TestCase
                 'name' => 'Main walkway',
                 'floor' => 1,
                 'north_offset' => 287.5,
-                'image' => '/storage/panoramas/pn3-abc.jpg',
+                // The web copy goes through /panorama-data, past the CDN's image shrinking (PanoramaDataController).
+                'image' => '/panorama-data/pn3-abc.jpg',
                 'thumb' => '/storage/panoramas/pn3-abc-thumb.jpg',
                 'phone' => '/storage/panoramas/pn3-abc-phone.jpg',
                 'taken' => '2026-11-14',

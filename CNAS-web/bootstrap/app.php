@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CronController;
+use App\Http\Controllers\PanoramaDataController;
 use App\Http\Middleware\TrackLastSeen;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,6 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // cron-job.org's every-minute call (CronController): outside the web group, so no session, cookies or CSRF.
         then: function (): void {
             Route::match(['get', 'post'], 'cron/run', CronController::class)->name('cron.run');
+            // The 360° web and HD copies as plain bytes, past the CDN's image shrinking: no session either, so the
+            // CDN may cache them.
+            Route::get('panorama-data/{file}', PanoramaDataController::class)
+                ->where('file', '[A-Za-z0-9_-]+\.jpg')
+                ->name('panoramas.data');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

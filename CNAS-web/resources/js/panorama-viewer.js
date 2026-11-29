@@ -6,6 +6,7 @@ import { escapeHtml, groundArrow } from './panoramas.js';
 import {
     DEFAULT_FOV,
     MAX_FOV,
+    asJpeg,
     createHdGuard,
     createSharpener,
     debugBadgeText,
@@ -135,6 +136,12 @@ export async function loadViewer(
             ],
         ],
     });
+    // Every photo file the viewer downloads itself (the first copy, the next spots it preloads) comes back as an
+    // image/jpeg Blob: the web copy is sent as plain bytes from /panorama-data (asJpeg). The viewer decodes it from an
+    // object URL it revokes once the image is decoded. Patched here, before the tour's first download starts (that
+    // waits a promise turn after the constructor).
+    const loadFile = viewer.textureLoader.loadFile.bind(viewer.textureLoader);
+    viewer.textureLoader.loadFile = (...args) => loadFile(...args).then(asJpeg);
     const tour = viewer.getPlugin(VirtualTourPlugin);
     const markers = viewer.getPlugin(MarkersPlugin);
     // The route arrow on the photo in view (the tour clears markers when it changes photo).
@@ -190,7 +197,7 @@ export async function loadViewer(
         download: (url, signal) =>
             fetch(url, { signal }).then((response) => {
                 if (!response.ok) throw new Error(`The full photo answered ${response.status}.`);
-                return response.blob();
+                return response.blob().then(asJpeg);
             }),
         toTexture: async (blob, node, copy) => {
             if (phone && isHd(node, copy)) guard().trying();

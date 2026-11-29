@@ -80,6 +80,16 @@ export function debugBadgeText({ url = '', width = 0, height = 0, maxTexture = 0
         .join('\n');
 }
 
+/**
+ * The web and HD copies come from /panorama-data as application/octet-stream, so the host's CDN can't shrink them
+ * (PanoramaDataController): their bytes are put back into an image/jpeg Blob before the viewer decodes them. A Blob
+ * that is already an image is returned as it is.
+ */
+export function asJpeg(blob) {
+    if (!blob || String(blob.type).startsWith('image/')) return blob;
+    return new Blob([blob], { type: 'image/jpeg' });
+}
+
 /** The copy to swap in once the photo is in view: HD where allowed, else the web copy (the app), else none. */
 export const sharpCopy = (node, hd) => (hd && node?.data?.hd) || node?.data?.full || null;
 
