@@ -6,9 +6,11 @@ import { escapeHtml, groundArrow } from './panoramas.js';
 import {
     DEFAULT_FOV,
     MAX_FOV,
+    asJpeg,
     createHdGuard,
     createSharpener,
     debugBadgeText,
+    debugCopyUrl,
     hdDecision,
     isPhone,
     isSlowConnection,
@@ -97,6 +99,10 @@ export async function loadViewer(
         import('@photo-sphere-viewer/virtual-tour-plugin/index.css'),
         import('@photo-sphere-viewer/markers-plugin/index.css'),
     ]);
+    // ?debug=1&copy=hd or &copy=web: every photo opens as that one copy, with no swap, to compare copies cleanly.
+    const search = globalThis.location?.search ?? '';
+    const forced = nodes.some((node) => debugCopyUrl(search, node));
+    if (forced) nodes = nodes.map((node) => ({ ...node, panorama: debugCopyUrl(search, node) ?? node.panorama }));
     const viewer = new Viewer({
         container,
         defaultYaw: yaw * RADIANS,
@@ -130,6 +136,12 @@ export async function loadViewer(
             ],
         ],
     });
+    // Every photo file the viewer downloads itself (the first copy, the next spots it preloads) comes back as an
+    // image/jpeg Blob: the web copy is sent as plain bytes from /panorama-data (asJpeg). The viewer decodes it from an
+    // object URL it revokes once the image is decoded. Patched here, before the tour's first download starts (that
+    // waits a promise turn after the constructor).
+    const loadFile = viewer.textureLoader.loadFile.bind(viewer.textureLoader);
+    viewer.textureLoader.loadFile = (...args) => loadFile(...args).then(asJpeg);
     const tour = viewer.getPlugin(VirtualTourPlugin);
     const markers = viewer.getPlugin(MarkersPlugin);
     // The route arrow on the photo in view (the tour clears markers when it changes photo).
@@ -146,10 +158,17 @@ export async function loadViewer(
         if (textureWidth > 0 && minFov !== viewer.config.minFov) viewer.setOption('minFov', minFov);
     };
     const widthOf = (texture) => texture?.texture?.image?.width ?? 0;
+    // The size of the texture really on the sphere (the viewer's mesh), for the debug badge: not what we asked for.
+    const shownSize = () => {
+        const material = viewer.renderer?.mesh?.material;
+        const image = (material?.uniforms?.map?.value ?? material?.map)?.image;
+        return { width: image?.naturalWidth || image?.width || 0, height: image?.naturalHeight || image?.height || 0 };
+    };
     viewer.addEventListener('panorama-loaded', ({ data }) => {
         textureWidth = widthOf(data);
         fitZoom();
-        showDebug({ width: textureWidth, height: data?.texture?.image?.height ?? 0, decision: null, status: 'first copy' });
+        const url = typeof data?.panorama === 'string' ? data.panorama : '';
+        showDebug({ url, ...shownSize(), decision: null, status: forced ? 'copy= forced: no swap' : 'first copy' });
     });
     viewer.addEventListener('size-updated', fitZoom);
 
@@ -162,7 +181,7 @@ export async function loadViewer(
     const slowLink = () => phone && isSlowConnection(navigator.connection);
     const isHd = (node, url) => Boolean(url) && url === node?.data?.hd;
     const badge = createDebugBadge(viewer.container);
-    const debug = { width: 0, height: 0, maxTexture: SYSTEM.maxTextureWidth, decision: null, status: '' };
+    const debug = { url: '', width: 0, height: 0, maxTexture: SYSTEM.maxTextureWidth, decision: null, status: '' };
     const showDebug = (change) => {
         Object.assign(debug, change);
         badge(debug);
@@ -178,7 +197,7 @@ export async function loadViewer(
         download: (url, signal) =>
             fetch(url, { signal }).then((response) => {
                 if (!response.ok) throw new Error(`The full photo answered ${response.status}.`);
-                return response.blob();
+                return response.blob().then(asJpeg);
             }),
         toTexture: async (blob, node, copy) => {
             if (phone && isHd(node, copy)) guard().trying();
@@ -198,7 +217,7 @@ export async function loadViewer(
             viewer.needsUpdate();
             textureWidth = widthOf(texture);
             fitZoom();
-            showDebug({ width: textureWidth, height: texture?.texture?.image?.height ?? 0, status: 'swapped in' });
+            showDebug({ url: copy, ...shownSize(), status: 'swapped in' });
             // Drawn twice without the page dying: this device can show HD photos.
             if (isHd(node, copy)) requestAnimationFrame(() => requestAnimationFrame(() => guard().done()));
         },
@@ -232,6 +251,7 @@ export async function loadViewer(
         onNode(node.id);
         tellView();
         placeArrow(node.id);
+        if (forced) return;
         sharpener
             .sharpen(node)
             .then((swapped) => {

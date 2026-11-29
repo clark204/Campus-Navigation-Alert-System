@@ -250,11 +250,13 @@ class CampusMap
                     'name' => $panorama->name,
                     'floor' => $panorama->floor,
                     'north_offset' => $panorama->north_offset,
-                    'image' => $panorama->imageUrl(),
+                    // The web and HD copies go through /panorama-data (PanoramaDataController), past the CDN that
+                    // shrinks images to 1600×800; the phone copy and thumbnail are small enough to stay normal images.
+                    'image' => $panorama->imageDataUrl(),
                     'thumb' => $panorama->thumbUrl(),
                     'phone' => $panorama->phoneUrl(),
                     // The 8192 copy (left out when there is none), swapped in by devices that can show it (photo-sharpen.js).
-                    'hd' => $panorama->hdUrl(),
+                    'hd' => $panorama->hdDataUrl(),
                     // The day it was added, for "Photo taken November 2026" on the street view screen.
                     'taken' => $panorama->created_at?->toDateString(),
                 ],

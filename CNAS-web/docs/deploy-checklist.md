@@ -300,6 +300,23 @@ Sign in as admin and open **Settings → System status**:
   Repohive for their proxy IP ranges and put them in `TRUSTED_PROXIES`, comma-separated.
 - **Push keys**: OK. **Map data**: OK. **Academic term**: OK.
 
+### 2.4 The CDN shrinks images: 360° photos go around it
+
+The site sits behind the host's CDN (`Server: hcdn`). Its image optimisation shrinks every large image to 1600×800
+(WebP for browsers), and the Repohive panel has no switch for it (found 2026-11-30). So:
+- the 360° web (4096) and HD (8192) copies are served by `GET /panorama-data/{file}` as `application/octet-stream`,
+  which the optimiser leaves alone (`PanoramaDataController`; the viewer turns the bytes back into a JPEG);
+- `public/.htaccess` also sends `Cache-Control: … no-transform` on `/storage/panoramas/*` (phone copies, thumbnails).
+
+After deploying this, run `php artisan cache:forget campus_map.payload` so /api/map hands out the new links. Check:
+```
+curl -sI https://tcc-mapsafe.online/panorama-data/<a photo>-hd.jpg
+```
+`content-type: application/octet-stream` and a `content-length` of several MB (the file's size on the server), not
+`image/webp` or ~300 KB. Then open `/navigate?photo=pn1&debug=1`: the badge must end on `texture 8192×4096` with no
+SMALLER line. For the plain storage files, `curl -sI https://tcc-mapsafe.online/storage/panoramas/<a photo>-hd.jpg`
+shows whether the CDN honours `no-transform` (if it still says `image/webp` or ~300 KB, it does not).
+
 ---
 
 ## 3. Message for the instructor

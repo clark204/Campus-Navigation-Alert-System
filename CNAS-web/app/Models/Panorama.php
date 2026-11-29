@@ -131,6 +131,28 @@ class Panorama extends Model
     }
 
     /**
+     * The web copy through GET /panorama-data/{file} (PanoramaDataController): plain bytes the CDN's image optimiser
+     * can't shrink. Only for a visible photo (the route answers 404 for the others).
+     */
+    public function imageDataUrl(): string
+    {
+        return self::dataUrl($this->image_path);
+    }
+
+    /**
+     * The HD copy through GET /panorama-data/{file}, or null when the photo has none.
+     */
+    public function hdDataUrl(): ?string
+    {
+        return $this->hd_path === null ? null : self::dataUrl($this->hd_path);
+    }
+
+    private static function dataUrl(string $path): string
+    {
+        return route('panoramas.data', ['file' => basename($path)], false);
+    }
+
+    /**
      * A link without the host ('/storage/panoramas/…'): APP_URL is localhost, which a phone on the tunnel can't reach.
      */
     private static function url(string $path): string

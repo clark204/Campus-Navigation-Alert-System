@@ -14,6 +14,16 @@
     RewriteRule (^|/)\.(?!well-known/) - [F,L]
 </IfModule>
 
+# 360° photo files: ask the CDN not to change them (its image optimisation shrinks images to 1600×800 WebP). File
+# names change on every replace, so they can be cached for a year. The viewer gets the big copies from
+# /panorama-data instead (PanoramaDataController); this covers the phone copies and thumbnails.
+<IfModule mod_setenvif.c>
+    SetEnvIf Request_URI "^/storage/panoramas/" CNAS_PANORAMA_FILE
+</IfModule>
+<IfModule mod_headers.c>
+    Header set Cache-Control "public, max-age=31536000, immutable, no-transform" env=CNAS_PANORAMA_FILE
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
