@@ -108,8 +108,11 @@ type Props = {
   walkwayOpacity?: number;
   /** The part of the screen the camera centers in (between the cards); the frame's by default. */
   viewport?: { top: number; bottom: number };
-  /** A single tap on the map, as [longitude, latitude] (the alert form's incident pin). Waits for a double tap to fail. */
-  onTap?: (position: Position) => void;
+  /**
+   * A single tap on the map, as [longitude, latitude] (the alert form's incident pin), with the meters one screen pixel
+   * covers at the zoom it was made at (street view's tap tolerance). Waits for a double tap to fail.
+   */
+  onTap?: (position: Position, metersPerPixel: number) => void;
   /** The camera may turn the map (navigation's "Facing up"): names are then kept apart in every direction. */
   rotatable?: boolean;
   /** The map's turn in degrees clockwise, when the screen needs it too (the north needle). */
@@ -203,14 +206,15 @@ export function ZoomableMap({ map, frame, overlay, children, camera, onUserMove,
   useEffect(() => {
     onTapRef.current = onTap;
   });
-  const tapAt = (x: number, y: number) => onTapRef.current?.(projection.unproject([x / frame.k + viewBox[0], y / frame.k + viewBox[1]]));
+  const tapAt = (x: number, y: number, zoom: number) =>
+    onTapRef.current?.(projection.unproject([x / frame.k + viewBox[0], y / frame.k + viewBox[1]]), 1 / (frame.k * zoom));
   const singleTap = useTapGesture({
     numberOfTaps: 1,
     enabled: onTap !== undefined,
     requireToFail: doubleTap,
     onActivate: (event) => {
       const { dx, dy } = offsetAt(event.x, event.y);
-      scheduleOnRN(tapAt, cx.get() + dx, cy.get() + dy);
+      scheduleOnRN(tapAt, cx.get() + dx, cy.get() + dy, scale.get());
     },
   });
 

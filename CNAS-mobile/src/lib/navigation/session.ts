@@ -132,6 +132,8 @@ export type SessionView = {
   plan: Plan;
   dot: LngLat;
   heading: Heading;
+  /** Meters walked along the route (tracker.js), for the photo offered on the way ("See this spot"). */
+  progress: number;
   next: Maneuver;
   /** "Then: …" */
   after: string | null;
@@ -646,6 +648,7 @@ export class NavigationSession {
       plan: this.plan,
       dot: tracker.position(),
       heading: this.currentHeading(),
+      progress: tracker.progress,
       facing: this.facing,
       target: stairs ? null : leg.target.coord,
       next,

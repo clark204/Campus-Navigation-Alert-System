@@ -17,6 +17,8 @@ import { readJson, writeJson } from '@/lib/storage';
 import { colors, fonts, space, type } from '@/theme';
 import { usePillSpace } from '../alert-overlays';
 import { Icon } from '../icon';
+import { PhotoViewer } from '../street-view/photo-viewer';
+import { RoutePhotoRow, SeeSpotButton, useRouteGuide, viewerGuide } from '../street-view/route-photos';
 import { useMapFrame, ZoomableMap, type CameraTarget } from '../zoomable-map';
 import { AheadHighlight, DestinationPin, EdgeArrow, RouteLayer, SAFE_COLOR, StartDot, UserDot } from './map-layers';
 import { ArrivedSheet, DebugPanel, InstructionBanner, MapButton, MapUpToggle, NavBottom, NavNotes, NorthButton, PickHint } from './nav-panels';
@@ -326,6 +328,13 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
     choose(from, result.to ? placeDestination(result.to) : destination);
   };
 
+  // ---------- 360° photos on the route (the web's route-panoramas.js wiring in main.js): a row of them on the route
+  // card, "See this spot" while walking. The viewer opens over the map and navigation goes on underneath.
+  const photoPlan = view && !view.ended ? view.plan : (planned?.plan ?? null);
+  const routePhotos = useRouteGuide(map.photos, photoPlan);
+  // `offered`: opened from "See this spot", so that photo shows the instruction being followed now.
+  const [photo, setPhoto] = useState<{ id: string; yaw: number; offered: boolean } | null>(null);
+
   // ---------- Layout and camera
   const [topHeight, setTopHeight] = useState(insets.top + PLAN_TOP);
   const [bottomHeight, setBottomHeight] = useState(PLAN_BOTTOM);
@@ -355,6 +364,9 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
   } else if (planned?.plan) {
     camera = { key: `plan-${planned.key}`, fit: planned.plan.route.line.geometry.coordinates, bearing: 0 };
   }
+
+  const offeredSpot = walking ? routePhotos.offer({ progress: view.progress, next: view.next, manual: Boolean(view.manual) }) : null;
+  const photoGuide = viewerGuide(routePhotos, photo?.offered ? photo.id : null, walking ? view.next.text : null);
 
   const routeColor = plan?.to.kind === 'evacuation' ? SAFE_COLOR : undefined;
   let overlay = null;
@@ -435,6 +447,9 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
           <View style={styles.top} onLayout={measureTop}>
             <InstructionBanner view={view} topInset={topInset} />
             <NavNotes view={view} />
+            {offeredSpot && !picking && (
+              <SeeSpotButton spot={offeredSpot} onPress={() => setPhoto({ id: offeredSpot.id, yaw: offeredSpot.bearing, offered: true })} />
+            )}
             {picking && <PickHint onCancel={() => setPicking(false)} />}
             {facingNote && (
               <View style={styles.facingNote} pointerEvents="none" accessibilityLiveRegion="polite">
@@ -553,6 +568,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
                   onClose={() => choose(startChoice, null)}
                   save={saveButton}
                   betaNote={map.betaNote}
+                  photos={<RoutePhotoRow spots={routePhotos.spots} onOpen={(spot) => setPhoto({ id: spot.id, yaw: spot.bearing, offered: false })} />}
                 />
               ) : (
                 <SuggestionCard
@@ -576,6 +592,13 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
         hint={walking ? 'Scan the code where you are: the dot moves there.' : 'Scan the code where you are to start from there.'}
         onClose={() => setScanning(false)}
         onScan={scan}
+      />
+
+      <PhotoViewer
+        open={photo ? { id: photo.id, yaw: photo.yaw } : null}
+        photos={map.photos}
+        guide={photoGuide}
+        onClose={() => setPhoto(null)}
       />
     </>
   );

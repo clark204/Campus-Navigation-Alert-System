@@ -1,11 +1,14 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { API_URL } from './config';
+import { panoramasFrom } from '@webjs/panoramas.js';
+
+import { API_URL, SITE_URL } from './config';
 import { readJson, writeJson } from './storage';
 import type { Alert } from './types';
 
 // GET /api/map (CNAS-web app/Services/CampusMap.php): what the app draws (building outlines and paths) plus what the
-// navigation engine needs (`nav`: the GeoJSON sections as the web's /navigate gets them, without photos).
+// navigation engine needs (`nav`: the GeoJSON sections as the web's /navigate gets them, without building photos), plus
+// the 360° photo points (`photos`) for street view.
 // Kept in AsyncStorage with its ETag, so the map shows offline and is only downloaded again when it changed (304).
 
 type Position = [number, number]; // [longitude, latitude]
@@ -18,6 +21,22 @@ export type MapBuilding = {
 };
 
 export type MapPath = { id: string; type: 'walkway' | 'gate'; floor: number; line: Position[] };
+
+/**
+ * A 360° photo point shown to users (GET /api/map `panoramas`, read by the web's panoramas.js). Links are absolute:
+ * `image` is the 4096 web copy, `phone` the 2048 copy the app shows (the web copy while the site has none), `thumb`
+ * the 640 thumbnail.
+ */
+export type PhotoPoint = {
+  id: string;
+  name: string;
+  floor: number;
+  northOffset: number | null;
+  image: string;
+  phone: string;
+  thumb: string;
+  coord: Position;
+};
 
 type Feature = { type: 'Feature'; properties: Record<string, any>; geometry: { type: string; coordinates: any } };
 type FeatureCollection = { type: 'FeatureCollection'; features: Feature[] };
@@ -38,6 +57,8 @@ export type CampusMap = {
   /** Friendly names by building code ("the Library"). */
   landmarks: Record<string, string>;
   nav: NavData;
+  /** The 360° photos shown to users; [] when there are none. */
+  photos: PhotoPoint[];
   /**
    * "Beta: directions may be off by a few meters under trees." while the admin has it on (Settings → Directions on the
    * website, `meta.beta_note`); null when turned off. Missing on copies saved before it existed: shown after the next
@@ -48,8 +69,9 @@ export type CampusMap = {
 
 type Cached = { etag: string | null; map: CampusMap };
 
-// v2: the map now keeps rooms, stairs and path names for navigation; v1 copies are downloaded again.
-const CACHE_KEY = 'cnas.map.v2';
+// v2: the map keeps rooms, stairs and path names for navigation. v3: it keeps the 360° photos too; older copies are
+// downloaded again (an unchanged map would otherwise answer 304 and keep a copy without photos).
+const CACHE_KEY = 'cnas.map.v3';
 
 /** Same colors as the web map (CNAS-web resources/js/map-style.js). */
 export const MAP_COLORS = {
@@ -71,10 +93,23 @@ function slim(data: any): CampusMap {
   const paths: MapPath[] = (data?.paths?.features ?? [])
     .filter((f: any) => f?.geometry?.type === 'LineString')
     .map((f: any) => ({ id: f.properties.id, type: f.properties.type, floor: f.properties.floor ?? 1, line: f.geometry.coordinates }));
-  return { buildings, paths, landmarks: data?.landmarks?.buildings ?? {}, nav: navData(data) };
+  return { buildings, paths, landmarks: data?.landmarks?.buildings ?? {}, nav: navData(data), photos: photosFrom(data?.panoramas) };
 }
 
-// Photos are left out: navigation doesn't use them, and they would only make the saved copy bigger.
+// '/storage/panoramas/pn3-abc.jpg' → 'https://tcc-mapsafe.online/storage/…' (the site sends links without its host).
+const absolute = (url: unknown): string => (typeof url !== 'string' || url === '' || /^https?:\/\//i.test(url) ? String(url ?? '') : `${SITE_URL}${url.startsWith('/') ? '' : '/'}${url}`);
+
+function photosFrom(section: any): PhotoPoint[] {
+  const features = (section?.features ?? []).filter((f: any) => f?.geometry?.type === 'Point' && typeof f.properties?.image === 'string');
+  return panoramasFrom({ features }).map((point: any, i: number) => ({
+    ...point,
+    image: absolute(point.image),
+    thumb: absolute(point.thumb),
+    phone: absolute(features[i].properties.phone ?? point.image),
+  }));
+}
+
+// Building photos are left out: navigation doesn't use them, and they would only make the saved copy bigger.
 const collection = (section: any): FeatureCollection => ({
   type: 'FeatureCollection',
   features: (section?.features ?? []).map(({ type, geometry, properties: { photos, ...properties } }: any) => ({ type, geometry, properties })),

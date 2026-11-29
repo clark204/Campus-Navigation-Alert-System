@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Navigation } from '@/lib/navigation/engine';
@@ -209,10 +209,12 @@ type RouteCardProps = {
   /** Signed in (portal) with a room as destination: the star that saves it (main.js renderSave). */
   save?: { saved: boolean; message: string | null; onToggle: () => void } | null;
   betaNote?: string | null;
+  /** The 360° photos on the route (street view's RoutePhotoRow); nothing when the route has none. */
+  photos?: ReactNode;
 };
 
 /** The route before Start: how far, how long, the steps (main.js updatePlan). */
-export function RouteCard({ title, detail, plan, error, note, bottomInset, onStart, onClose, save, betaNote }: RouteCardProps) {
+export function RouteCard({ title, detail, plan, error, note, bottomInset, onStart, onClose, save, betaNote, photos }: RouteCardProps) {
   const [showSteps, setShowSteps] = useState(false);
   const stairs = plan ? plan.maneuvers.some((m) => m.type === 'stairs') : false;
   return (
@@ -253,6 +255,7 @@ export function RouteCard({ title, detail, plan, error, note, bottomInset, onSta
           </Text>
           {note ? <Text style={styles.note}>{note}</Text> : null}
           <BetaNote text={betaNote} />
+          {photos}
           <Pressable onPress={() => setShowSteps(!showSteps)} accessibilityRole="button" accessibilityState={{ expanded: showSteps }} style={styles.stepsToggle}>
             <Text style={styles.stepsToggleText}>{showSteps ? 'Hide steps' : `Show ${plan.maneuvers.length} steps`}</Text>
             <View style={{ transform: [{ rotate: showSteps ? '-90deg' : '90deg' }] }}>

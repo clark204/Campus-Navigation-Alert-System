@@ -11,6 +11,9 @@
       ],
       "@nav/*": [
         "../CNAS-web/resources/js/navigation/*"
+      ],
+      "@webjs/*": [
+        "../CNAS-web/resources/js/*"
       ]
     },
     "allowJs": true
