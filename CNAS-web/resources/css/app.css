@@ -1,7 +1,10 @@
 @import 'tailwindcss';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+/* No @source into vendor/ or storage/: Tailwind scans the project as git has it (resources/, app/, ...). The GitHub
+   Action that builds for the live site has no vendor/ (no composer install) and no compiled views, so classes found
+   only there were in the local CSS and missing live. Every view whose classes we need lives in resources/views
+   (Laravel's pagination views are overridden in resources/views/vendor/pagination). tests/Feature/CssSourcesTest
+   keeps it that way. */
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
