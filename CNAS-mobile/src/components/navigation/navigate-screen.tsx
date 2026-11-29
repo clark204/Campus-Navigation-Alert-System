@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCampusMap, type CampusMap } from '@/lib/campus-map';
@@ -21,6 +21,7 @@ import { PhotoViewer, type ViewerRoute } from '../street-view/photo-viewer';
 import { RoutePhotoRow, SeeSpotButton, useRouteGuide, viewerGuide } from '../street-view/route-photos';
 import { useMapFrame, ZoomableMap, type CameraTarget } from '../zoomable-map';
 import { AheadHighlight, DestinationPin, EdgeArrow, RouteLayer, SAFE_COLOR, StartDot, UserDot } from './map-layers';
+import { CollapsibleSheet, sheetSummary, visibleSheetHeight } from './collapsible-sheet';
 import { ArrivedSheet, DebugPanel, InstructionBanner, MapButton, MapUpToggle, NavBottom, NavNotes, NorthButton, PickHint } from './nav-panels';
 import { QrGlyph, RouteCard, SearchField, SearchResults, StartChip, SuggestionCard } from './plan-panels';
 import { QrScanner } from './qr-scanner';
@@ -318,6 +319,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
 
   const scan = (result: { from: Place | null; to: Place | null }) => {
     setScanning(false);
+    setSheetOpen(true);
     const at = result.from ?? result.to;
     if (session && view && !view.ended) {
       if (at) session.scanAt(at);
@@ -337,13 +339,25 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
 
   // ---------- Layout and camera
   const [topHeight, setTopHeight] = useState(insets.top + PLAN_TOP);
-  const [bottomHeight, setBottomHeight] = useState(PLAN_BOTTOM);
+  const [sheetHeight, setSheetHeight] = useState(PLAN_BOTTOM);
   const measureTop = (event: LayoutChangeEvent) => setTopHeight(event.nativeEvent.layout.height);
-  const measureBottom = (event: LayoutChangeEvent) => setBottomHeight(event.nativeEvent.layout.height);
+  const measureBottom = (event: LayoutChangeEvent) => setSheetHeight(event.nativeEvent.layout.height);
+  // The bottom card opens and closes (collapsible-sheet.tsx), for this visit only. Closed, the map takes the room and
+  // the map buttons ride down with it (sheetOffset).
+  const [sheetOpen, setSheetOpen] = useState(true);
+  const sheetOffset = useSharedValue(0);
+  const ridesSheet = useAnimatedStyle(() => ({ transform: [{ translateY: sheetOffset.get() }] }));
+  // Waiting at the stairs needs the "I'm on floor 2" button: the card opens for it.
+  const waitingAt = view?.waitingAt ?? null;
+  useEffect(() => {
+    if (waitingAt) setSheetOpen(true);
+  }, [waitingAt]);
 
   if (!frame) return null;
   const walking = view !== null && !view.ended;
   const plan = walking ? view.plan : planned?.plan ?? null;
+  // What covers the bottom of the map: the arrived card always whole, the others as open or closed.
+  const bottomHeight = view?.arrived && !walking ? sheetHeight : visibleSheetHeight(sheetOpen, sheetHeight, insets.bottom);
 
   // Facing up turns the map so the heading points up, with the dot a bit below the middle; with the heading unknown
   // (or North up) north stays at the top. The session only reports a heading that moved 2° or more.
@@ -354,7 +368,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
     if (view.hold) camera = { key: `hold-${view.lineKey}`, fit: view.hold.coords };
     else if (following)
       camera = {
-        key: `follow-${recenter}-${view.dot.join(',')}-${Math.round(bearing)}`,
+        key: `follow-${recenter}-${view.dot.join(',')}-${Math.round(bearing)}-${sheetOpen}`,
         center: view.dot,
         pixelsPerMeter: FOLLOW_PIXELS_PER_METER,
         duration: 450,
@@ -362,7 +376,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
         below: turned ? FACING_UP_BELOW : 0,
       };
   } else if (planned?.plan) {
-    camera = { key: `plan-${planned.key}`, fit: planned.plan.route.line.geometry.coordinates, bearing: 0 };
+    camera = { key: `plan-${planned.key}-${sheetOpen}`, fit: planned.plan.route.line.geometry.coordinates, bearing: 0 };
   }
 
   const offeredSpot = walking ? routePhotos.offer({ progress: view.progress, next: view.next, manual: Boolean(view.manual) }) : null;
@@ -429,7 +443,8 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
         walkwayOpacity={floor > 1 ? 0.3 : 1}
         rotatable
         rotation={mapRotation}
-        onTap={walking && picking ? tapBuilding : undefined}
+        // A tap on the map closes the bottom card, like Google Maps (while picking, it says which building is ahead).
+        onTap={walking && picking ? tapBuilding : sheetOpen && !searching ? () => setSheetOpen(false) : undefined}
         onUserMove={() => walking && setFollowing(false)}>
         {!walking && plan && <StartDot frame={frame} coord={plan.route.nodes[0].coord} />}
         {!walking && plan && plan.to.showPin !== false && <DestinationPin frame={frame} coord={plan.route.nodes.at(-1)!.coord} dropKey={planned?.key ?? 0} />}
@@ -464,7 +479,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
               </View>
             )}
           </View>
-          <View style={[styles.mapButtons, { bottom: bottomHeight + space.md }]}>
+          <Animated.View style={[styles.mapButtons, { bottom: sheetHeight + space.md }, ridesSheet]}>
             <MapUpToggle mapUp={mapUp} onToggle={() => setMapUp(mapUp === 'facing' ? 'north' : 'facing')} />
             <NorthButton rotation={mapRotation} onPress={() => setMapUp('north')} />
             <MapButton label={muted ? 'Unmute voice' : 'Mute voice'} active={muted} onPress={() => voice.setMuted(!muted)}>
@@ -483,9 +498,17 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
                 <Icon name="locate" size={24} color={colors.primary} strokeWidth={2.2} />
               </MapButton>
             )}
-          </View>
-          <View style={styles.bottom} onLayout={measureBottom}>
-            <NavBottom view={view} session={session!} bottomInset={insets.bottom} onEnd={end} picking={picking} onPick={() => setPicking((on) => !on)} />
+          </Animated.View>
+          <View style={styles.bottom}>
+            <CollapsibleSheet
+              open={sheetOpen}
+              onOpenChange={setSheetOpen}
+              summary={[view.eta, view.remaining].filter(Boolean).join(' · ') || 'Directions'}
+              bottomInset={insets.bottom}
+              offset={sheetOffset}
+              onMeasure={setSheetHeight}>
+              <NavBottom view={view} session={session!} bottomInset={insets.bottom} onEnd={end} picking={picking} onPick={() => setPicking((on) => !on)} />
+            </CollapsibleSheet>
           </View>
           {__DEV__ && (
             <View style={[styles.debugBox, { bottom: bottomHeight + space.sm }]}>
@@ -520,6 +543,8 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
                 placeholder={searching === 'from' ? 'Start from…' : 'Where to?'}
                 onChangeText={setQuery}
                 onFocus={() => {
+                  // Typing a place opens the bottom card too, so the route shows once one is picked.
+                  setSheetOpen(true);
                   if (!searching) {
                     setSearching('to');
                     setQuery('');
@@ -562,7 +587,14 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
             )}
           </View>
           {!searching && (
-            <View style={styles.bottom} onLayout={measureBottom}>
+            <View style={styles.bottom}>
+              <CollapsibleSheet
+                open={sheetOpen}
+                onOpenChange={setSheetOpen}
+                summary={sheetSummary({ panel: 'plan', start: startLabel, destination: destination ? titleCase(destination.name) : '' })}
+                bottomInset={insets.bottom}
+                offset={sheetOffset}
+                onMeasure={setSheetHeight}>
               {destination ? (
                 <RouteCard
                   title={titleCase(destination.name)}
@@ -588,6 +620,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
                   }}
                 />
               )}
+              </CollapsibleSheet>
             </View>
           )}
         </>
