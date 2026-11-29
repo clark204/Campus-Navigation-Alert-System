@@ -76,13 +76,21 @@
       "assets/maplibre-gl-B2k4QVOw.css"
     ]
   },
-  "_panorama-viewer-CPC2lOLD.js": {
-    "file": "assets/panorama-viewer-CPC2lOLD.js",
+  "_panorama-replace-CtFzFV6c.js": {
+    "file": "assets/panorama-replace-CtFzFV6c.js",
+    "name": "panorama-replace"
+  },
+  "_panorama-viewer-DchvfrW3.css": {
+    "file": "assets/panorama-viewer-DchvfrW3.css",
+    "src": "_panorama-viewer-DchvfrW3.css"
+  },
+  "_panorama-viewer-jtgG8QCt.js": {
+    "file": "assets/panorama-viewer-jtgG8QCt.js",
     "name": "panorama-viewer",
     "imports": [
       "_preload-helper-Cwmi1B0x.js",
       "_map-style-DX-9WkrO.js",
-      "_photo-links-BblvXYHD.js"
+      "_photo-links-ByBUKtWD.js"
     ],
     "dynamicImports": [
       "node_modules/@photo-sphere-viewer/core/index.module.js",
@@ -93,12 +101,8 @@
       "assets/panorama-viewer-DchvfrW3.css"
     ]
   },
-  "_panorama-viewer-DchvfrW3.css": {
-    "file": "assets/panorama-viewer-DchvfrW3.css",
-    "src": "_panorama-viewer-DchvfrW3.css"
-  },
-  "_photo-links-BblvXYHD.js": {
-    "file": "assets/photo-links-BblvXYHD.js",
+  "_photo-links-ByBUKtWD.js": {
+    "file": "assets/photo-links-ByBUKtWD.js",
     "name": "photo-links",
     "imports": [
       "_graph-X9NtR0h5.js"
@@ -168,7 +172,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-DkG8Qyyo.css",
+    "file": "assets/app-DRtkhdfN.css",
     "name": "app",
     "names": [
       "app.css"
@@ -252,7 +256,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BcsDjasD.js",
+    "file": "assets/app-5bIPEDVj.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -281,6 +285,7 @@
       "resources/js/severity-picker.js",
       "resources/js/place-photos.js",
       "resources/js/panoramas-upload.js",
+      "resources/js/panoramas-replace.js",
       "resources/js/panoramas-list.js",
       "resources/js/campus-map.js"
     ]
@@ -315,7 +320,7 @@
     ]
   },
   "resources/js/navigation/main.js": {
-    "file": "assets/main-CXqTQeza.js",
+    "file": "assets/main-BTY5jbZv.js",
     "name": "main",
     "src": "resources/js/navigation/main.js",
     "isEntry": true,
@@ -326,8 +331,8 @@
       "_constants-Dy1vTNv4.js",
       "_map-style-DX-9WkrO.js",
       "_graph-X9NtR0h5.js",
-      "_photo-links-BblvXYHD.js",
-      "_panorama-viewer-CPC2lOLD.js",
+      "_photo-links-ByBUKtWD.js",
+      "_panorama-viewer-jtgG8QCt.js",
       "_router-DvREFtkd.js",
       "_evacuation-bB-fs7SF.js",
       "_voice-directions-BsqUx2uX.js"
@@ -337,7 +342,7 @@
     ]
   },
   "resources/js/panorama-map-editor.js": {
-    "file": "assets/panorama-map-editor-BGWdmPBU.js",
+    "file": "assets/panorama-map-editor-D-t10dm6.js",
     "name": "panorama-map-editor",
     "src": "resources/js/panorama-map-editor.js",
     "isDynamicEntry": true,
@@ -347,23 +352,33 @@
       "_map-data-Cg9VBJqy.js",
       "_map-style-DX-9WkrO.js",
       "_graph-X9NtR0h5.js",
-      "_photo-links-BblvXYHD.js"
+      "_photo-links-ByBUKtWD.js",
+      "_panorama-replace-CtFzFV6c.js"
     ],
     "dynamicImports": [
       "node_modules/@photo-sphere-viewer/core/index.module.js"
     ]
   },
   "resources/js/panoramas-list.js": {
-    "file": "assets/panoramas-list-aby8rK1P.js",
+    "file": "assets/panoramas-list-Cl35sphV.js",
     "name": "panoramas-list",
     "src": "resources/js/panoramas-list.js",
     "isDynamicEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
       "_graph-X9NtR0h5.js",
-      "_photo-links-BblvXYHD.js",
-      "_panorama-viewer-CPC2lOLD.js",
+      "_photo-links-ByBUKtWD.js",
+      "_panorama-viewer-jtgG8QCt.js",
       "resources/js/still-preview.js"
+    ]
+  },
+  "resources/js/panoramas-replace.js": {
+    "file": "assets/panoramas-replace-TFgRLOSk.js",
+    "name": "panoramas-replace",
+    "src": "resources/js/panoramas-replace.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_panorama-replace-CtFzFV6c.js"
     ]
   },
   "resources/js/panoramas-upload.js": {
@@ -373,15 +388,15 @@
     "isDynamicEntry": true
   },
   "resources/js/photo-viewer-embed.js": {
-    "file": "assets/photo-viewer-embed-phqhgKLB.js",
+    "file": "assets/photo-viewer-embed-BuNgOYmc.js",
     "name": "photo-viewer-embed",
     "src": "resources/js/photo-viewer-embed.js",
     "isEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
       "_graph-X9NtR0h5.js",
-      "_photo-links-BblvXYHD.js",
-      "_panorama-viewer-CPC2lOLD.js"
+      "_photo-links-ByBUKtWD.js",
+      "_panorama-viewer-jtgG8QCt.js"
     ]
   },
   "resources/js/place-photos.js": {
