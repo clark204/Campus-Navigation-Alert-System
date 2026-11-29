@@ -5,11 +5,13 @@ import { COLORS } from './map-style.js';
 import { escapeHtml, groundArrow } from './panoramas.js';
 import { createSharpener, isSlowConnection } from './photo-sharpen.js';
 import { routeTwin } from './photo-links.js';
+import '../css/street-view.css';
 
 const RADIANS = Math.PI / 180;
-// A link arrow on the ground: a disc with an arrow pointing away along the walkway (the viewer turns it to the link).
+// A link arrow on the ground, like Google's street view: a plain white chevron pointing away along the walkway (the
+// viewer lays it flat and turns it to the link). The soft shadow is in resources/css/street-view.css.
 const ARROW_SVG =
-    '<svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#ffffff" fill-opacity="0.9" stroke="#5b3fd1" stroke-width="3"/><path d="M24 11 35 30 24 24 13 30Z" fill="#5b3fd1"/></svg>';
+    '<svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true"><path d="M9 33 24 17l15 16" fill="none" stroke="#ffffff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // Looking a little down shows the path ahead; on a route, further down so the arrow on the ground is in view.
 const PITCH = -0.1;
 const ROUTE_PITCH = -0.3;
@@ -25,18 +27,23 @@ const ARROW_IMAGE = `data:image/svg+xml,${encodeURIComponent(
 // route is the only arrow there. `arrowFor(photoId)` gives the route arrow's bearing for a photo on the route (or null).
 function linkArrow(link, arrowFor) {
     const element = document.createElement('div');
+    element.className = 'street-view-chevron';
     element.innerHTML = ARROW_SVG;
     const route = arrowFor(link.data?.from ?? null);
     if (route !== null && link.data?.bearing !== undefined && routeTwin(link.data.bearing, route)) element.style.display = 'none';
     return element;
 }
 
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
 // `navbar` is the viewer's bottom bar (false hides it); `preload` is the tour's preload option: true loads every linked
 // photo ahead, or a function (node, link) => boolean picks which. `onError` is told when a photo after the first can't
-// be downloaded (the first one rejects instead).
+// be downloaded (the first one rejects instead). `onView({ yaw, fov })` hears where the photo is looking (the compass
+// bearing in the middle of the screen, and the horizontal field of view, both in degrees) at most once a frame, for
+// the cone on the street view map (panoramas.js viewCone).
 export async function loadViewer(
     container,
-    { nodes, startId, yaw, onNode, onError = () => {}, arrowFor = () => null, navbar = ['zoom', 'caption', 'fullscreen'], preload = true },
+    { nodes, startId, yaw, onNode, onError = () => {}, onView = () => {}, arrowFor = () => null, navbar = ['zoom', 'caption', 'fullscreen'], preload = true },
 ) {
     const [{ Viewer }, { VirtualTourPlugin }, { MarkersPlugin }] = await Promise.all([
         import('@photo-sphere-viewer/core'),
@@ -64,8 +71,10 @@ export async function loadViewer(
                     nodes,
                     startNodeId: startId,
                     preload,
-                    transitionOptions: { showLoader: true, effect: 'fade', speed: '20rpm', rotation: true },
-                    arrowStyle: { size: { width: 48, height: 48 }, element: (link) => linkArrow(link, arrowFor) },
+                    // With reduce motion the next photo appears in place, without the turn and the fade.
+                    transitionOptions: () =>
+                        reducedMotion() ? { showLoader: true, effect: 'none', rotation: false } : { showLoader: true, effect: 'fade', speed: '20rpm', rotation: true },
+                    arrowStyle: { size: { width: 60, height: 60 }, element: (link) => linkArrow(link, arrowFor) },
                     // The label of a link (its walkway's landmark or the next photo's name), on hover or tap.
                     getLinkTooltip: (content, link) => `<p>${escapeHtml(link.data?.label ?? '')}</p>`,
                 },
@@ -106,10 +115,23 @@ export async function loadViewer(
         slow: () => isSlowConnection(navigator.connection),
     });
     viewer.addEventListener('panorama-load', () => sharpener.cancel());
+    // Where the photo looks, told once a frame however often the viewer moves.
+    let viewFrame = 0;
+    const tellView = () => {
+        if (viewFrame) return;
+        viewFrame = requestAnimationFrame(() => {
+            viewFrame = 0;
+            onView({ yaw: viewer.getPosition().yaw / RADIANS, fov: viewer.state.hFov });
+        });
+    };
+    viewer.addEventListener('position-updated', tellView);
+    viewer.addEventListener('zoom-updated', tellView);
+    viewer.addEventListener('size-updated', tellView);
     let currentId = startId;
     tour.addEventListener('node-changed', ({ node }) => {
         currentId = node.id;
         onNode(node.id);
+        tellView();
         placeArrow(node.id);
         sharpener.sharpen(node).catch((error) => console.error('The full 360° photo could not be swapped in', error));
     });
@@ -125,8 +147,11 @@ export async function loadViewer(
         throw error;
     }
     viewer.addEventListener('panorama-error', () => onError());
+    tellView();
     return {
         viewer,
+        zoomIn: () => viewer.zoomIn(),
+        zoomOut: () => viewer.zoomOut(),
         async show(id, nextYaw) {
             await tour.setCurrentNode(id, { rotation: false });
             placeArrow(id);
@@ -135,6 +160,7 @@ export async function loadViewer(
         // The route changed (a reroute): the arrow on the photo in view follows it.
         refreshArrow: () => placeArrow(currentId),
         destroy: () => {
+            cancelAnimationFrame(viewFrame);
             sharpener.cancel();
             viewer.destroy();
         },

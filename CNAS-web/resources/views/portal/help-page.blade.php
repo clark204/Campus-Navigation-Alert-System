@@ -13,6 +13,8 @@
 @php
     $concernErrors = $errors->getBag('concern');
     $chosenTopic = old('topic', ConcernTopic::tryFrom((string) request()->query('topic'))?->value);
+    // ?message= starts the message (the 360° viewer's "Report a problem with this photo").
+    $startMessage = old('message', mb_substr((string) request()->query('message'), 0, StoreConcernRequest::MESSAGE_MAX));
     $fieldError = 'mt-1.5 text-xs text-red-600';
     $campusDate = fn ($time) => $time->timezone('Asia/Manila')->format('M j, Y');
 @endphp
@@ -65,7 +67,7 @@
                         <textarea id="concern-message" name="message" rows="5" required minlength="10" maxlength="{{ StoreConcernRequest::MESSAGE_MAX }}"
                             placeholder="For example: I can't sign in on my phone, or ComLab 3 is in the wrong place on the map."
                             class="login-input resize-y"
-                            @if ($concernErrors->has('message')) aria-invalid="true" aria-describedby="concern-message-error" @endif>{{ old('message') }}</textarea>
+                            @if ($concernErrors->has('message')) aria-invalid="true" aria-describedby="concern-message-error" @endif>{{ $startMessage }}</textarea>
                         @if ($concernErrors->has('message'))
                             <p id="concern-message-error" class="{{ $fieldError }}">{{ $concernErrors->first('message') }}</p>
                         @endif

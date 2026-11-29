@@ -54,7 +54,7 @@
                     <label for="feedback-message" class="mb-1.5 block text-xs font-semibold text-white/80">Message</label>
                     <textarea id="feedback-message" name="message" rows="3" required minlength="10" maxlength="{{ \App\Http\Requests\StoreConcernRequest::MESSAGE_MAX }}"
                         placeholder="Tell us what's on your mind" class="footer-input resize-y"
-                        @if ($concernErrors->has('message')) aria-invalid="true" aria-describedby="feedback-message-error" @endif>{{ old('message') }}</textarea>
+                        @if ($concernErrors->has('message')) aria-invalid="true" aria-describedby="feedback-message-error" @endif>{{ old('message', mb_substr((string) request()->query('message'), 0, \App\Http\Requests\StoreConcernRequest::MESSAGE_MAX)) }}</textarea>
                     @if ($concernErrors->has('message'))
                         <p id="feedback-message-error" class="mt-1.5 text-xs font-medium text-[#ffd6d6]">{{ $concernErrors->first('message') }}</p>
                     @endif

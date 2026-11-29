@@ -106,6 +106,20 @@ describe('the photos the viewer page shows (from /api/map, never from a message)
 });
 
 describe('photo viewer bridge (the page the app shows)', () => {
+    test('tells the app where the photo looks, for the cone on its map', async () => {
+        const fake = fakeLoad();
+        const { bridge, posted } = bridgeWith(fake);
+        const { opening } = await opened(fake, bridge, { type: 'open', id: 'pn6', yaw: 90 });
+        fake.calls[0].resolve();
+        await opening;
+        fake.calls[0].options.onView({ yaw: -10.04, fov: 74.96 });
+        fake.calls[0].options.onView({ yaw: 725.56, fov: 60 });
+        assert.deepEqual(posted.filter((message) => message.type === 'view'), [
+            { type: 'view', yaw: 350, fov: 75 },
+            { type: 'view', yaw: 5.6, fov: 60 },
+        ]);
+    });
+
     test('open starts the viewer at the photo without the bottom bar, then says it is shown', async () => {
         const fake = fakeLoad();
         const { bridge, posted } = bridgeWith(fake);

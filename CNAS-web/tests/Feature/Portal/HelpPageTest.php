@@ -53,6 +53,17 @@ class HelpPageTest extends TestCase
             ->assertSee('value="map" required class="peer sr-only" >', false);
     }
 
+    public function test_a_report_from_the_360_viewer_starts_the_message(): void
+    {
+        $message = 'Problem with the 360° photo at Library (photo pn5): <b>';
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Student]))
+            ->get(route('student.help', ['topic' => 'map', 'message' => $message]))
+            ->assertOk()
+            ->assertSee('value="map" required class="peer sr-only" checked', false)
+            ->assertSee('>Problem with the 360° photo at Library (photo pn5): &lt;b&gt;</textarea>', false);
+    }
+
     public function test_your_messages_lists_only_your_own_newest_first_with_their_status(): void
     {
         $student = User::factory()->create(['role' => UserRole::Student]);

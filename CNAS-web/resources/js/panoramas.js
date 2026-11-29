@@ -83,6 +83,48 @@ export const viewBearing = (northOffset, imageYaw) => normalize(imageYaw - north
 // compass bearings, so its arrows can be placed from the photo points' positions.
 export const poseHeading = (northOffset) => normalize(-northOffset);
 
+// The view cone on the street view map (web /navigate and the app): which way the photo is looking, and how wide.
+// The viewer turns each photo by its stored north offset (poseHeading, in tourNodes), so the yaw it reports is the
+// photo's own yaw with that offset already applied: the compass bearing seen in the middle of the screen. `fov` is
+// the viewer's horizontal field of view in degrees; the cone is drawn that wide (kept between 20° and 120°, so it
+// stays readable when zoomed far in or out). Both the website and the app call this, so their cones agree.
+export const CONE_MIN_DEG = 20;
+export const CONE_MAX_DEG = 120;
+export function viewCone(yaw, fov = 60) {
+    const width = Number.isFinite(fov) ? Math.min(CONE_MAX_DEG, Math.max(CONE_MIN_DEG, fov)) : 60;
+    return { bearing: Number.isFinite(yaw) ? normalize(yaw) : 0, width };
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// "November 2026" from GET /api/map's `taken` ("2026-11-14", the day the photo was added); null without one.
+export function takenLabel(taken) {
+    const match = /^(\d{4})-(\d{2})/.exec(String(taken ?? ''));
+    if (!match) return null;
+    const month = Number(match[2]);
+    return month >= 1 && month <= 12 ? `${MONTHS[month - 1]} ${match[1]}` : null;
+}
+
+// The link that opens a photo on /navigate, looking the way it looks now (whole degrees).
+export function photoShareUrl(origin, id, yaw = null) {
+    const query = new URLSearchParams({ photo: id });
+    if (Number.isFinite(yaw)) query.set('look', String(Math.round(normalize(yaw)) % 360));
+    return `${String(origin).replace(/\/+$/, '')}/navigate?${query}`;
+}
+
+// ?photo= and ?look= from a shared link: { id, yaw } (yaw null when missing or not a number), or null without a photo.
+export function sharedPhoto(search) {
+    const params = new URLSearchParams(search);
+    const id = params.get('photo');
+    if (!id) return null;
+    const look = params.has('look') ? Number(params.get('look')) : NaN;
+    return { id, yaw: Number.isFinite(look) ? normalize(look) : null };
+}
+
+// "Report a problem with this photo": the message Help & contact opens with (topic "The map or directions").
+export const REPORT_TOPIC = 'map';
+export const photoReportText = (placeName, id) => `Problem with the 360° photo at ${placeName} (photo ${id}): `;
+
 // The route arrow in the viewer: a flat shape on the ground ahead (from 2 m to 4 m out, 1.2 m wide, seen from 1.6 m
 // up), pointing `bearing`. Its four corners for the viewer's image layer, far-left first, in radians; the yaws may go
 // below 0 or past 2π so the shape never wraps apart.
@@ -105,6 +147,8 @@ export function panoramasFrom(collection) {
         northOffset: feature.properties.north_offset ?? null,
         image: feature.properties.image,
         thumb: feature.properties.thumb,
+        // The day the photo was added ("2026-11-14"), for "Photo taken November 2026"; null from an older map copy.
+        taken: feature.properties.taken ?? null,
         coord: feature.geometry.coordinates,
     }));
 }
@@ -130,9 +174,10 @@ export function tourNodes(points, links = new Map()) {
 
 // The viewer around one tour: open(id) shows the overlay and starts the viewer at that photo, turned to `yaw` (a
 // compass bearing); moving between photos happens inside the viewer; close() hides the overlay and frees the viewer
-// (it holds a large image on the GPU). `load(container, { nodes, startId, yaw, onNode, arrowFor })` starts the viewer
-// library and resolves to { show(id, yaw), destroy() }. `ui` is the overlay: { container, show(point, guide), hide(),
-// fail() }.
+// (it holds a large image on the GPU). `load(container, { nodes, startId, yaw, onNode, onView, arrowFor })` starts the
+// viewer library and resolves to { show(id, yaw), destroy(), zoomIn?(), zoomOut?() }. `ui` is the overlay:
+// { container, show(point, guide), hide(), fail(), view?({ yaw, fov }) } — view hears where the photo looks.
+// retry() opens the photo again after a failed load.
 //
 // Opened from a route, `guide(id)` gives { bearing, text, caption, nextId } for each photo on it (null for the
 // others): the photo then opens facing `bearing`, with the arrow on the ground that way (arrowFor) and the text on
@@ -146,6 +191,7 @@ export function createViewerSession({ points, links = new Map(), load, ui }) {
     let guide = null;
     // The viewer being loaded or shown (a token per load), so events from a closed one are ignored.
     let current = null;
+    let openYaw = 0;
     const guideFor = (id) => guide?.(id) ?? null;
     const showUi = (id) => ui.show(byId.get(id), guideFor(id));
 
@@ -157,6 +203,7 @@ export function createViewerSession({ points, links = new Map(), load, ui }) {
             if (!byId.has(id)) return false;
             openId = id;
             guide = routeGuide;
+            openYaw = yaw;
             const facing = guideFor(id)?.bearing ?? yaw;
             showUi(id);
             if (viewer) {
@@ -172,7 +219,10 @@ export function createViewerSession({ points, links = new Map(), load, ui }) {
                 showUi(nodeId);
             };
             const arrowFor = (nodeId) => guideFor(nodeId)?.bearing ?? null;
-            const started = (opening ??= load(ui.container, { nodes, startId: id, yaw: facing, onNode, arrowFor }));
+            const onView = (view) => {
+                if (current === loading) ui.view?.(view);
+            };
+            const started = (opening ??= load(ui.container, { nodes, startId: id, yaw: facing, onNode, onView, arrowFor }));
             try {
                 const loaded = await started;
                 if (opening !== started) return false; // closed while loading
@@ -187,6 +237,13 @@ export function createViewerSession({ points, links = new Map(), load, ui }) {
                 return false;
             }
         },
+        // After a failed load: the same photo again, the same way.
+        retry() {
+            if (openId === null || viewer) return Promise.resolve(false);
+            return session.open(openId, { yaw: openYaw, guide });
+        },
+        zoomIn: () => viewer?.zoomIn?.(),
+        zoomOut: () => viewer?.zoomOut?.(),
         // "Next spot": the next photo on the route, facing the way the route goes there. False when there is none.
         async next() {
             const nextId = openId === null ? null : guideFor(openId)?.nextId;

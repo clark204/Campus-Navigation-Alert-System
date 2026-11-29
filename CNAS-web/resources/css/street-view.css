@@ -1,0 +1,30 @@
+/* The 360° viewer's ground arrows (resources/js/panorama-viewer.js): white chevrons lying on the ground, like Google's
+   street view, with a soft shadow instead of the library's hard one. Used by /navigate, the admin preview and the
+   app's /app/photo-viewer page. */
+.psv-virtual-tour-arrows {
+    filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.45));
+}
+
+.street-view-chevron {
+    opacity: 0.92;
+    transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.street-view-chevron svg {
+    transition: transform 150ms ease;
+}
+
+.street-view-chevron:hover {
+    opacity: 1;
+}
+
+.street-view-chevron:hover svg {
+    transform: scale(1.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .street-view-chevron,
+    .street-view-chevron svg {
+        transition: none;
+    }
+}

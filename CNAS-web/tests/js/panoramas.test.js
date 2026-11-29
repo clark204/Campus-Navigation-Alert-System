@@ -11,9 +11,14 @@ import {
     offset,
     panoramasFrom,
     poseHeading,
+    photoReportText,
+    photoShareUrl,
+    sharedPhoto,
     SPOT_TOO_CLOSE,
+    takenLabel,
     tourNodes,
     viewBearing,
+    viewCone,
 } from '../../resources/js/panoramas.js';
 
 const START = [124.7482424, 8.5412066];
@@ -29,11 +34,11 @@ describe('panoramas: data from GET /api/map', () => {
             type: 'FeatureCollection',
             features: [{
                 type: 'Feature',
-                properties: { id: 'pn3', name: 'Main walkway', floor: 2, north_offset: 287.5, image: '/storage/panoramas/pn3.jpg', thumb: '/storage/panoramas/pn3-thumb.jpg' },
+                properties: { id: 'pn3', name: 'Main walkway', floor: 2, north_offset: 287.5, image: '/storage/panoramas/pn3.jpg', thumb: '/storage/panoramas/pn3-thumb.jpg', taken: '2026-11-14' },
                 geometry: { type: 'Point', coordinates: [124.7483552, 8.541122] },
             }],
         });
-        assert.deepEqual(points, [{ id: 'pn3', name: 'Main walkway', floor: 2, northOffset: 287.5, image: '/storage/panoramas/pn3.jpg', thumb: '/storage/panoramas/pn3-thumb.jpg', coord: [124.7483552, 8.541122] }]);
+        assert.deepEqual(points, [{ id: 'pn3', name: 'Main walkway', floor: 2, northOffset: 287.5, image: '/storage/panoramas/pn3.jpg', thumb: '/storage/panoramas/pn3-thumb.jpg', taken: '2026-11-14', coord: [124.7483552, 8.541122] }]);
         assert.deepEqual(panoramasFrom(undefined), []);
     });
 
@@ -345,3 +350,56 @@ describe('panoramas: viewer wiring', () => {
         assert.deepEqual([calls.length, ui.shown.length], [0, 0]);
     });
 });
+
+describe('panoramas: the street view screen', () => {
+    test('the cone points where the photo looks once its north offset is applied, as wide as the view', () => {
+        // A photo whose centre faces east (north offset 270): 30° right of its centre is 120°, which is what the
+        // viewer reports (the tour turns each photo by poseHeading). The cone takes that bearing as it is.
+        const yaw = normalizeTurn(viewBearing(270, 30));
+        assert.equal(yaw, 120);
+        assert.deepEqual(viewCone(yaw, 75), { bearing: 120, width: 75 });
+        assert.deepEqual(viewCone(-30, 60), { bearing: 330, width: 60 });
+        assert.deepEqual(viewCone(400, 60), { bearing: 40, width: 60 });
+        // Kept readable when zoomed far in or out, and sane without numbers.
+        assert.equal(viewCone(0, 5).width, 20);
+        assert.equal(viewCone(0, 170).width, 120);
+        assert.deepEqual(viewCone(Number.NaN, undefined), { bearing: 0, width: 60 });
+    });
+
+    test('the month the photo was taken', () => {
+        assert.equal(takenLabel('2026-11-14'), 'November 2026');
+        assert.equal(takenLabel('2027-01-02T08:00:00Z'), 'January 2027');
+        assert.equal(takenLabel(null), null);
+        assert.equal(takenLabel('2026-13-01'), null);
+    });
+
+    test('a shared link opens the photo looking the same way, and reads back', () => {
+        const url = photoShareUrl('https://tcc-mapsafe.online/', 'pn5', 359.7);
+        assert.equal(url, 'https://tcc-mapsafe.online/navigate?photo=pn5&look=0');
+        assert.equal(photoShareUrl('https://tcc-mapsafe.online', 'pn5', 121.2), 'https://tcc-mapsafe.online/navigate?photo=pn5&look=121');
+        assert.equal(photoShareUrl('https://tcc-mapsafe.online', 'pn5'), 'https://tcc-mapsafe.online/navigate?photo=pn5');
+        assert.deepEqual(sharedPhoto('?photo=pn5&look=121'), { id: 'pn5', yaw: 121 });
+        assert.deepEqual(sharedPhoto('?photo=pn5&look=abc'), { id: 'pn5', yaw: null });
+        assert.equal(sharedPhoto('?to=r9'), null);
+    });
+
+    test('the report names the place and the photo', () => {
+        assert.equal(photoReportText('Library', 'pn5'), 'Problem with the 360° photo at Library (photo pn5): ');
+    });
+
+    test('retry opens the same photo again after a failed load', async () => {
+        let attempts = 0;
+        const ui = { container: {}, show() {}, hide() {}, fail() {} };
+        const load = () => (++attempts === 1 ? Promise.reject(new Error('offline')) : Promise.resolve({ show: async () => {}, destroy() {} }));
+        const session = createViewerSession({ points: walkway, load, ui });
+        const original = console.error;
+        console.error = () => {};
+        assert.equal(await session.open('pn2', { yaw: 45 }), false);
+        console.error = original;
+        assert.equal(await session.retry(), true);
+        assert.equal(attempts, 2);
+        assert.equal(session.openId, 'pn2');
+    });
+});
+
+const normalizeTurn = (degrees) => ((degrees % 360) + 360) % 360;

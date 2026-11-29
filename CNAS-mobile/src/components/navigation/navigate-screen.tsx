@@ -17,7 +17,7 @@ import { readJson, writeJson } from '@/lib/storage';
 import { colors, fonts, space, type } from '@/theme';
 import { usePillSpace } from '../alert-overlays';
 import { Icon } from '../icon';
-import { PhotoViewer } from '../street-view/photo-viewer';
+import { PhotoViewer, type ViewerRoute } from '../street-view/photo-viewer';
 import { RoutePhotoRow, SeeSpotButton, useRouteGuide, viewerGuide } from '../street-view/route-photos';
 import { useMapFrame, ZoomableMap, type CameraTarget } from '../zoomable-map';
 import { AheadHighlight, DestinationPin, EdgeArrow, RouteLayer, SAFE_COLOR, StartDot, UserDot } from './map-layers';
@@ -383,6 +383,13 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
     overlay = <RouteLayer map={map} frame={frame} parts={parts.ground} upper={parts.upper} drawKey={`plan-${planned.key}`} color={routeColor} floor={destinationFloor} />;
   }
 
+  // The route on the street view screen's map: the rest of the leg while walking (with its pin), the whole ground
+  // route in the preview.
+  let viewerRoute: ViewerRoute | null = null;
+  if (walking) viewerRoute = { parts: [view.line], color: routeColor, destination: view.pin ?? null };
+  else if (planned?.plan)
+    viewerRoute = { parts: floorParts(planned.plan.route).ground, color: routeColor, destination: planned.plan.to.showPin !== false ? planned.plan.route.nodes.at(-1)!.coord : null };
+
   const floor = walking ? view.floor : (planned?.plan?.route.nodes.at(-1)?.floor ?? 1);
   const startLabel = startChoice.kind === 'place' ? startChoice.place.name : planned?.plan?.from.kind === 'place' && destination ? planned.plan.from.name : 'My location';
   const hereDetail = here.ok
@@ -594,12 +601,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
         onScan={scan}
       />
 
-      <PhotoViewer
-        open={photo ? { id: photo.id, yaw: photo.yaw } : null}
-        photos={map.photos}
-        guide={photoGuide}
-        onClose={() => setPhoto(null)}
-      />
+      <PhotoViewer open={photo ? { id: photo.id, yaw: photo.yaw } : null} map={map} guide={photoGuide} route={viewerRoute} onClose={() => setPhoto(null)} />
     </>
   );
 }

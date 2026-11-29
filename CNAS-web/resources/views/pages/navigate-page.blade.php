@@ -8,7 +8,11 @@
 @endpush
 
 @section('content.map')
-    <div data-nav data-map-url="{{ route('api.map') }}" class="group fixed inset-0 overflow-hidden bg-[#d5e8c3]">
+    {{-- "Report a problem with this photo" in the 360° viewer opens Help & contact (the portal's, or the footer form on
+         the home page for guests) with the message started. Admins manage the photos themselves, so they get none. --}}
+    @php($reporter = auth()->user())
+    @php($reportUrl = $reporter ? ($reporter->isAdmin() ? null : route($reporter->role->portal()->value.'.help')) : route('landing').'#feedback')
+    <div data-nav data-map-url="{{ route('api.map') }}" @if ($reportUrl) data-report-url="{{ $reportUrl }}" @endif class="group fixed inset-0 overflow-hidden bg-[#d5e8c3]">
         {{-- Sized with h/w-full: MapLibre's own CSS makes the container position: relative. --}}
         <div data-nav-map class="h-full w-full" role="region" aria-label="Campus map with your route"></div>
 

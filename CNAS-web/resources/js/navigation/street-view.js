@@ -2,6 +2,7 @@
 // the photo nearest to the tap. Also the map padding for the two layouts (bottom sheet on phones, card on desktops).
 // Only reads the walkway graph (graph.js); no DOM, so it can be tested in Node.
 import { photoWalks, snapPhotos } from '../photo-links.js';
+import { buildingAt } from './ahead.js';
 import { angleBetween, bearingDeg, meters, projectOnSegment } from './geo.js';
 
 // Two photos light the walkway between them when the walk from one to the next is at most this long…
@@ -143,6 +144,16 @@ export function mapTapAction({ streetView, simulating, navigating, picking = fal
     if (streetView) return 'street-view';
     if (simulating && navigating) return 'simulate';
     return 'none';
+}
+
+// The name a photo goes by on the street view screen: the nearest building with a name students know ("Library",
+// ahead.js namedBuildings, landmark name first), else "Photo point 5" (the number in its code, else its place in the
+// list). `named` is namedBuildings(data.buildings, data.landmarks).
+export function photoPlaceName(point, named, index = 0) {
+    const nearest = point?.coord ? buildingAt(named ?? [], point.coord, { toleranceMeters: Infinity }) : null;
+    if (nearest) return nearest.label;
+    const number = /(\d+)\D*$/.exec(String(point?.id ?? ''))?.[1];
+    return `Photo point ${number ? Number(number) : index + 1}`;
 }
 
 // The street view button is only there when some photo is shown to users.

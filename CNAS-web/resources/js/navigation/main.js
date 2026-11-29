@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { loadMapData } from '../map-data.js';
 import { COLORS } from '../map-style.js';
 import { addPanoramas } from '../panorama-map.js';
+import { sharedPhoto } from '../panoramas.js';
 import {
     addEvacuationTargets,
     blockedEdges,
@@ -461,8 +462,27 @@ async function init(root) {
          <span class="absolute inset-0 rounded-full border-[3px] border-white bg-[#1a73e8] shadow-md"></span>`,
     );
     const userMarker = new maplibregl.Marker({ element: userEl, rotationAlignment: 'map' });
-    // 360° photo points: the viewer opens over the map (navigation goes on), from street view mode or the route.
-    const photos = addPanoramas(map, data.panoramas, { graph: data.graph, landmarks: data.landmarks });
+    // 360° photo points: the street view screen opens over the map (navigation goes on), from street view mode, the
+    // route or a shared link. Its own map has this map's look, the lit walkways, and the route while there is one.
+    const photos = addPanoramas(map, data.panoramas, {
+        graph: data.graph,
+        landmarks: data.landmarks,
+        screen: {
+            style: () => mapStyle(data, false),
+            coverage: () => coverage,
+            buildings: data.buildings,
+            pick: (photo, yaw) => openPhoto(photo, yaw),
+            routeShape: () =>
+                plan
+                    ? {
+                          lines: floorParts(plan.route).ground,
+                          color: routeColor(),
+                          destination: destMarker.getElement().isConnected ? destMarker.getLngLat().toArray() : null,
+                      }
+                    : null,
+            reportUrl: root.dataset.reportUrl || null,
+        },
+    });
 
     // ---------- 360° photos along the route (route-panoramas.js): a row of them in the preview, "See this spot" on
     // the instruction card while walking. Only photos shown to users (GET /api/map) are used. The debug panel can
@@ -581,13 +601,18 @@ async function init(root) {
             return;
         }
         streetViewToast.hidden = true;
-        // On the route being previewed or walked: facing the way the route goes (with its arrow and instruction).
-        if (routePhotos.spot(photo.id)) openRoutePhoto(photo.id, session?.offeredPhoto === photo.id);
-        else photos.open(photo.id, { yaw: alongPathFacing(coverage.snaps.get(photo.id), map.getBearing()) });
+        openPhoto(photo, map.getBearing());
     });
     map.on('mousemove', (event) => {
         if (streetView && !picking) map.getCanvas().style.cursor = photoAt(event, TAP_PIXELS) ? 'pointer' : '';
     });
+    // A photo from a tap on a lit walkway (here or on the street view screen's map): on the route being previewed or
+    // walked, facing the way the route goes (with its arrow and instruction); else along its walkway, the way closer to
+    // `facing` (how the map is turned, or where the photo on screen looks).
+    function openPhoto(photo, facing) {
+        if (routePhotos.spot(photo.id)) openRoutePhoto(photo.id, session?.offeredPhoto === photo.id);
+        else photos.open(photo.id, { yaw: alongPathFacing(coverage.snaps.get(photo.id), facing) });
+    }
 
     if (debugPanel?.dataset.dbgPanoramas) {
         fetch(debugPanel.dataset.dbgPanoramas, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
@@ -1944,6 +1969,11 @@ async function init(root) {
     if (alertNow && params.has('evacuate')) {
         note(evacStart.value ? 'Tap “Show route to safety” to start.' : 'Choose where you are, or tap “My location”.');
         $('[data-evac-go]').focus();
+    }
+    // A shared link (/navigate?photo=pn5&look=120, from "Share link to this spot") opens that photo, if it is shown.
+    const shared = sharedPhoto(location.search);
+    if (shared && photos.points.some((point) => point.id === shared.id)) {
+        photos.open(shared.id, { yaw: shared.yaw ?? alongPathFacing(coverage.snaps.get(shared.id) ?? { bearing: 0 }, 0) });
     }
     root.dataset.ready = '';
 }
