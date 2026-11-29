@@ -182,7 +182,7 @@ export function RoomPicker({
                 choices.choices.map((choice) => <ChoiceRow key={choice.value} label={choice.label} on={value === choice.value} onPress={() => pick(choice.value)} />)}
               {buildings.map((building) => (
                 <View key={building.name}>
-                  <Text style={styles.group}>{building.name}</Text>
+                  <Text numberOfLines={1} style={styles.group}>{building.name}</Text>
                   {building.rooms.map((room) => (
                     <ChoiceRow key={room.code} label={room.label} on={value === room.code} onPress={() => pick(room.code)} />
                   ))}

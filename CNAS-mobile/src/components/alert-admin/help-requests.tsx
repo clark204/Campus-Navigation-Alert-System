@@ -102,7 +102,7 @@ function HelpCard({ alertId, request, onChanged }: { alertId: number | null; req
     <View style={[styles.card, { borderLeftColor: HELP_COLORS[request.status] }]}>
       <View style={styles.cardTop}>
         <View style={styles.flex}>
-          <Text style={styles.name}>{request.name}</Text>
+          <Text numberOfLines={1} style={styles.name}>{request.name}</Text>
           <Text style={type.small}>{[request.role, request.college].filter(Boolean).join(', ')}</Text>
         </View>
         <View style={[styles.status, responding ? styles.statusResponding : styles.statusNew]}>

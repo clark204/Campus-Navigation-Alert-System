@@ -36,7 +36,7 @@ export function MenuList({ items }: { items: MenuItem[] }) {
             <Icon name={item.icon} size={20} color={colors.primary} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.rowTitle}>{item.title}</Text>
+            <Text numberOfLines={1} style={styles.rowTitle}>{item.title}</Text>
             {item.detail ? <Text style={styles.rowDetail}>{item.detail}</Text> : null}
           </View>
           {item.badge ? <Badge count={item.badge} /> : null}

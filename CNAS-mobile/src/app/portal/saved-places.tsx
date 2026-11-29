@@ -123,7 +123,7 @@ function PlaceRow({ place, first, action }: { place: SavedPlace; first: boolean;
           <Icon name="pin" size={20} color={colors.primary} />
         </View>
         <View style={styles.text}>
-          <Text style={styles.name}>{place.name}</Text>
+          <Text numberOfLines={1} style={styles.name}>{place.name}</Text>
           {place.location ? <Text style={type.small}>{place.location}</Text> : null}
         </View>
         <Icon name="walk" size={20} color={colors.primary} />

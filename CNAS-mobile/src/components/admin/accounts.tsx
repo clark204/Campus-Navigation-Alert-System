@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { campusDateTime, generatePassword, type AccountDetails, type AccountOptions, type AccountPage, type AccountRow, type Role } from '@/lib/admin';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { counter, NAME_MAX } from '@/lib/limits';
 import { useToast } from '@/lib/toasts';
 import { colors, fonts, radius, space, type } from '@/theme';
 import { Chips } from '../alert-admin/parts';
@@ -208,7 +209,7 @@ export function AccountViewScreen() {
           <Text style={[styles.avatarText, { fontSize: 22 }]}>{initials(account.name)}</Text>
         </View>
         <View style={styles.flex}>
-          <Text style={styles.bigName}>{account.name}</Text>
+          <Text numberOfLines={1} style={styles.bigName}>{account.name}</Text>
           <Text style={type.small}>{account.role_label}</Text>
         </View>
       </View>
@@ -450,9 +451,9 @@ export function AccountFormScreen() {
           {errors.role ? <Text style={styles.error}>{errors.role}</Text> : null}
         </>
       )}
-      <Field label="First name" value={form.first_name} onChangeText={(first_name) => set({ first_name })} error={errors.first_name} autoCapitalize="words" />
-      <Field label="Middle name (optional)" value={form.middle_name} onChangeText={(middle_name) => set({ middle_name })} error={errors.middle_name} autoCapitalize="words" />
-      <Field label="Last name" value={form.last_name} onChangeText={(last_name) => set({ last_name })} error={errors.last_name} autoCapitalize="words" />
+      <Field label="First name" value={form.first_name} onChangeText={(first_name) => set({ first_name })} error={errors.first_name} autoCapitalize="words" maxLength={NAME_MAX} hint={counter(form.first_name, NAME_MAX)} />
+      <Field label="Middle name (optional)" value={form.middle_name} onChangeText={(middle_name) => set({ middle_name })} error={errors.middle_name} autoCapitalize="words" maxLength={NAME_MAX} hint={counter(form.middle_name, NAME_MAX)} />
+      <Field label="Last name" value={form.last_name} onChangeText={(last_name) => set({ last_name })} error={errors.last_name} autoCapitalize="words" maxLength={NAME_MAX} hint={counter(form.last_name, NAME_MAX)} />
       <Field label="Email they sign in with" value={form.email} onChangeText={(email) => set({ email })} error={errors.email} keyboardType="email-address" autoCapitalize="none" />
       {editing && <Text style={type.small}>A new email must be confirmed with a code at their next sign-in.</Text>}
       <Field
