@@ -51,6 +51,8 @@ use Illuminate\Support\Facades\Route;
 
 // Open to everyone, signed in or not.
 Route::view('/navigate', 'pages.navigate-page')->name('navigate');
+// The bare 360° viewer the mobile app shows in a WebView (resources/js/photo-viewer-embed.js).
+Route::view('/app/photo-viewer', 'pages.photo-viewer-page')->name('app.photo-viewer');
 
 // "Turn on emergency alerts" (browser push). Guests subscribe anonymously; signed-in users are linked to their account.
 Route::controller(PushSubscriptionController::class)->prefix('push-subscriptions')->name('push-subscriptions.')

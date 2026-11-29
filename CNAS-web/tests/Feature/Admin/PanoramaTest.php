@@ -290,7 +290,7 @@ class PanoramaTest extends TestCase
     {
         $this->upload(['photo' => PanoramaFixture::upload()]);
         $photo = Panorama::query()->sole();
-        $this->assertCount(2, Storage::disk(Panorama::DISK)->allFiles());
+        $this->assertCount(3, Storage::disk(Panorama::DISK)->allFiles());
 
         $this->actingAs($this->admin())->delete(route('admin.panoramas.destroy', $photo))
             ->assertRedirect(route('admin.panoramas.index'))

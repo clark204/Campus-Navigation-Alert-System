@@ -47,7 +47,7 @@ All in `resources/js/navigation/`, page `resources/views/pages/navigate-page.bla
 Packages: MapLibre GL and single Turf modules (along, bearing, distance, length, nearest-point-on-line). Do not add the full Turf bundle.
 
 ## Mobile app (CNAS-mobile)
-- The app imports these modules straight from this folder (its `metro.config.js`, alias `@nav/`), so it gives the same routes and directions. Shared: `ahead`, `constants`, `evacuation`, `geo`, `heading`, `gps`, `graph`, `instructions`, `legs`, `motion`, `position`, `route-panoramas`, `router`, `simulate`, `steps`, `storage`, `tracker`, `voice`. Only `main.js` (and the other page scripts) may touch the DOM or MapLibre.
+- The app imports these modules straight from this folder (its `metro.config.js`, alias `@nav/`), so it gives the same routes and directions. Shared: `ahead`, `constants`, `evacuation`, `geo`, `heading`, `gps`, `graph`, `instructions`, `legs`, `motion`, `position`, `route-panoramas`, `router`, `simulate`, `steps`, `storage`, `street-view`, `tracker`, `voice`, plus `resources/js/photo-links.js` and `panoramas.js` (alias `@webjs/`; Metro watches all of `resources/js`). Only `main.js` (and the other page scripts) may touch the DOM or MapLibre.
 - Those modules import only each other and single Turf modules. `METERS_PER_FLOOR` lives in `navigation/constants.js` for that reason (`map-style.js` re-exports it). `tests/js/navigation-shared.test.js` fails when a shared module imports anything else or needs a DOM to load.
 - The app ports `main.js`'s session (texts, reroute, manual mode, legs) to `CNAS-mobile/src/lib/navigation/session.ts`. Change both when the behaviour changes.
 
@@ -76,6 +76,17 @@ Packages: MapLibre GL and single Turf modules (along, bearing, distance, length,
 - Gotcha: the highlights are laid on the paths as drawn (`paths` from `/api/map`), not on the graph's edges. Joining paths moves their ends by up to 2 m in the graph, which put the highlight beside the walkway.
 - Gotcha (admin "Edit on map", `panorama-map-editor.js`): never assign `className` to a pin that is already on the map. It removes MapLibre's marker classes and every pin after the first is drawn in the wrong place. Toggle single classes instead.
 - Status 2026-11-14: only p1 to p10 exist (main walkway from the Entrance Gate).
+- The viewer itself is `panorama-viewer.js` (`loadViewer`), used by `/navigate` (`panorama-map.js`), the admin list preview and the app's page. A first photo that can't be downloaded rejects `loadViewer` (PSV `panorama-error` before `ready`), so the viewer says it failed instead of loading forever.
+- Phone copies (2026-11-29): each photo also gets a 2048×1024 copy (`phone_path`, about a third of the 4096 web copy) for the mobile app, made on upload and import. `php artisan panoramas:phone-copies` makes them for photos added before; run it once after deploying. `/api/map` sends `phone` (the web copy while there is none).
+
+## Street view in the mobile app (2026-11-29)
+- Same rules as /navigate: the app imports `street-view.js`, `route-panoramas.js`, `photo-links.js` and `panoramas.js` (see Mobile app above). Map tab: "Street view" button, lit walkways, tap opens the nearest photo. Navigate: photo row on the route card, "See this spot" while walking, "Next spot" in the viewer.
+- The 360° view is this site's bare page `/app/photo-viewer` (`pages/photo-viewer-page`, `photo-viewer-embed.js`) in a WebView (react-native-webview). The app draws the title, close, directions and "Next spot" itself and talks to the page with messages (`photo-viewer-bridge.js`: `open`/`show`/`route` in, `ready`/`shown`/`node`/`failed` out). The page is public and `noindex`; it needs `npm run build` like the rest.
+- Security decision (2026-11-29, final review): anyone can open or frame the page and post to it, so the photos (names, images, arrows) never come from a message. The page loads them itself from `/api/map` (`viewerNodes`, names escaped by `tourNodes`), and a message can only pick a known photo id, bearings and next ids; everything else is dropped. Window `message` events count only from the frame the page is in (the web preview's iframe); the phone's WebView calls `window.cnasPhotoViewer.receive` directly. Don't add fields that carry HTML or URLs to the protocol.
+- The map link on the page is root-relative (`/api/map`): a phone reaching a dev PC by its LAN address can't reach APP_URL's localhost.
+- The app gives up after 15 s without `ready` or 75 s without the first photo, and when the WebView's renderer dies, so there is always Retry; a later photo that fails (Next spot, an arrow) reports `failed` too.
+- Mobile data: the app shows the phone copies, and only the next photo on the route is loaded ahead (`next` in the messages; nothing off a route). The web keeps `preload: true`.
+- Tests: `tests/js/photo-viewer-bridge.test.js`, `tests/Feature/PhotoViewerPageTest.php`, `tests/Feature/PanoramaPhoneCopiesTest.php`.
 
 ## Testing
 - JS tests: `npm run test:js` (`tests/js/navigation.test.js`, `facing.test.js`, `street-view.test.js`, `route-panoramas.test.js`, `focus-motion.test.js`)

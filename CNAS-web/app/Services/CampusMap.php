@@ -252,6 +252,7 @@ class CampusMap
                     'north_offset' => $panorama->north_offset,
                     'image' => $panorama->imageUrl(),
                     'thumb' => $panorama->thumbUrl(),
+                    'phone' => $panorama->phoneUrl(),
                 ],
                 'Point',
                 [$panorama->longitude, $panorama->latitude],

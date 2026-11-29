@@ -3,7 +3,7 @@
 // way the public viewer finds them (walkLinks), over every photo, so the chain shows as it will on the walkway.
 import { loadMapData } from './map-data.js';
 import { buildGraph } from './navigation/graph.js';
-import { loadViewer } from './panorama-map.js';
+import { loadViewer } from './panorama-viewer.js';
 import { createViewerSession } from './panoramas.js';
 import { walkLinks } from './photo-links.js';
 import { initStillPreview } from './still-preview.js';

@@ -8,8 +8,8 @@ walking navigation with voice (see "Navigation" below).
 
 Everything except push notifications runs in Expo Go. Push alerts (the phone rings for an emergency while CNAS is
 closed) need the development build or the preview APK: see "Push alerts" below. Navigation added native modules
-(expo-location, expo-speech, expo-sensors, expo-camera, expo-keep-awake), so a development build made before it must
-be built again.
+(expo-location, expo-speech, expo-sensors, expo-camera, expo-keep-awake), and street view added react-native-webview
+(2026-11-29), so a development build or preview APK made before them must be built again.
 
 ## Setup
 
@@ -168,6 +168,25 @@ Walking directions like /navigate on the website (CNAS-web `docs/navigation.md`)
   server, with no red screen (the phone's crash log says `UnableToResolveError ... @nav/instructions.js`).
 - **Web preview gotcha:** after editing navigation files, the web preview can keep serving the old `navigate` route
   chunk (lazy bundles). Restart it with `--clear` before trusting what it shows.
+
+## Street view (360° photos)
+
+The web's street walk (CNAS-web `docs/navigation.md`, "360° photos"), with the same rules: `src/lib/street-view.ts`
+imports `street-view.js` and `route-panoramas.js` (`@nav/`) and `photo-links.js` and `panoramas.js` (`@webjs/`, the
+whole `CNAS-web/resources/js` folder is watched by Metro) and adds the types. The app has no thresholds of its own.
+
+- **Map tab:** the "Street view" button (only when the site shows some photo) lights the walkways between photos; a
+  tap on a lit walkway opens the nearest photo, facing along the walkway; a tap elsewhere says "No photo here".
+- **Navigate:** the route card lists the photos on the route; while walking, "See this spot" shows from 30 m before a
+  photo to 5 m past it. The viewer then opens facing the route, with the route arrow on the ground, the instruction on
+  top and "Next spot".
+- **Viewer** (`components/street-view/`): the website's bare page `/app/photo-viewer` in a WebView
+  (react-native-webview, needs a new build), with the app's own header, Retry and "Next spot" on top. The page loads the
+  photos itself from `/api/map`; the app only sends which photo to show and the route's arrows (`photo-sphere-shared.ts`;
+  the page side is CNAS-web `photo-viewer-bridge.js`, which drops anything else, see `docs/navigation.md`). Photos
+  are the 2048 phone copies (`phone` in `/api/map`), and only the next photo on the route is loaded ahead. The web
+  preview uses an iframe instead (`photo-sphere.web.tsx`).
+- The saved map is `cnas.map.v3` (v3 keeps the photos).
 
 ## Alerts
 

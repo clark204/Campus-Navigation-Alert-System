@@ -1,0 +1,135 @@
+// The 360° viewer page the mobile app shows (/app/photo-viewer, photo-viewer-embed.js): the app says which photo to
+// show, the page answers what happened. No DOM here, so it can be tested in Node.
+//
+// The page is public, so anyone could open or frame it and send it messages: the photos (names, images, arrows) are
+// never taken from a message. The page builds them itself from GET /api/map (viewerNodes); a message only picks among
+// them by id, and anything else in it is dropped.
+//   app → page  { type: 'open', id, yaw, arrows, next }  start the viewer (again after 'failed')
+//               { type: 'show', id, yaw, arrows, next }  move to a photo, with the route's arrows
+//               { type: 'route', arrows, next }          a new route (reroute): redraw the arrow on the photo in view
+//   page → app  { type: 'ready' } (sent by the page), { type: 'shown', id }, { type: 'node', id }, { type: 'failed' }
+// `arrows` maps photo id → the route arrow's bearing ({} off a route); `next` maps photo id → the next photo on the
+// route, the only one loaded ahead (phones on mobile data).
+import { buildGraph } from './navigation/graph.js';
+import { panoramasFrom, tourNodes } from './panoramas.js';
+import { walkLinks } from './photo-links.js';
+
+const MESSAGES = new Set(['open', 'show', 'route']);
+
+/**
+ * The viewer's photos from /api/map's data: the phone copies (the web copy while there is none), with the arrows
+ * along the walkways the app and /navigate use (photo-links.js), names escaped by tourNodes.
+ */
+export function viewerNodes(data) {
+    const phones = new Map((data?.panoramas?.features ?? []).map((feature) => [feature.properties?.id, feature.properties?.phone]));
+    const points = panoramasFrom(data?.panoramas).map((point) => ({ ...point, image: phones.get(point.id) || point.image }));
+    const graph = buildGraph(data, { warn: () => {} });
+    return tourNodes(points, walkLinks(graph, points, { landmarks: data?.landmarks ?? null }));
+}
+
+const finite = (value) => typeof value === 'number' && Number.isFinite(value);
+
+// Only known photo ids and real numbers are kept.
+function routeFrom(message, ids) {
+    const arrows = {};
+    const next = {};
+    for (const [id, bearing] of Object.entries(message.arrows ?? {})) {
+        if (ids.has(id) && finite(bearing)) arrows[id] = bearing;
+    }
+    for (const [id, nextId] of Object.entries(message.next ?? {})) {
+        if (ids.has(id) && ids.has(nextId)) next[id] = nextId;
+    }
+    return { arrows, next };
+}
+
+const isMessage = (message) => message !== null && typeof message === 'object' && MESSAGES.has(message.type);
+
+// `load` is panorama-viewer.js loadViewer; `post(message)` sends to the app; `nodes()` resolves to viewerNodes.
+export function createPhotoViewerBridge({ container, load, post, nodes }) {
+    let known = null;
+    let route = { arrows: {}, next: {} };
+    let viewer = null;
+    let loading = null;
+    // A photo asked for while the viewer loads: shown once it is ready (the last one asked for wins).
+    let pending = null;
+
+    const photos = async () => {
+        if (!known) {
+            const list = await nodes();
+            known = { list, ids: new Set(list.map((node) => node.id)) };
+        }
+        return known;
+    };
+
+    const fail = () => post({ type: 'failed' });
+
+    const show = async (id, yaw) => {
+        try {
+            await viewer.show(id, yaw);
+        } catch (error) {
+            console.error('360° photo failed to load', error);
+            fail();
+        }
+    };
+
+    const start = async (list, id, yaw) => {
+        const started = load(container, {
+            nodes: list,
+            startId: id,
+            yaw,
+            onNode: (nodeId) => post({ type: 'node', id: nodeId }),
+            onError: fail,
+            arrowFor: (nodeId) => route.arrows[nodeId] ?? null,
+            navbar: false,
+            preload: (node, link) => route.next[node.id] === link.nodeId,
+        });
+        loading = started;
+        try {
+            viewer = await started;
+        } catch (error) {
+            console.error('360° viewer failed to load', error);
+            loading = null;
+            pending = null;
+            fail();
+            return;
+        }
+        loading = null;
+        post({ type: 'shown', id });
+        if (pending) {
+            const { id: nextId, yaw: nextYaw } = pending;
+            pending = null;
+            await show(nextId, nextYaw);
+        }
+    };
+
+    return {
+        async receive(message) {
+            if (!isMessage(message)) return;
+            if (message.type !== 'open' && !viewer && !loading) return;
+            let list;
+            let ids;
+            try {
+                ({ list, ids } = await photos());
+            } catch (error) {
+                console.error('360° photos failed to load', error);
+                fail();
+                return;
+            }
+            if (message.type === 'route') {
+                route = routeFrom(message, ids);
+                viewer?.refreshArrow();
+                return;
+            }
+            if (!ids.has(message.id)) return;
+            route = routeFrom(message, ids);
+            const yaw = finite(message.yaw) ? message.yaw : 0;
+            if (viewer) {
+                await show(message.id, yaw);
+            } else if (loading) {
+                pending = { id: message.id, yaw };
+            } else {
+                await start(list, message.id, yaw);
+            }
+        },
+    };
+}

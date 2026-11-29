@@ -4,11 +4,13 @@ namespace App\Services;
 
 use App\Models\Panorama;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Throwable;
 
 /**
  * Reads a 360° photo (an equirectangular JPEG) and makes the copies the site serves: a web copy at most 4096×2048
- * of about 1 MB and a 640×320 thumbnail, on the public disk (the copying itself is PhotoCopies). GD writes no EXIF, so
+ * of about 1 MB, a 2048×1024 phone copy for the mobile app (about a third of that) and a 640×320 thumbnail, on the
+ * public disk (the copying itself is PhotoCopies). GD writes no EXIF, so
  * the copies carry no GPS or camera details. The photo content itself is never changed; the original is read and left
  * where it is.
  */
@@ -19,6 +21,10 @@ class PanoramaImages
     public const WEB_WIDTH = 4096;
 
     public const THUMB_WIDTH = 640;
+
+    public const PHONE_WIDTH = 2048;
+
+    private const PHONE_QUALITY = 78;
 
     private const FOLDER = 'panoramas';
 
@@ -66,17 +72,44 @@ class PanoramaImages
     }
 
     /**
-     * Makes the web copy and the thumbnail for a 360° photo.
+     * Makes the web copy, the phone copy and the thumbnail for a 360° photo.
      *
-     * @return array{image_path: string, thumb_path: string}
+     * @return array{image_path: string, thumb_path: string, phone_path: string}
      *
-     * @throws \RuntimeException when the JPEG can't be decoded.
+     * @throws RuntimeException when the JPEG can't be decoded.
      */
     public function store(string $file, string $code): array
     {
-        $copies = $this->copies->save($this->copies->decode($file), self::FOLDER, $code, self::WEB_WIDTH, self::THUMB_WIDTH);
+        $source = $this->copies->decode($file);
+        $copies = $this->copies->save($source, self::FOLDER, $code, self::WEB_WIDTH, self::THUMB_WIDTH);
+        $phonePath = self::phonePathFor($copies['image_path']);
+        $this->copies->saveCopy($source, $phonePath, self::PHONE_WIDTH, self::PHONE_QUALITY);
 
-        return ['image_path' => $copies['image_path'], 'thumb_path' => $copies['thumb_path']];
+        return ['image_path' => $copies['image_path'], 'thumb_path' => $copies['thumb_path'], 'phone_path' => $phonePath];
+    }
+
+    /**
+     * Makes the phone copy of a photo added before phone copies existed, from its web copy (the original is not
+     * kept), and returns its path.
+     *
+     * @throws RuntimeException when the web copy is missing or can't be decoded.
+     */
+    public function makePhoneCopy(Panorama $panorama): string
+    {
+        $disk = Storage::disk(Panorama::DISK);
+        if (! $disk->exists($panorama->image_path)) {
+            throw new RuntimeException("its photo file {$panorama->image_path} is missing");
+        }
+        $phonePath = self::phonePathFor($panorama->image_path);
+        $this->copies->saveCopy($this->copies->decode($disk->path($panorama->image_path)), $phonePath, self::PHONE_WIDTH, self::PHONE_QUALITY);
+
+        return $phonePath;
+    }
+
+    /** 'panoramas/pn3-abc.jpg' → 'panoramas/pn3-abc-phone.jpg' */
+    private static function phonePathFor(string $imagePath): string
+    {
+        return preg_replace('/\.jpg$/', '', $imagePath).'-phone.jpg';
     }
 
     /**
