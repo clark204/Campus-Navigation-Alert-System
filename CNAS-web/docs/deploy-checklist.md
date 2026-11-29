@@ -300,6 +300,18 @@ Sign in as admin and open **Settings → System status**:
   Repohive for their proxy IP ranges and put them in `TRUSTED_PROXIES`, comma-separated.
 - **Push keys**: OK. **Map data**: OK. **Academic term**: OK.
 
+### 2.4 CDN image optimisation must be off
+
+The site sits behind the host's CDN (`Server: hcdn` in the response headers). Its image optimisation shrinks every
+large photo to 1600×800 (and turns it into WebP for browsers), so the 8192 HD and 4096 360° copies arrive blurry
+even though the files on disk are right (found 2026-11-30). In the hosting panel, turn off the CDN's image
+optimisation (or the CDN itself), then purge the CDN cache. Check from any computer:
+```
+curl -s -o hd.jpg https://tcc-mapsafe.online/storage/panoramas/<a photo>-hd.jpg
+```
+The file should be several MB, not ~300 KB. Or open `/navigate?photo=pn1&debug=1`: the badge must say
+`texture 8192×4096` with no SMALLER line.
+
 ---
 
 ## 3. Message for the instructor

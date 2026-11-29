@@ -35,17 +35,43 @@ export function hdDecision({ maxTexture = 0, phone = false, slow = false, guard 
     return { hd: true, reason: 'phone: GPU allows HD' };
 }
 
-/** Which copy a texture this wide is: 'HD 8192', 'web 4096' or 'phone 2048'. */
-export function copyLabel(width) {
-    if (width >= HD_WIDTH) return 'HD 8192';
-    if (width >= 4096) return 'web 4096';
-    return 'phone 2048';
+// Each copy's file name ends the same way (PanoramaImages): '-hd.jpg', '-phone.jpg', or the bare web copy.
+const COPIES = [
+    { suffix: '-hd.jpg', name: 'HD', width: HD_WIDTH },
+    { suffix: '-phone.jpg', name: 'phone', width: 2048 },
+];
+const WEB_COPY = { name: 'web', width: 4096 };
+
+/** Which copy a photo URL is, from its file name: { name: 'HD' | 'phone' | 'web', width: the file's width }. */
+export function copyOf(url = '') {
+    const path = String(url).split(/[?#]/)[0];
+    const copy = COPIES.find((candidate) => path.endsWith(candidate.suffix));
+    return copy ? { name: copy.name, width: copy.width } : WEB_COPY;
 }
 
-/** The ?debug=1 badge: the copy on screen and its size, the GPU limit, the HD decision and what the swap did. */
-export function debugBadgeText({ width = 0, height = 0, maxTexture = 0, decision = null, status = '' }) {
+/**
+ * ?debug=1&copy=hd or &copy=web: the URL of that one copy of `node`, shown on its own with no swap (to compare the
+ * copies cleanly), or null for the normal progressive load. The web copy is `data.full` in the app (whose first copy
+ * is the phone one), else the node's own panorama.
+ */
+export function debugCopyUrl(search, node) {
+    const params = new URLSearchParams(search ?? '');
+    if (!params.has('debug')) return null;
+    const copy = params.get('copy');
+    if (copy === 'hd') return node?.data?.hd ?? null;
+    if (copy === 'web') return node?.data?.full ?? node?.panorama ?? null;
+    return null;
+}
+
+/** The ?debug=1 badge: the file on screen and the texture's real size, the GPU limit, the HD decision and what the swap did. */
+export function debugBadgeText({ url = '', width = 0, height = 0, maxTexture = 0, decision = null, status = '' }) {
+    const copy = copyOf(url);
+    const file = url ? String(url).split('/').pop() : '';
+    // The texture narrower than the file: something between the server and the viewer resized the photo (a CDN's
+    // image optimisation sent 1600×800 for every copy once).
+    const shrunk = width && url && width < copy.width ? `\nSMALLER than the ${copy.width} file: resized on the way (CDN image optimisation?)` : '';
     return [
-        `On screen: ${width ? `${copyLabel(width)} (${width}×${height})` : 'loading'}`,
+        `On screen: ${width ? `${copy.name} copy ${file}, texture ${width}×${height}${shrunk}` : 'loading'}`,
         `GPU max texture: ${maxTexture || 'unknown'}`,
         `HD: ${decision ? `${decision.hd ? 'yes' : 'no'}, ${decision.reason}` : 'not decided yet'}`,
         status,

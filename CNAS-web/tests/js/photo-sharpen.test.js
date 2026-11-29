@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-    copyLabel,
+    copyOf,
     createHdGuard,
     debugBadgeText,
+    debugCopyUrl,
     hdDecision,
     isPhone,
     createSharpener,
@@ -208,15 +209,32 @@ describe('the sharpest copy a device gets', () => {
         assert.equal(isPhone({}), false);
     });
 
-    test('the debug badge says which copy is on screen and why', () => {
-        assert.equal(copyLabel(8192), 'HD 8192');
-        assert.equal(copyLabel(4096), 'web 4096');
-        assert.equal(copyLabel(2048), 'phone 2048');
+    test('the debug badge names the copy by its file, not by its size, and shows the real texture size', () => {
+        assert.deepEqual(copyOf('/storage/panoramas/pn1-8l6zwgoe-hd.jpg'), { name: 'HD', width: 8192 });
+        assert.deepEqual(copyOf('/storage/panoramas/pn1-8l6zwgoe-phone.jpg?v=2'), { name: 'phone', width: 2048 });
+        assert.deepEqual(copyOf('/storage/panoramas/pn1-8l6zwgoe.jpg'), { name: 'web', width: 4096 });
         assert.equal(
-            debugBadgeText({ width: 8192, height: 4096, maxTexture: 16384, decision: { hd: true, reason: 'desktop: HD always' }, status: 'swapped in' }),
-            'On screen: HD 8192 (8192×4096)\nGPU max texture: 16384\nHD: yes, desktop: HD always\nswapped in',
+            debugBadgeText({ url: '/storage/panoramas/pn1-a-hd.jpg', width: 8192, height: 4096, maxTexture: 16384, decision: { hd: true, reason: 'desktop: HD always' }, status: 'swapped in' }),
+            'On screen: HD copy pn1-a-hd.jpg, texture 8192×4096\nGPU max texture: 16384\nHD: yes, desktop: HD always\nswapped in',
         );
         assert.match(debugBadgeText({}), /On screen: loading/);
+    });
+
+    test('the debug badge flags a copy that arrived smaller than its file (a resizing CDN)', () => {
+        const text = debugBadgeText({ url: '/storage/panoramas/pn1-a-hd.jpg', width: 1600, height: 800, maxTexture: 16384 });
+        assert.match(text, /HD copy pn1-a-hd\.jpg, texture 1600×800/);
+        assert.match(text, /SMALLER than the 8192 file/);
+        assert.doesNotMatch(debugBadgeText({ url: '/p-phone.jpg', width: 2048, height: 1024 }), /SMALLER/);
+    });
+
+    test('?debug=1&copy= picks one copy to show on its own', () => {
+        const web = { panorama: '/pn1.jpg', data: { hd: '/pn1-hd.jpg' } };
+        assert.equal(debugCopyUrl('?debug=1&copy=hd', web), '/pn1-hd.jpg');
+        assert.equal(debugCopyUrl('?debug=1&copy=web', web), '/pn1.jpg');
+        assert.equal(debugCopyUrl('?debug=1&copy=web', NODE), '/storage/panoramas/pn5.jpg');
+        assert.equal(debugCopyUrl('?debug=1&copy=hd', NODE), null);
+        assert.equal(debugCopyUrl('?copy=hd', web), null);
+        assert.equal(debugCopyUrl('?debug=1', web), null);
     });
 
     test('a photo without an HD copy gets its web copy (the app) or nothing (the website)', () => {
