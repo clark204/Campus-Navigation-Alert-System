@@ -22,7 +22,8 @@ const MESSAGES = new Set(['open', 'show', 'route']);
 /**
  * The viewer's photos from /api/map's data: the phone copies (the web copy while there is none), with the arrows
  * along the walkways the app and /navigate use (photo-links.js), names escaped by tourNodes. A photo with a phone copy
- * carries its web copy as `data.full`, swapped in once it is in view (photo-sharpen.js).
+ * carries its web copy as `data.full` (and its HD copy as `data.hd`); the sharpest one the phone can show is swapped
+ * in once it is in view (photo-sharpen.js).
  */
 export function viewerNodes(data) {
     const phones = new Map((data?.panoramas?.features ?? []).map((feature) => [feature.properties?.id, feature.properties?.phone]));
@@ -31,7 +32,7 @@ export function viewerNodes(data) {
     const points = webCopies.map((point) => ({ ...point, image: phones.get(point.id) || point.image }));
     const graph = buildGraph(data, { warn: () => {} });
     return tourNodes(points, walkLinks(graph, points, { landmarks: data?.landmarks ?? null })).map((node) =>
-        fullById.has(node.id) ? { ...node, data: { full: fullById.get(node.id) } } : node,
+        fullById.has(node.id) ? { ...node, data: { ...node.data, full: fullById.get(node.id) } } : node,
     );
 }
 

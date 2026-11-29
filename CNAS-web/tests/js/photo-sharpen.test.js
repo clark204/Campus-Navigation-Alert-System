@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { createSharpener, isSlowConnection } from '../../resources/js/photo-sharpen.js';
+import {
+    canShowHd,
+    createHdGuard,
+    createSharpener,
+    DEFAULT_FOV,
+    isSlowConnection,
+    minFovFor,
+    sharpCopy,
+    zoomLevelFor,
+} from '../../resources/js/photo-sharpen.js';
 
 const NODE = { id: 'pn5', panorama: '/storage/panoramas/pn5-phone.jpg', data: { full: '/storage/panoramas/pn5.jpg' } };
 
@@ -128,6 +137,19 @@ describe('the sharp photo after the phone copy', () => {
         assert.deepEqual(disposed, [{ blob: 'full-blob' }]);
     });
 
+    test('downloads the copy picked for this device and says which one it swapped in', async () => {
+        const hdNode = { ...NODE, data: { full: '/pn5.jpg', hd: '/pn5-hd.jpg' } };
+        const { sharpener, calls, applied } = setup({
+            pick: (node) => sharpCopy(node, true),
+            apply: (texture, node, url) => applied.push(url),
+        });
+        const done = sharpener.sharpen(hdNode);
+        assert.equal(calls[0].url, '/pn5-hd.jpg');
+        calls[0].resolve('hd-blob');
+        assert.equal(await done, true);
+        assert.deepEqual(applied, ['/pn5-hd.jpg']);
+    });
+
     test('a new photo replaces the one still downloading', async () => {
         const { sharpener, calls, applied } = setup();
         const first = sharpener.sharpen(NODE);
@@ -148,5 +170,93 @@ describe('a slow connection', () => {
         assert.equal(isSlowConnection({ effectiveType: '3g' }), false);
         assert.equal(isSlowConnection({ effectiveType: '4g' }), false);
         assert.equal(isSlowConnection(undefined), false);
+    });
+});
+
+describe('the sharpest copy a device gets', () => {
+    const NODE_HD = { id: 'pn5', panorama: '/pn5-phone.jpg', data: { full: '/pn5.jpg', hd: '/pn5-hd.jpg' } };
+
+    test('HD where the GPU takes 8192 px textures, the web copy where it does not', () => {
+        assert.equal(sharpCopy(NODE_HD, canShowHd({ maxTexture: 16384 })), '/pn5-hd.jpg');
+        assert.equal(sharpCopy(NODE_HD, canShowHd({ maxTexture: 8192 })), '/pn5-hd.jpg');
+        assert.equal(sharpCopy(NODE_HD, canShowHd({ maxTexture: 4096 })), '/pn5.jpg');
+    });
+
+    test('phones short of memory or on 3G keep the web copy; unknown memory is allowed', () => {
+        assert.equal(canShowHd({ maxTexture: 8192, deviceMemory: 2 }), false);
+        assert.equal(canShowHd({ maxTexture: 8192, deviceMemory: 4 }), true);
+        assert.equal(canShowHd({ maxTexture: 8192, deviceMemory: undefined }), true);
+        assert.equal(canShowHd({ maxTexture: 8192, connection: { effectiveType: '3g' } }), false);
+        assert.equal(canShowHd({ maxTexture: 8192, connection: { effectiveType: '4g' } }), true);
+    });
+
+    test('a photo without an HD copy gets its web copy (the app) or nothing (the website)', () => {
+        assert.equal(sharpCopy({ data: { full: '/pn5.jpg' } }, true), '/pn5.jpg');
+        assert.equal(sharpCopy({ panorama: '/pn5.jpg' }, true), null);
+        assert.equal(sharpCopy({ data: { hd: '/pn5-hd.jpg' } }, false), null);
+    });
+});
+
+describe('the HD crash guard', () => {
+    const memoryStorage = (initial = {}) => {
+        const values = new Map(Object.entries(initial));
+        return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), values };
+    };
+
+    test('a page that died while showing an HD photo keeps the web copy from then on', () => {
+        const storage = memoryStorage();
+        const first = createHdGuard(storage);
+        first.trying();
+        // The page dies here (out of GPU memory); the next page load notices.
+        const next = createHdGuard(storage);
+        assert.equal(next.allowed(), false);
+        assert.equal(canShowHd({ maxTexture: 8192, guard: next }), false);
+    });
+
+    test('an HD photo that was drawn keeps HD allowed', () => {
+        const storage = memoryStorage();
+        const guard = createHdGuard(storage);
+        guard.trying();
+        guard.done();
+        assert.equal(createHdGuard(storage).allowed(), true);
+    });
+
+    test('blocked storage leaves HD allowed', () => {
+        const blocked = {
+            getItem: () => {
+                throw new Error('blocked');
+            },
+            setItem: () => {
+                throw new Error('blocked');
+            },
+        };
+        const guard = createHdGuard(blocked);
+        guard.trying();
+        assert.equal(guard.allowed(), true);
+        assert.equal(createHdGuard(null).allowed(), true);
+    });
+});
+
+describe('how far zooming goes', () => {
+    test('a sharper photo can be zoomed further', () => {
+        const phone = { viewHeight: 503, pixelRatio: 2.625 };
+        const fromPhoneCopy = minFovFor({ textureWidth: 2048, ...phone });
+        const fromWebCopy = minFovFor({ textureWidth: 4096, ...phone });
+        const fromHd = minFovFor({ textureWidth: 8192, ...phone });
+        assert.ok(fromPhoneCopy > fromWebCopy && fromWebCopy > fromHd, `${fromPhoneCopy} > ${fromWebCopy} > ${fromHd}`);
+        // 4096 px on a 503 px tall view at 2× : one photo pixel may cover 2.5 screen pixels at most.
+        assert.equal(fromWebCopy, Math.round((503 * 2 * 360) / (4096 * 2.5)));
+    });
+
+    test('never narrower than 20° nor than the default view', () => {
+        assert.equal(minFovFor({ textureWidth: 8192, viewHeight: 300, pixelRatio: 1 }), 20);
+        assert.equal(minFovFor({ textureWidth: 2048, viewHeight: 2000, pixelRatio: 3 }), DEFAULT_FOV);
+        assert.equal(minFovFor({ textureWidth: 0, viewHeight: 500 }), 30);
+    });
+
+    test('the zoom level that opens the photo at the default view', () => {
+        assert.equal(Math.round(zoomLevelFor(DEFAULT_FOV, 30, 90)), 33);
+        assert.equal(zoomLevelFor(90, 30, 90), 0);
+        assert.equal(zoomLevelFor(30, 30, 90), 100);
     });
 });

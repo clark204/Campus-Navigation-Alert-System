@@ -147,6 +147,8 @@ export function panoramasFrom(collection) {
         northOffset: feature.properties.north_offset ?? null,
         image: feature.properties.image,
         thumb: feature.properties.thumb,
+        // The 8192 copy (null when the original was not bigger than 4096), swapped in once the photo is in view.
+        hd: feature.properties.hd ?? null,
         // The day the photo was added ("2026-11-14"), for "Photo taken November 2026"; null from an older map copy.
         taken: feature.properties.taken ?? null,
         coord: feature.geometry.coordinates,
@@ -159,8 +161,10 @@ export const escapeHtml = (text) =>
 // The photo points as virtual-tour nodes for the viewer (GPS mode: arrows placed from the positions; the pose heading
 // turns each photo so its directions are compass bearings). `links` is photo-links.js's walkLinks result. Each arrow
 // keeps its label and bearing in its data, and the photo it leaves from. The viewer shows names as HTML, so they are escaped.
+// A photo with an HD copy carries it as `data.hd`, swapped in by devices that can show it (photo-sharpen.js).
 export function tourNodes(points, links = new Map()) {
     return points.map((p) => ({
+        ...(p.hd ? { data: { hd: p.hd } } : {}),
         id: p.id,
         panorama: p.image,
         name: escapeHtml(p.name),

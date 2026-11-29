@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Building;
 use App\Models\Panorama;
+use App\Services\PanoramaImages;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +23,7 @@ class PanoramaImportTest extends TestCase
     {
         parent::setUp();
         Storage::fake(Panorama::DISK);
+        Storage::fake(PanoramaImages::ORIGINALS_DISK);
         Building::factory()->campus()->create();
     }
 

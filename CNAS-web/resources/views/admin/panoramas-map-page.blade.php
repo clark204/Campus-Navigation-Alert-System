@@ -22,7 +22,7 @@
     <div class="hidden flex-col gap-3 lg:flex" style="height: calc(100dvh - 7.5rem);"
         data-panorama-map-editor data-points="{{ $points->toJson() }}" data-selected="{{ $selected }}" data-floor="{{ $floor }}"
         data-map-url="{{ route('api.map') }}" data-save-url="{{ route('admin.panoramas.batch') }}" data-list-url="{{ route('admin.panoramas.index') }}"
-        data-max-floors="{{ $maxFloors }}">
+        data-max-floors="{{ $maxFloors }}" data-replace-url="{{ route('admin.panoramas.replace', ['panorama' => '__CODE__']) }}">
         {{-- Toolbar: floors, status, save. --}}
         <div class="flex flex-wrap items-center gap-3">
             <div role="group" aria-label="Floor" class="flex items-center gap-1 rounded-xl border border-border bg-surface p-1">
@@ -60,9 +60,17 @@
                 <p data-panel-empty class="text-sm text-text-muted">Click a pin on the map to select its photo. Changed pins are marked in orange.</p>
 
                 <div data-panel hidden class="grid gap-4">
-                    <div>
-                        <h2 data-panel-title class="break-words text-base font-semibold"></h2>
-                        <p data-panel-code class="font-mono text-xs text-text-muted"></p>
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h2 data-panel-title class="break-words text-base font-semibold"></h2>
+                            <p data-panel-code class="font-mono text-xs text-text-muted"></p>
+                        </div>
+                        {{-- A new shot of this spot: sent at once; position, north, name and visibility stay. --}}
+                        <label title="Use a new, sharper shot of the same spot. Position, north, name and visibility stay."
+                            class="shrink-0 cursor-pointer rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-primary transition focus-within:outline-2 focus-within:outline-primary hover:border-primary hover:text-primary has-disabled:cursor-wait has-disabled:opacity-60">
+                            <span data-editor-replace-label>Replace photo</span>
+                            <input type="file" data-editor-replace accept="image/jpeg" class="sr-only">
+                        </label>
                     </div>
 
                     {{-- 2. North: the viewer, with the walkways drawn on the ground when "Line it up" is on. --}}

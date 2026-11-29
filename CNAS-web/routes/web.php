@@ -51,8 +51,9 @@ use Illuminate\Support\Facades\Route;
 
 // Open to everyone, signed in or not.
 Route::view('/navigate', 'pages.navigate-page')->name('navigate');
-// The bare 360° viewer the mobile app shows in a WebView (resources/js/photo-viewer-embed.js).
-Route::view('/app/photo-viewer', 'pages.photo-viewer-page')->name('app.photo-viewer');
+// The bare 360° viewer the mobile app shows in a WebView (resources/js/photo-viewer-embed.js). Never cached, so the
+// WebView always gets the page naming the newest build (its scripts have hashed names, so they can be cached).
+Route::view('/app/photo-viewer', 'pages.photo-viewer-page')->middleware(SetCacheHeaders::using('no_store;private'))->name('app.photo-viewer');
 
 // "Turn on emergency alerts" (browser push). Guests subscribe anonymously; signed-in users are linked to their account.
 Route::controller(PushSubscriptionController::class)->prefix('push-subscriptions')->name('push-subscriptions.')
@@ -193,6 +194,8 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->prefix('admin')->name('ad
         Route::put('/batch', 'saveAll')->name('batch');
         Route::get('/{panorama}/edit', 'edit')->name('edit');
         Route::put('/{panorama}', 'update')->name('update');
+        // A new photo for a photo point (everything else is kept): one per request, so "Replace photos" sends them one by one.
+        Route::post('/{panorama}/photo', 'replacePhoto')->name('replace');
         Route::patch('/{panorama}/visibility', 'visibility')->name('visibility');
         Route::delete('/{panorama}', 'destroy')->name('destroy');
     });

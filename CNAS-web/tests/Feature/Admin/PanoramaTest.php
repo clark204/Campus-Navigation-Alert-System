@@ -10,6 +10,7 @@ use App\Models\Panorama;
 use App\Models\Path;
 use App\Models\User;
 use App\Services\CampusMap;
+use App\Services\PanoramaImages;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -30,6 +31,7 @@ class PanoramaTest extends TestCase
     {
         parent::setUp();
         Storage::fake(Panorama::DISK);
+        Storage::fake(PanoramaImages::ORIGINALS_DISK);
         Building::factory()->campus()->create();
     }
 

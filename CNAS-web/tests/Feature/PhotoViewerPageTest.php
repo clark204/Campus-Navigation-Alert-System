@@ -11,6 +11,13 @@ use Tests\TestCase;
  */
 class PhotoViewerPageTest extends TestCase
 {
+    public function test_the_app_never_gets_an_old_copy_of_the_page_from_its_cache(): void
+    {
+        $response = $this->get(route('app.photo-viewer'))->assertOk();
+
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+    }
+
     public function test_guests_get_the_bare_viewer_page(): void
     {
         $this->get(route('app.photo-viewer'))

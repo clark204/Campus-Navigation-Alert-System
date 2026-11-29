@@ -12,6 +12,7 @@ import {
     payloadFor,
     select,
     setFloor,
+    setImage,
     setName,
     setNorth,
     setVisible,
@@ -38,6 +39,16 @@ const saved = () =>
     ]);
 
 describe('editor: selecting, dragging and the unsaved state', () => {
+    test('a replaced photo shows the new image, keeps edits not saved yet and is not a change to save', () => {
+        let state = move(saved(), 'pn2', { latitude: at(14)[1], longitude: at(14)[0] });
+        state = setImage(state, 'pn2', '/storage/panoramas/pn2-new.jpg');
+        assert.equal(state.drafts.get('pn2').image, '/storage/panoramas/pn2-new.jpg');
+        assert.equal(state.drafts.get('pn2').latitude, at(14)[1]);
+        assert.deepEqual(changedCodes(state), ['pn2']);
+        assert.equal(isChanged(setImage(saved(), 'pn1', '/x.jpg'), 'pn1'), false);
+        assert.equal(discard(state, 'pn2').drafts.get('pn2').image, '/storage/panoramas/pn2-new.jpg');
+    });
+
     test('only saved photos can be selected', () => {
         const state = select(saved(), 'pn2');
         assert.equal(state.selected, 'pn2');

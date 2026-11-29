@@ -281,6 +281,12 @@ if (panoramasUpload) {
     import('./panoramas-upload.js').then(({ initPanoramasUpload }) => initPanoramasUpload(panoramasUpload));
 }
 
+// Admin "360° photos" list: "Replace photo" on each row, and "Replace photos" (many at once, matched by file name).
+const panoramasReplace = document.querySelector('[data-replace-modal]');
+if (panoramasReplace) {
+    import('./panoramas-replace.js').then(({ initPanoramasReplace }) => initPanoramasReplace(panoramasReplace));
+}
+
 // Admin "360° photos" list: the preview of a photo, with its link arrows, in a modal.
 const panoramasList = document.querySelector('[data-panoramas-list]');
 if (panoramasList) {

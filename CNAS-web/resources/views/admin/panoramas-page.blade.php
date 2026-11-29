@@ -14,11 +14,23 @@
                     Photo points people can open on the campus map and while navigating. A photo is hidden until its north is set and you show it to users.
                 </p>
             </div>
-            <button type="button" data-open-upload aria-haspopup="dialog" aria-controls="upload-modal"
-                class="shrink-0 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover">
-                Upload photo
-            </button>
+            <div class="flex shrink-0 flex-wrap gap-2">
+                <button type="button" data-open-replace aria-haspopup="dialog" aria-controls="replace-modal" @disabled($total === 0)
+                    class="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-text-primary transition hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40">
+                    Replace photos
+                </button>
+                <button type="button" data-open-upload aria-haspopup="dialog" aria-controls="upload-modal"
+                    class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover">
+                    Upload photo
+                </button>
+            </div>
         </div>
+
+        @if ($errors->replace->any())
+            <p role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                The photo was not replaced: {{ $errors->replace->first('photo') }}
+            </p>
+        @endif
 
         @error('is_visible')
             <p role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $message }}</p>
@@ -72,6 +84,46 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        {{-- "Replace photos": new, sharper shots of photos already here. Each file replaces the photo whose number is in
+             its name (p3.jpg → pn3); they are sent one by one (panoramas-replace.js). --}}
+        <div id="replace-modal" data-replace-modal hidden role="dialog" aria-modal="true" aria-labelledby="replace-title"
+            data-points="{{ $points->map(fn ($point) => ['code' => $point['code'], 'name' => $point['name']])->toJson() }}"
+            data-replace-url="{{ route('admin.panoramas.replace', ['panorama' => '__CODE__']) }}"
+            data-max-bytes="{{ $maxBytes }}" data-too-big="{{ \App\Http\Requests\Admin\StorePanoramaRequest::tooBigMessage() }}"
+            class="fixed inset-0 z-[900] flex items-center justify-center bg-neutral-950/60 p-4">
+            <div class="grid max-h-[90dvh] w-full max-w-lg grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-4 rounded-2xl border border-border bg-surface p-5 shadow-2xl">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 id="replace-title" class="font-semibold">Replace photos</h2>
+                        <p class="mt-1 text-sm text-text-muted">
+                            Pick the new photos. Each one replaces the photo with the number in its file name: p3.jpg replaces pn3. Positions, north, names and visibility stay as they are, so use a new shot of the same spot.
+                        </p>
+                    </div>
+                    <button type="button" data-replace-close aria-label="Close"
+                        class="grid size-9 shrink-0 place-items-center rounded-full text-text-muted transition hover:bg-bg-light hover:text-primary">
+                        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
+                </div>
+                <div class="min-w-0">
+                    <label for="replace-files" class="mb-1.5 block text-xs font-semibold">Photos <span class="font-normal text-text-muted">(JPEG, up to {{ $maxSize }} each)</span></label>
+                    <input id="replace-files" data-replace-files type="file" accept="image/jpeg" multiple
+                        class="block w-full text-sm text-text-muted file:mr-3 file:rounded-lg file:border file:border-border file:bg-bg-light file:px-3 file:py-2 file:text-sm file:font-semibold file:text-text-primary">
+                </div>
+                <ul data-replace-rows hidden aria-live="polite" class="min-h-0 divide-y divide-border overflow-y-auto rounded-xl border border-border px-3"></ul>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <p data-replace-summary role="status" class="mr-auto text-sm text-text-muted"></p>
+                    <button type="button" data-replace-close
+                        class="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-text-primary transition hover:border-primary hover:text-primary">
+                        Close
+                    </button>
+                    <button type="button" data-replace-start disabled
+                        class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40">
+                        Replace photos
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -160,6 +212,14 @@
                                             class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-primary transition hover:border-primary hover:text-primary">
                                             Preview<span class="sr-only"> {{ $panorama->name }}</span>
                                         </button>
+                                        {{-- Picking a file sends it straight away (panoramas-replace.js); everything but the photo is kept. --}}
+                                        <form method="POST" action="{{ route('admin.panoramas.replace', ['panorama' => $panorama, ...request()->only(['q', 'status', 'page'])]) }}" enctype="multipart/form-data" data-replace-one>
+                                            @csrf
+                                            <label class="block cursor-pointer rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-primary transition focus-within:outline-2 focus-within:outline-primary hover:border-primary hover:text-primary">
+                                                <span data-replace-label>Replace photo</span><span class="sr-only"> of {{ $panorama->name }}</span>
+                                                <input type="file" name="photo" accept="image/jpeg" class="sr-only">
+                                            </label>
+                                        </form>
                                         <a href="{{ route('admin.panoramas.map', ['photo' => $panorama->code]) }}"
                                             class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text-primary transition hover:border-primary hover:text-primary">
                                             Edit<span class="sr-only"> {{ $panorama->name }}</span>

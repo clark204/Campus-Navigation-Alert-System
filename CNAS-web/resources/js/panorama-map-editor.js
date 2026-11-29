@@ -21,6 +21,7 @@ import {
     payloadFor,
     select,
     setFloor,
+    setImage,
     setName,
     setNorth,
     setVisible,
@@ -36,6 +37,7 @@ import {
     viewBearing,
     northOffsetFrom,
 } from './panoramas.js';
+import { failureMessage } from './panorama-replace.js';
 import { walkLinks } from './photo-links.js';
 
 const PATH_FLOOR = ['coalesce', ['get', 'floor'], 1];
@@ -574,6 +576,40 @@ export async function initPanoramaMapEditor(root) {
         say('Discarded every change.');
     });
     $('[data-save-one]').addEventListener('click', () => state.selected && save([state.selected]));
+
+    // "Replace photo": a new shot of the selected spot. Only the photo changes on the server; edits not saved yet stay.
+    const replaceInput = $('[data-editor-replace]');
+    const replaceLabel = $('[data-editor-replace-label]');
+    replaceInput.addEventListener('change', async () => {
+        const file = replaceInput.files[0];
+        const code = state.selected;
+        if (!file || !code) return;
+        replaceLabel.textContent = 'Replacing…';
+        replaceInput.disabled = true;
+        const body = new FormData();
+        body.append('photo', file);
+        try {
+            const response = await fetch(root.dataset.replaceUrl.replace('__CODE__', encodeURIComponent(code)), {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
+                body,
+            });
+            const answer = await response.json().catch(() => null);
+            if (!response.ok) {
+                say(`The photo was not replaced: ${failureMessage(response.status, answer)}`);
+                return;
+            }
+            state = setImage(state, code, answer.image);
+            if (viewer && viewerCode === code) viewer.setPanorama(answer.image, { showLoader: true });
+            say(answer.message);
+        } catch {
+            say('The photo was not replaced: no connection to the server. Check the connection and try again.');
+        } finally {
+            replaceLabel.textContent = 'Replace photo';
+            replaceInput.disabled = false;
+            replaceInput.value = '';
+        }
+    });
     $('[data-discard-one]').addEventListener('click', () => {
         apply(discard(state, state.selected));
         lineUp = false;
