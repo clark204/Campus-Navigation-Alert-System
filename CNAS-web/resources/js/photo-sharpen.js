@@ -11,20 +11,47 @@ export const FULL_TIMEOUT_MS = 30000;
 
 export const HD_WIDTH = 8192;
 
-// An 8192×4096 photo takes 128 MB on the GPU (and as much again while it is decoded): phones that say they have less
-// memory than this (navigator.deviceMemory, in GB) keep the 4096 copy.
-const HD_MIN_MEMORY_GB = 4;
+/**
+ * A phone or tablet (the app's WebView is one): the browser's own answer (navigator.userAgentData.mobile) where it
+ * gives one, else the user agent. Desktop and laptop browsers are never phones, touch screen or not.
+ */
+export function isPhone({ userAgentData, userAgent = '' } = {}) {
+    if (typeof userAgentData?.mobile === 'boolean') return userAgentData.mobile;
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent);
+}
 
 /**
- * Whether this device gets the HD copy: its GPU takes textures that wide (else the viewer would shrink it again), it
- * doesn't say it is short of memory, the link is faster than 3G, and an HD photo never crashed the page here before
- * (createHdGuard).
+ * Whether this device gets the HD copy, and why (shown by the ?debug=1 badge).
+ * - Every device: only when the GPU takes 8192 px textures; a smaller limit would make the viewer shrink it again.
+ * - Desktop and laptop: always. Memory and connection are not looked at: privacy browsers (Brave) hide or fake them.
+ * - Phone: not on Data Saver or 2G (`slow`), and not after an HD photo crashed the page here before (createHdGuard).
+ *   A missing memory or connection value is unknown, not weak, so it never blocks HD.
  */
-export function canShowHd({ maxTexture = 0, deviceMemory, connection, guard } = {}) {
-    if (maxTexture < HD_WIDTH) return false;
-    if (typeof deviceMemory === 'number' && deviceMemory < HD_MIN_MEMORY_GB) return false;
-    if (connection?.effectiveType === '3g') return false;
-    return guard ? guard.allowed() : true;
+export function hdDecision({ maxTexture = 0, phone = false, slow = false, guard = null } = {}) {
+    if (maxTexture < HD_WIDTH) return { hd: false, reason: `GPU max texture ${maxTexture || 'unknown'} is under ${HD_WIDTH}` };
+    if (!phone) return { hd: true, reason: 'desktop: HD always' };
+    if (slow) return { hd: false, reason: 'phone on Data Saver or 2G' };
+    if (guard && !guard.allowed()) return { hd: false, reason: 'an HD photo crashed this page before on this phone' };
+    return { hd: true, reason: 'phone: GPU allows HD' };
+}
+
+/** Which copy a texture this wide is: 'HD 8192', 'web 4096' or 'phone 2048'. */
+export function copyLabel(width) {
+    if (width >= HD_WIDTH) return 'HD 8192';
+    if (width >= 4096) return 'web 4096';
+    return 'phone 2048';
+}
+
+/** The ?debug=1 badge: the copy on screen and its size, the GPU limit, the HD decision and what the swap did. */
+export function debugBadgeText({ width = 0, height = 0, maxTexture = 0, decision = null, status = '' }) {
+    return [
+        `On screen: ${width ? `${copyLabel(width)} (${width}×${height})` : 'loading'}`,
+        `GPU max texture: ${maxTexture || 'unknown'}`,
+        `HD: ${decision ? `${decision.hd ? 'yes' : 'no'}, ${decision.reason}` : 'not decided yet'}`,
+        status,
+    ]
+        .filter(Boolean)
+        .join('\n');
 }
 
 /** The copy to swap in once the photo is in view: HD where allowed, else the web copy (the app), else none. */
@@ -57,15 +84,16 @@ export function createHdGuard(storage) {
         trying: () => {
             if (read() !== 'off') write('trying');
         },
-        /** It was drawn, or the swap stopped without a crash. */
+        /** It was drawn, or the swap stopped without a crash (the page was closed normally: `pagehide`). */
         done: () => {
             if (read() === 'trying') write('ok');
         },
     };
 }
 
-// The view: a little wider than the viewer's own default (60° tall), so each photo pixel covers fewer screen pixels.
-export const DEFAULT_FOV = 70;
+// The view: 80° tall, a normal wide view (A-Frame's default, which renderstuff.com's viewer uses); the viewer's own
+// default is 60°. Wider also means each photo pixel covers fewer screen pixels.
+export const DEFAULT_FOV = 80;
 export const MAX_FOV = 90;
 // Zooming stops where one photo pixel would cover more than this many screen pixels: past it there is only blur.
 export const MAX_STRETCH = 2.5;
