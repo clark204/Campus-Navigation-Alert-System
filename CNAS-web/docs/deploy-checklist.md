@@ -333,7 +333,7 @@ Use a phone on mobile data (not the campus Wi-Fi) and a computer. Tick each one.
 5. **Sign in again** on another device with the school ID.
 6. **/navigate over HTTPS on the phone:** pick a start and a destination, Start. The location prompt appears, the
    dot moves, and the "Beta: directions may be off…" note shows above the pickers.
-7. **Alerts on:** on the phone's browser, turn on emergency alerts. Install the CNAS app (preview APK, see
+7. **Alerts on:** on the phone's browser, turn on emergency alerts. Install the TCC NAV app (preview APK, see
    CNAS-mobile/README.md) and allow notifications. System status → Push subscribers counts both.
 8. **Send a DRILL:** Admin → Alerts → Send, tick **Drill**, level Emergency. Within a minute: the web push on the
    phone browser, the phone push from the app (drill sound), and the takeover on open pages saying DRILL.

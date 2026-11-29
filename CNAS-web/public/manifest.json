@@ -1,7 +1,7 @@
 {
     "id": "/",
-    "name": "CNAS – TCC NAV",
-    "short_name": "CNAS",
+    "name": "TCC NAV",
+    "short_name": "TCC NAV",
     "description": "Find your way around Tagoloan Community College and get campus emergency alerts.",
     "start_url": "/",
     "scope": "/",

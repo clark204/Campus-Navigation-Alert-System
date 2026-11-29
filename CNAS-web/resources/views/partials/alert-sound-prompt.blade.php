@@ -12,7 +12,7 @@
         </span>
         <div>
             <h2 id="sound-prompt-title" class="text-sm font-semibold">Hear the alarm if there's an emergency</h2>
-            <p class="mt-0.5 text-sm text-text-muted">Your browser keeps CNAS silent until you allow sound.</p>
+            <p class="mt-0.5 text-sm text-text-muted">Your browser keeps TCC NAV silent until you allow sound.</p>
         </div>
     </div>
     <div class="mt-3 flex justify-end gap-2">

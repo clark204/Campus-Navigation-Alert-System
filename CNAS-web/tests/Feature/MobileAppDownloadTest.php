@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
- * "Get the CNAS app" (docs/settings.md "Mobile app"): the admin's APK link setting, the download prompt (bottom sheet
+ * "Get the TCC NAV app" (docs/settings.md "Mobile app"): the admin's APK link setting, the download prompt (bottom sheet
  * on Android, QR code modal on desktop, nothing on iPhone), the footer and landing links, and the Settings cards.
  */
 class MobileAppDownloadTest extends TestCase
@@ -121,12 +121,12 @@ class MobileAppDownloadTest extends TestCase
             ->assertOk()
             ->assertSee('data-platform="android"', false)
             ->assertSee('data-auto', false)
-            ->assertSee('Get the CNAS app')
+            ->assertSee('Get the TCC NAV app')
             ->assertSee('Faster directions and emergency alerts even when your phone is locked.')
             ->assertSee('Version 1.0.0')
             ->assertSee('href="'.self::APK.'" download data-app-download-get', false)
             ->assertSee('allow &quot;Install unknown apps&quot;', false)
-            ->assertDontSee('QR code of the CNAS app download link');
+            ->assertDontSee('QR code of the TCC NAV app download link');
     }
 
     public function test_desktop_gets_the_qr_code_modal(): void
@@ -136,7 +136,7 @@ class MobileAppDownloadTest extends TestCase
         $this->withHeader('User-Agent', self::DESKTOP)->get(route('landing'))
             ->assertOk()
             ->assertSee('data-platform="desktop"', false)
-            ->assertSee('Get the CNAS app on your Android phone')
+            ->assertSee('Get the TCC NAV app on your Android phone')
             ->assertSee("Scan with your Android phone's camera", false)
             ->assertSee('<svg', false)
             ->assertSee('Copy link')
@@ -151,7 +151,7 @@ class MobileAppDownloadTest extends TestCase
         $this->withHeader('User-Agent', self::IPHONE)->get(route('landing'))
             ->assertOk()
             ->assertDontSee('data-app-download', false)
-            ->assertDontSee('Get the Android app');
+            ->assertDontSee('Get the TCC NAV app');
     }
 
     public function test_nothing_shows_while_switched_off_or_without_a_link(): void
@@ -162,8 +162,8 @@ class MobileAppDownloadTest extends TestCase
                 $this->withHeader('User-Agent', $userAgent)->get(route('landing'))
                     ->assertOk()
                     ->assertDontSee('data-app-download', false)
-                    ->assertDontSee('Get the Android app')
-                    ->assertDontSee('Get the CNAS app');
+                    ->assertDontSee('Get the TCC NAV app')
+                    ->assertDontSee('Get the TCC NAV app');
             }
         }
     }
@@ -178,7 +178,7 @@ class MobileAppDownloadTest extends TestCase
         // Sign-in page: the footer link opens the modal, but it never opens by itself there.
         $this->withHeader('User-Agent', self::DESKTOP)->get(route('login'))
             ->assertOk()
-            ->assertSee('Get the Android app')
+            ->assertSee('Get the TCC NAV app')
             ->assertSee('data-app-download ', false)
             ->assertDontSee('data-auto', false);
     }
@@ -206,7 +206,7 @@ class MobileAppDownloadTest extends TestCase
             ->assertSee('id="tab-get-the-app"', false)
             ->assertSee('Directions and emergency alerts even when your phone is locked.')
             ->assertSee('Download APK')
-            ->assertSee('Open CNAS and sign in with your web account.');
+            ->assertSee('Open TCC NAV and sign in with your web account.');
 
         $faculty = User::factory()->create(['role' => UserRole::Faculty]);
         $this->actingAs($faculty)->withHeader('User-Agent', self::DESKTOP)->get(route('faculty.settings', ['tab' => 'get-the-app']))
@@ -222,7 +222,7 @@ class MobileAppDownloadTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::Student]))
             ->withHeader('User-Agent', self::IPHONE)->get(route('student.settings', ['tab' => 'get-the-app']))
             ->assertOk()
-            ->assertSee('The app is for Android for now. You can keep using CNAS in your browser.')
+            ->assertSee('The app is for Android for now. You can keep using TCC NAV in your browser.')
             ->assertDontSee('Download APK');
     }
 

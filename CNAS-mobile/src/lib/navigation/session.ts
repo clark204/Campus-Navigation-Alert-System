@@ -74,7 +74,7 @@ const HEADING_TICK_MS = 250;
 const HEADING_TURN_DEG = 2;
 const ROUTE_AHEAD_METERS = 5;
 // The app's own wording for what main.js says about the browser.
-const LOCATION_DENIED_NOTE = "Location access is turned off for CNAS, so the dot can't follow you. Allow location for CNAS in your phone's settings.";
+const LOCATION_DENIED_NOTE = "Location access is turned off for TCC NAV, so the dot can't follow you. Allow location for TCC NAV in your phone's settings.";
 const LOCATION_OFF_NOTE = "Your phone's location is turned off, so the dot can't follow you. Turn on location, then start again.";
 const noFixNote = (accuracy: number | null) =>
   accuracy

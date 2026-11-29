@@ -131,7 +131,7 @@
     }
     .toast:is(:hover, :focus-within) .toast-timer { animation-play-state: paused; }
 
-    /* "Get the CNAS app" (partials/app-download, resources/js/app-download.js): a modal <dialog>. Android gets a bottom
+    /* "Get the TCC NAV app" (partials/app-download, resources/js/app-download.js): a modal <dialog>. Android gets a bottom
        sheet that slides up, desktop a centred card that scales in; with reduced motion both only fade. */
     .app-download {
         max-width: none;

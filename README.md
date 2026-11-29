@@ -83,7 +83,7 @@ CNAS is a **Laravel monolith with a mobile client**, kept in one repository:
 
 - `CNAS-web` is the whole server: the website (Blade pages), the JSON API, the business rules, the database and the
   background jobs.
-- `CNAS-mobile` is an Expo app. It has no server of its own and talks only to CNAS-web's `/api`.
+- `CNAS-mobile` is an Expo app, called **TCC NAV** on the phone. It has no server of its own and talks only to CNAS-web's `/api`.
 - Route finding runs on the device, not on the server. The navigation engine is plain JavaScript in
   `CNAS-web/resources/js/navigation`. The website loads it directly, and the app imports the same files through
   Metro (`@nav/…`), so both give the same directions.
@@ -92,7 +92,7 @@ CNAS is a **Laravel monolith with a mobile client**, kept in one repository:
 flowchart TB
     subgraph Clients
         B["Web browser<br/>(students, faculty, staff,<br/>admin, guests)"]
-        A["CNAS mobile app<br/>(Expo, React Native)"]
+        A["TCC NAV mobile app<br/>(Expo, React Native)"]
     end
 
     subgraph WEB["CNAS-web"]

@@ -26,7 +26,7 @@ export function AlertsPrompt() {
             Turn on emergency alerts
           </Text>
           <Text style={type.body}>
-            Get fire, earthquake and other campus alerts even when CNAS is closed or your phone is locked.
+            Get fire, earthquake and other campus alerts even when TCC NAV is closed or your phone is locked.
           </Text>
           <View style={styles.list}>
             <Point color={colors.alarm} text="Emergencies ring like an alarm." />

@@ -17,7 +17,7 @@
         <li class="flex gap-3">
             <span class="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-white" aria-hidden="true">1</span>
             <div>
-                <p class="font-semibold text-text-primary">Go to the CNAS administrator</p>
+                <p class="font-semibold text-text-primary">Go to the TCC NAV administrator</p>
                 <p class="mt-0.5 text-text-muted">Bring your school ID. Tell them the email you want to use from now on.</p>
             </div>
         </li>

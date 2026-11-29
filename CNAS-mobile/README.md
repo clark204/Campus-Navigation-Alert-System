@@ -1,12 +1,12 @@
 # CNAS mobile
 
-The phone app for CNAS (Campus Navigation & Alert System), Tagoloan Community College. Expo SDK 58, Expo Router,
+The phone app for CNAS (Campus Navigation & Alert System), Tagoloan Community College. On the phone it is called **TCC NAV** (`app.json` `name`); the package name stays `online.tccmapsafe.cnas`. Expo SDK 58, Expo Router,
 TypeScript. It talks only to the CNAS-web API (`../CNAS-web/routes/api.php`).
 
 It covers sign-in, COR registration, email verification, forgot password, in-app emergency alerts, the campus map and
 walking navigation with voice (see "Navigation" below).
 
-Everything except push notifications runs in Expo Go. Push alerts (the phone rings for an emergency while CNAS is
+Everything except push notifications runs in Expo Go. Push alerts (the phone rings for an emergency while TCC NAV is
 closed) need the development build or the preview APK: see "Push alerts" below. Navigation added native modules
 (expo-location, expo-speech, expo-sensors, expo-camera, expo-keep-awake), and street view added react-native-webview
 (2026-11-29), so a development build or preview APK made before them must be built again.
@@ -252,7 +252,7 @@ You need an Expo account (free) and a Google account for Firebase. Run every com
 
 ### Every time you work on the app
 
-- **Start:** `npx expo start` in `CNAS-mobile`. With `expo-dev-client` installed it targets the development build. Open the "CNAS" app on the phone (the development build, not Expo Go) and pick the server, or scan the QR code. JS changes reload as usual.
+- **Start:** `npx expo start` in `CNAS-mobile`. With `expo-dev-client` installed it targets the development build. Open the "TCC NAV" app on the phone (the development build, not Expo Go) and pick the server, or scan the QR code. JS changes reload as usual.
 - **Rebuild** (step 5) only after changing `app.json`, `app.config.js`, a config plugin or a package with native code.
 - **Expo Go instead:** `npx expo start --go`.
 - **Demo APK:** see "Preview build for the live site" below.
@@ -266,7 +266,7 @@ You need an Expo account (free) and a Google account for Firebase. Run every com
 5. **Tap opens the takeover:** send an emergency, dismiss the takeover in the app, close the app, then tap the notification. The app opens straight into the red takeover. Try it from a fully closed app too.
 6. **Push while open:** with the app open on Home, send an emergency. The takeover appears at once, not after up to 15 s, and there is no second system banner.
 7. **Sign out keeps alerts:** sign out, lock the phone, send an alert. It still arrives. In the database, the phone's `device_push_tokens` row has `user_id` null.
-8. **Alerts off:** on Home, turn off "Emergency alerts on this phone", then send an alert. No notification arrives (the row is gone), but the in-app takeover or toast still shows when CNAS is open. Turn it back on and the row comes back.
+8. **Alerts off:** on Home, turn off "Emergency alerts on this phone", then send an alert. No notification arrives (the row is gone), but the in-app takeover or toast still shows when TCC NAV is open. Turn it back on and the row comes back.
 9. **Second phone marks safe:** sign in with the same account on another phone or on the website, send an emergency, and tap "I'm safe" there. Within 15 s the first phone's button shows "Marked safe".
 10. **Permission said no:** on a fresh install, answer "Not now" or "Don't allow". Home shows "Turn on alerts". Tapping it asks again, or opens the phone's settings once Android stops asking.
 11. **Expo Go still works:** `npx expo start --go`. The app runs, and the console says push is skipped.
@@ -306,7 +306,7 @@ with the same key, which EAS keeps for you: always build with this same Expo pro
 ### 3. Check the APK on a phone
 
 1. Download the APK from the build page on an Android phone and install it (allow "Install unknown apps").
-2. Turn off Wi-Fi (mobile data only), open CNAS: the map loads and Navigate shows the "BETA" note. That data came
+2. Turn off Wi-Fi (mobile data only), open TCC NAV: the map loads and Navigate shows the "BETA" note. That data came
    from the live site.
 3. Sign in with a real account, allow notifications, then send a DRILL from the website (deploy checklist, section 4).
    The phone rings with the drill sound, and the website's Settings → System status counts one more phone.
@@ -326,7 +326,7 @@ The link must be a direct `https://` download that works for anyone, without sig
 - Don't use the EAS build page link: it expires and asks for an Expo sign-in.
 
 Then on the website, as admin: **Settings → Mobile app** → paste the link into "APK download link", type the version
-(`1.0.0`), switch on Show "Get the CNAS app", Save. Check on an Android phone that the landing page offers the
+(`1.0.0`), switch on Show "Get the TCC NAV app", Save. Check on an Android phone that the landing page offers the
 download and that the file installs; on a computer the footer link shows the QR code.
 
 For an update: build, publish a new release (or replace the Drive file), paste the new link and version, Save.

@@ -11,7 +11,7 @@ self.addEventListener('push', (event) => {
     } catch {
         payload = { body: event.data?.text() ?? '' };
     }
-    const { title = 'CNAS emergency alert', ...options } = payload;
+    const { title = 'TCC NAV emergency alert', ...options } = payload;
 
     event.waitUntil(
         (async () => {

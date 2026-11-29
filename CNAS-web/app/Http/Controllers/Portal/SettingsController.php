@@ -21,7 +21,7 @@ class SettingsController extends Controller
         'navigation' => 'Navigation',
     ];
 
-    /** Shown only while the admin's "Get the CNAS app" is on with a link (docs/settings.md "Mobile app"). */
+    /** Shown only while the admin's "Get the TCC NAV app" is on with a link (docs/settings.md "Mobile app"). */
     public const APP_TAB = ['get-the-app' => 'Get the app'];
 
     public function __invoke(Request $request, MobileApp $mobileApp): View

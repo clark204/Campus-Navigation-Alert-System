@@ -124,7 +124,7 @@ class SettingsController extends Controller
     // ---------- Mobile app (read-only here: edited on the website's Settings → Mobile app)
 
     /**
-     * The APK link, its version label, the switch, and `available` (on and with a link: "Get the CNAS app" shows).
+     * The APK link, its version label, the switch, and `available` (on and with a link: "Get the TCC NAV app" shows).
      */
     public function mobileApp(MobileApp $mobileApp): JsonResponse
     {

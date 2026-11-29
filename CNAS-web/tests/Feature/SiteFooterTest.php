@@ -49,7 +49,7 @@ class SiteFooterTest extends TestCase
 
         $response->assertSeeInOrder([
             '<footer id="contact"',
-            'Contact the CNAS administrator',
+            'Contact the TCC NAV administrator',
             'Problems signing up, or someone already registered with your student ID? Get in touch.',
             'mailto:help@test.example',
             '</footer>',
@@ -62,7 +62,7 @@ class SiteFooterTest extends TestCase
         $html = $this->get(route('landing'))->assertOk()->getContent();
 
         $this->assertSame(1, substr_count($html, 'id="contact"'));
-        $this->assertSame(1, substr_count($html, 'Contact the CNAS administrator'));
+        $this->assertSame(1, substr_count($html, 'Contact the TCC NAV administrator'));
         $this->assertStringNotContainsString('NEED HELP?', $html);
     }
 

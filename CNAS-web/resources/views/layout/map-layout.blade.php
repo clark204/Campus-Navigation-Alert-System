@@ -16,7 +16,7 @@
 <body class="overflow-hidden bg-bg-light font-sans text-text-primary antialiased">
     @yield('content.map')
 
-    {{-- "Get the CNAS app" (/navigate): never over an alert, see app-download.js. --}}
+    {{-- "Get the TCC NAV app" (/navigate): never over an alert, see app-download.js. --}}
     @include('partials.app-download', ['autoPrompt' => request()->routeIs('navigate')])
 
     {{-- The banner covers the map's top bar while an alert is up. No sound prompt: "Show route to safety" is the tap

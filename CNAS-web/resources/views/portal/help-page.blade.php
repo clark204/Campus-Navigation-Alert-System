@@ -21,7 +21,7 @@
     <div class="flex flex-col gap-6">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Help &amp; contact</h1>
-            <p class="mt-1 text-sm text-text-muted">A problem with your account, your schedule or the campus map? Tell the CNAS administrator here.</p>
+            <p class="mt-1 text-sm text-text-muted">A problem with your account, your schedule or the campus map? Tell the TCC NAV administrator here.</p>
         </div>
 
         <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

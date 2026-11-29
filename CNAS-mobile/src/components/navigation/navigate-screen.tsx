@@ -183,7 +183,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
     if (!fallback) return { start: null, note: null, waitingForHere: canWait };
     const gate = fallback.name;
     const why = !canWait
-      ? `Location is off for CNAS, so the route starts at ${gate}.`
+      ? `Location is off for TCC NAV, so the route starts at ${gate}.`
       : check.reason === 'imprecise' && check.accuracy !== null
         ? `Your location is only accurate to about ${Math.round(check.accuracy)} m here (it needs ${GPS_MAX_ACCURACY} m), so the route starts at ${gate} for now.`
         : check.reason === 'far'
@@ -388,7 +388,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
   const hereDetail = here.ok
     ? `Accurate to about ${Math.round(fix?.coords.accuracy ?? 0)} m`
     : location === 'denied' || location === 'off'
-      ? 'Location is off for CNAS'
+      ? 'Location is off for TCC NAV'
       : here.reason === 'imprecise'
         ? `Only accurate to about ${Math.round(here.accuracy ?? 0)} m yet`
         : here.reason === 'far'
@@ -463,7 +463,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
             <MapButton label={muted ? 'Unmute voice' : 'Mute voice'} active={muted} onPress={() => voice.setMuted(!muted)}>
               <Icon name={muted ? 'mute' : 'volume'} size={24} color={colors.primary} strokeWidth={2.2} />
             </MapButton>
-            <MapButton label="Scan a CNAS QR code where you are" onPress={() => setScanning(true)}>
+            <MapButton label="Scan a TCC NAV QR code where you are" onPress={() => setScanning(true)}>
               <QrGlyph />
             </MapButton>
             {!following && (

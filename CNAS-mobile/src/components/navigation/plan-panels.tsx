@@ -64,7 +64,7 @@ export function StartChip({ label, detail, onPress, onScan }: { label: string; d
         </Text>
         {detail ? <Text style={styles.chipDetail}>{detail}</Text> : null}
       </Pressable>
-      <Pressable onPress={onScan} accessibilityRole="button" accessibilityLabel="Scan a CNAS QR code to start where it is posted" style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
+      <Pressable onPress={onScan} accessibilityRole="button" accessibilityLabel="Scan a TCC NAV QR code to start where it is posted" style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
         <QrGlyph />
         <Text style={styles.chipLabel}>Scan QR</Text>
       </Pressable>

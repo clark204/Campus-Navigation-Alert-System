@@ -11,7 +11,7 @@
         </div>
 
         <section aria-labelledby="contact-heading">
-            <h2 id="contact-heading" class="text-base font-bold text-white">Contact the CNAS administrator</h2>
+            <h2 id="contact-heading" class="text-base font-bold text-white">Contact the TCC NAV administrator</h2>
             <p class="mt-3 text-sm leading-6">Problems signing up, or someone already registered with your student ID? Get in touch.</p>
             <div class="mt-4">
                 @include('partials.contact-details', ['onDark' => true])

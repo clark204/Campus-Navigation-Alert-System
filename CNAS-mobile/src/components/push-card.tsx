@@ -39,8 +39,8 @@ export function PushCard({ compact }: { compact?: boolean }) {
           <Text style={type.label}>Turn on alerts</Text>
           <Text style={styles.small}>
             {permission.canAskAgain
-              ? 'Get emergency alerts even when CNAS is closed.'
-              : 'Notifications are off for CNAS. Tap to open your phone’s settings and allow them.'}
+              ? 'Get emergency alerts even when TCC NAV is closed.'
+              : 'Notifications are off for TCC NAV. Tap to open your phone’s settings and allow them.'}
           </Text>
         </View>
       </Pressable>
@@ -56,7 +56,7 @@ export function PushCard({ compact }: { compact?: boolean }) {
       </View>
       <View style={styles.text}>
         <Text style={type.label}>Emergency alerts on this phone</Text>
-        <Text style={styles.small}>{off ? 'Off. You only see alerts while CNAS is open.' : 'On, even when CNAS is closed.'}</Text>
+        <Text style={styles.small}>{off ? 'Off. You only see alerts while TCC NAV is open.' : 'On, even when TCC NAV is closed.'}</Text>
       </View>
       <Switch
         value={!off}

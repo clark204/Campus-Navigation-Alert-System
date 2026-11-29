@@ -54,7 +54,7 @@ class RegistrationService
     /** Filled in by wrongTermMessage(), e.g. "Please upload your COR for AY 2026-2027, 1st Semester." */
     public const WRONG_TERM_MESSAGE = 'Please upload your COR for %s.';
 
-    public const DUPLICATE_STUDENT_ID_MESSAGE = 'An account already exists for this student ID. If this wasn\'t you, please contact the CNAS administrator using the contact details on the home page.';
+    public const DUPLICATE_STUDENT_ID_MESSAGE = 'An account already exists for this student ID. If this wasn\'t you, please contact the TCC NAV administrator using the contact details on the home page.';
 
     public const CLOSED_MESSAGE = 'Registration is closed right now. Please try again later.';
 

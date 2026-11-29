@@ -72,7 +72,7 @@ class SystemStatus
     }
 
     /**
-     * Phone push (the CNAS app) goes through Expo. EXPO_ACCESS_TOKEN is optional, so this is never red: it only says
+     * Phone push (the TCC NAV app) goes through Expo. EXPO_ACCESS_TOKEN is optional, so this is never red: it only says
      * whether the token will be sent.
      */
     public function expoPush(): StatusCheck
@@ -278,7 +278,7 @@ class SystemStatus
             $name,
             false,
             'No device has emergency alerts turned on yet.',
-            'Ask students to tap “Turn on emergency alerts” on their portal home or the landing page, or to install the CNAS app.',
+            'Ask students to tap “Turn on emergency alerts” on their portal home or the landing page, or to install the TCC NAV app.',
         );
     }
 }

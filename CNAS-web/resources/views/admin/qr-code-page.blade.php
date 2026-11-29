@@ -47,7 +47,7 @@
         <div class="w-full max-w-xl text-center print:hidden">
             <h1 class="text-2xl font-semibold tracking-tight text-primary">QR code for {{ $name }}</h1>
             @if ($cards)
-                <p class="mt-1 text-sm text-text-muted">Print it and post it {{ count($cards) > 1 ? 'at that door' : 'at the door' }}. Scanning it opens directions that start right there, on the website and in the CNAS app.</p>
+                <p class="mt-1 text-sm text-text-muted">Print it and post it {{ count($cards) > 1 ? 'at that door' : 'at the door' }}. Scanning it opens directions that start right there, on the website and in the TCC NAV app.</p>
             @endif
         </div>
 

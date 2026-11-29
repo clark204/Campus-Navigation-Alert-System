@@ -9,7 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Settings → Mobile app: the APK link behind "Get the CNAS app" (download prompt, footer link, Settings cards).
+ * Settings → Mobile app: the APK link behind "Get the TCC NAV app" (download prompt, footer link, Settings cards).
  */
 class MobileAppController extends Controller
 {
@@ -22,7 +22,7 @@ class MobileAppController extends Controller
 
         Log::info('Mobile app settings changed', ['admin_id' => $request->user()->id, ...$settings]);
 
-        $message = $settings['enabled'] ? 'Mobile app settings saved. "Get the CNAS app" shows on the site now.' : self::SAVED_MESSAGE.' "Get the CNAS app" is hidden.';
+        $message = $settings['enabled'] ? 'Mobile app settings saved. "Get the TCC NAV app" shows on the site now.' : self::SAVED_MESSAGE.' "Get the TCC NAV app" is hidden.';
 
         return redirect(SettingsController::tabUrl('mobile-app'))
             ->with('section', 'mobile-app')->with('status', $message);
