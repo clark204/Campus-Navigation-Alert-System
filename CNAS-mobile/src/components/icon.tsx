@@ -48,6 +48,12 @@ const PATHS = {
   send: 'M21 3 10 14M21 3l-7 18-4-7-7-4z',
   walk: 'M13 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM10 22l2-7 3 3v4M9 12l1-5 4 2 2 3M8 9l-2 4',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  // Three dots (draw with a thick stroke): "More options".
+  more: 'M12 5h.01M12 12h.01M12 19h.01',
+  share: 'M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   bellOff:'M8.7 3A6 6 0 0 1 18 8c0 2.6.4 4.6 1 6M17 17H3s3-2 3-9a5.9 5.9 0 0 1 .3-1.9M10.3 21a1.94 1.94 0 0 0 3.4 0M2 2l20 20',
 } as const;
 

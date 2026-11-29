@@ -159,6 +159,7 @@ class MapApiTest extends TestCase
         $shown = Panorama::factory()->visible(287.5)->create([
             'code' => 'pn3', 'name' => 'Main walkway', 'floor' => 1, 'latitude' => 8.541122, 'longitude' => 124.7483552,
             'image_path' => 'panoramas/pn3-abc.jpg', 'thumb_path' => 'panoramas/pn3-abc-thumb.jpg', 'phone_path' => 'panoramas/pn3-abc-phone.jpg',
+            'created_at' => '2026-11-14 09:30:00',
         ]);
         Panorama::factory()->create(['code' => 'pn1']);
         Panorama::factory()->withNorth()->create(['code' => 'pn2']);
@@ -176,6 +177,7 @@ class MapApiTest extends TestCase
                 'image' => '/storage/panoramas/pn3-abc.jpg',
                 'thumb' => '/storage/panoramas/pn3-abc-thumb.jpg',
                 'phone' => '/storage/panoramas/pn3-abc-phone.jpg',
+                'taken' => '2026-11-14',
             ],
             'geometry' => ['type' => 'Point', 'coordinates' => [124.7483552, 8.541122]],
         ]], $panoramas['features']);

@@ -175,7 +175,7 @@ function BrowseMap({ map, width, height, top, bottom }: BrowseProps) {
         </View>
       )}
 
-      {street && <PhotoViewer open={photo} photos={map.photos} onClose={() => setPhoto(null)} />}
+      {street && <PhotoViewer open={photo} map={map} onClose={() => setPhoto(null)} />}
     </>
   );
 }

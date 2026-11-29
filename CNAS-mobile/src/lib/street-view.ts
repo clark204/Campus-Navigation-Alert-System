@@ -8,13 +8,21 @@ import {
   alongPathFacing as alongPathFacingJs,
   coverageLines as coverageLinesJs,
   photoAtTap as photoAtTapJs,
+  photoPlaceName as photoPlaceNameJs,
   streetViewAvailable as streetViewAvailableJs,
   streetViewCoverage as streetViewCoverageJs,
   TAP_PIXELS as TAP_PIXELS_JS,
 } from '@nav/street-view.js';
+import {
+  photoReportText as photoReportTextJs,
+  photoShareUrl as photoShareUrlJs,
+  REPORT_TOPIC as REPORT_TOPIC_JS,
+  takenLabel as takenLabelJs,
+  viewCone as viewConeJs,
+} from '@webjs/panoramas.js';
 
 import type { PhotoPoint } from './campus-map';
-import type { Graph, LngLat, Maneuver, Navigation, Route } from './navigation/engine';
+import type { Graph, LngLat, Maneuver, NamedBuilding, Navigation, Route } from './navigation/engine';
 
 const js = <T>(fn: unknown) => fn as T;
 
@@ -65,3 +73,21 @@ export const streetViewAvailable = js<(photos: PhotoPoint[]) => boolean>(streetV
 
 /** The photos on the route being previewed or walked; setRoute() for each new route (a reroute too). */
 export const createRouteGuide = js<(photos: PhotoPoint[]) => RouteGuide>(createRouteGuideJs);
+
+// ---------- The street view screen (the same rules as /navigate's, CNAS-web panorama-map.js)
+
+/** Where the photo looks on the map: the cone's compass bearing and width, from the viewer page's 'view' message. */
+export const viewCone = js<(yaw: number, fov?: number) => { bearing: number; width: number }>(viewConeJs);
+
+/** "November 2026" from a photo's `taken`, or null. */
+export const takenLabel = js<(taken: string | null | undefined) => string | null>(takenLabelJs);
+
+/** The name a photo goes by: the nearest building students know ("Library"), else "Photo point 5". */
+export const photoPlaceName = js<(point: PhotoPoint, named: NamedBuilding[], index?: number) => string>(photoPlaceNameJs);
+
+/** The website link that opens this photo on /navigate, looking the same way. */
+export const photoShareUrl = js<(origin: string, id: string, yaw?: number | null) => string>(photoShareUrlJs);
+
+/** "Report a problem with this photo": Help & contact's topic and the message it starts with. */
+export const REPORT_TOPIC: string = REPORT_TOPIC_JS;
+export const photoReportText = js<(placeName: string, id: string) => string>(photoReportTextJs);

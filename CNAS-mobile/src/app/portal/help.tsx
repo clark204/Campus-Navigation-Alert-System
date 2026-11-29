@@ -22,15 +22,16 @@ const campusDate = (iso: string | null) =>
 /**
  * "Help & contact", like the portal page: send a concern to Admin > Concerns (POST /api/concerns; the reply goes to the
  * account email), then "My messages" with Open or Resolved and the administrator's replies (GET /api/concerns, which
- * also marks the reply notifications read). ?topic= picks a topic; ?concern= (from a notification) highlights one.
+ * also marks the reply notifications read). ?topic= picks a topic; ?message= starts the message; ?concern= (from a notification) highlights one.
  */
 export default function Help() {
-  const params = useLocalSearchParams<{ topic?: string; concern?: string }>();
+  const params = useLocalSearchParams<{ topic?: string; concern?: string; message?: string }>();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [topic, setTopic] = useState<string | null>(params.topic ?? null);
-  const [message, setMessage] = useState('');
+  // ?message= starts the message (the 360° viewer's "Report a problem with this photo").
+  const [message, setMessage] = useState((params.message ?? '').slice(0, MESSAGE_MAX));
   const [errors, setErrors] = useState<{ topic?: string; message?: string }>({});
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const toast = useToast();

@@ -7,7 +7,10 @@
 //   app → page  { type: 'open', id, yaw, arrows, next }  start the viewer (again after 'failed')
 //               { type: 'show', id, yaw, arrows, next }  move to a photo, with the route's arrows
 //               { type: 'route', arrows, next }          a new route (reroute): redraw the arrow on the photo in view
-//   page → app  { type: 'ready' } (sent by the page), { type: 'shown', id }, { type: 'node', id }, { type: 'failed' }
+//   page → app  { type: 'ready' } (sent by the page), { type: 'shown', id }, { type: 'node', id }, { type: 'failed' },
+//               { type: 'view', yaw, fov }  where the photo looks (compass bearing and horizontal field of view, in
+//                                           degrees), at most once a frame while it moves: the app turns the cone on
+//                                           its map with panoramas.js viewCone
 // `arrows` maps photo id → the route arrow's bearing ({} off a route); `next` maps photo id → the next photo on the
 // route, the only one loaded ahead (phones on mobile data).
 import { buildGraph } from './navigation/graph.js';
@@ -47,6 +50,10 @@ function routeFrom(message, ids) {
     return { arrows, next };
 }
 
+// Tenths of a degree are plenty for a cone on a map, and keep the message short.
+const tenth = (value) => Math.round(value * 10) / 10;
+export const viewMessage = (yaw, fov) => ({ type: 'view', yaw: tenth(((yaw % 360) + 360) % 360), fov: tenth(fov) });
+
 const isMessage = (message) => message !== null && typeof message === 'object' && MESSAGES.has(message.type);
 
 // `load` is panorama-viewer.js loadViewer; `post(message)` sends to the app; `nodes()` resolves to viewerNodes.
@@ -83,6 +90,7 @@ export function createPhotoViewerBridge({ container, load, post, nodes }) {
             startId: id,
             yaw,
             onNode: (nodeId) => post({ type: 'node', id: nodeId }),
+            onView: ({ yaw: viewYaw, fov }) => post(viewMessage(viewYaw, fov)),
             onError: fail,
             arrowFor: (nodeId) => route.arrows[nodeId] ?? null,
             navbar: false,

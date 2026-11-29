@@ -13,8 +13,10 @@ import {
     SNAP_METERS,
     streetViewAvailable,
     streetViewCoverage,
+    photoPlaceName,
 } from '../../resources/js/navigation/street-view.js';
 import { offset } from '../../resources/js/panoramas.js';
+import { namedBuildings } from '../../resources/js/navigation/ahead.js';
 
 const START = [124.7482424, 8.5412066];
 const east = (m, north = 0) => offset(offset(START, 90, m), 0, north);
@@ -185,5 +187,30 @@ describe('map padding: the route and the dot centred in the uncovered part of th
         assert.deepEqual(mapPadding({ desktop: true, viewport: desktop, card, debug: { right: 252, bottom: 500 } }), { top: 80, left: 276, right: 404, bottom: 24 });
         // Below an alert banner.
         assert.equal(mapPadding({ desktop: true, viewport: desktop, card, bannerBottom: 140 }).top, 156);
+    });
+});
+
+describe('street view: the name a photo goes by', () => {
+    const square = (centre, half) => {
+        const corner = (east, north) => offset(offset(centre, 90, east), 0, north);
+        return [corner(-half, -half), corner(half, -half), corner(half, half), corner(-half, half), corner(-half, -half)];
+    };
+    const building = (id, centre, name = null) => ({ type: 'Feature', properties: { id, type: 'building', name }, geometry: { type: 'Polygon', coordinates: [square(centre, 5)] } });
+    const origin = [124.7482424, 8.5412066];
+    const buildings = {
+        type: 'FeatureCollection',
+        features: [building('b1', offset(origin, 90, 20), 'Building 1'), building('b7', offset(origin, 270, 40)), building('b2', offset(origin, 0, 60))],
+    };
+
+    test('the nearest building with a name students know, landmark name first', () => {
+        const named = namedBuildings(buildings, { buildings: { b1: 'the Library' } });
+        assert.equal(photoPlaceName({ id: 'pn5', coord: origin }, named), 'Library');
+        // b7 has no name, so the nearer one by name wins; far away still counts (there is no limit).
+        assert.equal(photoPlaceName({ id: 'pn5', coord: offset(origin, 270, 45) }, named), 'Library');
+    });
+
+    test('"Photo point N" when no building has a name', () => {
+        assert.equal(photoPlaceName({ id: 'pn12', coord: origin }, []), 'Photo point 12');
+        assert.equal(photoPlaceName({ id: 'gate', coord: origin }, [], 2), 'Photo point 3');
     });
 });

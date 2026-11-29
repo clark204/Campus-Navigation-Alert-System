@@ -35,6 +35,8 @@ export type PhotoPoint = {
   image: string;
   phone: string;
   thumb: string;
+  /** The day it was added ("2026-11-14"), for "Photo taken November 2026"; null on a map saved before the site sent it. */
+  taken: string | null;
   coord: Position;
 };
 

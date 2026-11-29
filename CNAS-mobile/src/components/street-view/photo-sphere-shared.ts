@@ -3,8 +3,16 @@
 // The page loads the photos itself from /api/map; the app only says which one to show and where the route goes.
 import { SITE_URL } from '@/lib/config';
 
-/** A message from the viewer page. */
-export type SphereMessage = { type: 'ready' } | { type: 'shown'; id: string } | { type: 'node'; id: string } | { type: 'failed' };
+/**
+ * A message from the viewer page. 'view' says where the photo looks (compass bearing and horizontal field of view, in
+ * degrees), at most once a frame while it moves: the cone on the viewer's map turns with it.
+ */
+export type SphereMessage =
+  | { type: 'ready' }
+  | { type: 'shown'; id: string }
+  | { type: 'node'; id: string }
+  | { type: 'failed' }
+  | { type: 'view'; yaw: number; fov: number };
 
 /** The route on the photos: photo id → the route arrow's bearing, and → the next photo (the only one loaded ahead). */
 export type SphereRoute = { arrows: Record<string, number>; next: Record<string, string> };

@@ -253,6 +253,8 @@ class CampusMap
                     'image' => $panorama->imageUrl(),
                     'thumb' => $panorama->thumbUrl(),
                     'phone' => $panorama->phoneUrl(),
+                    // The day it was added, for "Photo taken November 2026" on the street view screen.
+                    'taken' => $panorama->created_at?->toDateString(),
                 ],
                 'Point',
                 [$panorama->longitude, $panorama->latitude],
