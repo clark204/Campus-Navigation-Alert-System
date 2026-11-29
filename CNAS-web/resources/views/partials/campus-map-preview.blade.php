@@ -9,7 +9,7 @@
         3D CAMPUS PREVIEW
     </span>
     <p data-campus-map-label hidden
-        class="pointer-events-none absolute bottom-4 left-4 rounded-xl bg-white/95 px-3.5 py-2 text-xs font-semibold text-primary shadow-lg"></p>
+        class="pointer-events-none absolute bottom-4 left-4 max-w-[calc(100%-2rem)] truncate rounded-xl bg-white/95 px-3.5 py-2 text-xs font-semibold text-primary shadow-lg"></p>
 
     <p class="absolute inset-0 hidden items-center justify-center text-center text-sm text-white/60 group-data-failed:flex">
         The campus map couldn't load on this device.

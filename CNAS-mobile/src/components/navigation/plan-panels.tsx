@@ -189,7 +189,7 @@ export function SuggestionCard({
             accessibilityHint="Shows the rooms in this building"
             style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
             <Icon name="home" size={18} color={colors.primary} strokeWidth={2.2} />
-            <Text style={styles.suggestionText}>{result.title}</Text>
+            <Text numberOfLines={1} style={styles.suggestionText}>{result.title}</Text>
           </Pressable>
         ))}
       </ScrollView>

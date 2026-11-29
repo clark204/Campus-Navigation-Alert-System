@@ -116,14 +116,16 @@ class AccountTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.accounts.index', ['page' => 2]))
             ->assertSee('Showing 11 to 15 of 15')
-            ->assertSee('<span aria-current="page" class="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border px-3 text-sm font-semibold transition border-primary bg-primary text-white">2</span>', false);
+            ->assertSeeInOrder(['<span aria-current="page"', 'bg-primary text-white">2</span>'], false)
+            ->assertSee('href="'.route('admin.accounts.index', ['page' => 1]).'" rel="prev"', false)
+            ->assertSee('aria-disabled="true"><span class="hidden sm:inline">Next</span>', false);
     }
 
-    public function test_a_single_page_still_shows_where_you_are(): void
+    public function test_a_single_page_still_shows_where_you_are_without_a_pages_bar(): void
     {
         $this->actingAs($this->admin())->get(route('admin.accounts.index'))
             ->assertSee('Showing 1 to 1 of 1')
-            ->assertSee('aria-disabled="true">Next</span>', false);
+            ->assertDontSee('<nav aria-label="Pages"', false);
     }
 
     public function test_the_live_search_gets_only_the_results_part(): void

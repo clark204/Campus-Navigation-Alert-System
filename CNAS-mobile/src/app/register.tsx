@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { BackLink, Body, Button, Checkbox, Detail, Field, Notice, Screen, Title } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { counter, NAME_MAX } from '@/lib/limits';
 import { useSession } from '@/lib/session';
 import type { CorDraft } from '@/lib/types';
 import { colors, fonts, radius, space, type } from '@/theme';
@@ -237,9 +238,9 @@ function ConfirmStep({ draft, onRestart }: { draft: CorDraft; onRestart: (messag
             in full.
           </Text>
           {error?.field('first_name') ? <Text style={styles.error}>{error.field('first_name')}</Text> : null}
-          <Field label="First name" value={names.first_name} onChangeText={(first_name) => setNames({ ...names, first_name })} autoCapitalize="words" />
-          <Field label="Middle name" value={names.middle_name} onChangeText={(middle_name) => setNames({ ...names, middle_name })} autoCapitalize="words" />
-          <Field label="Last name" value={names.last_name} onChangeText={(last_name) => setNames({ ...names, last_name })} autoCapitalize="words" error={error?.field('last_name')} />
+          <Field label="First name" value={names.first_name} onChangeText={(first_name) => setNames({ ...names, first_name })} autoCapitalize="words" maxLength={NAME_MAX} hint={counter(names.first_name, NAME_MAX)} />
+          <Field label="Middle name" value={names.middle_name} onChangeText={(middle_name) => setNames({ ...names, middle_name })} autoCapitalize="words" maxLength={NAME_MAX} hint={counter(names.middle_name, NAME_MAX)} />
+          <Field label="Last name" value={names.last_name} onChangeText={(last_name) => setNames({ ...names, last_name })} autoCapitalize="words" maxLength={NAME_MAX} hint={counter(names.last_name, NAME_MAX)} error={error?.field('last_name')} />
         </View>
       )}
 

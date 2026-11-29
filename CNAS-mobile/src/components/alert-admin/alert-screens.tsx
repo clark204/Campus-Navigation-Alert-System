@@ -274,7 +274,7 @@ export function SafetyScreen() {
                 <View key={`${person.name}-${person.responded_at}-${index}`} style={[styles.person, index > 0 && styles.divider, person.status === 'need_help' && styles.personHelp]}>
                   {person.status === 'need_help' ? <Icon name="phone" size={18} color={colors.alarm} /> : <Icon name="check" size={18} color={colors.safe} strokeWidth={2.6} />}
                   <View style={styles.flex}>
-                    <Text style={styles.personName}>{person.name}</Text>
+                    <Text numberOfLines={1} style={styles.personName}>{person.name}</Text>
                     <Text style={type.small}>{[person.status === 'need_help' ? 'Needs help' : null, person.role, person.college].filter(Boolean).join(', ')}</Text>
                     {person.status === 'need_help' && person.note ? <Text style={styles.note}>“{person.note}”</Text> : null}
                   </View>

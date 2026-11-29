@@ -284,7 +284,7 @@ export function EmergencyContactsScreen() {
           <View key={contact.id} style={[styles.card, !contact.is_visible && styles.hiddenCard]}>
             <View style={styles.row}>
               <View style={styles.flex}>
-                <Text style={styles.contactName}>{contact.name}</Text>
+                <Text numberOfLines={1} style={styles.contactName}>{contact.name}</Text>
                 <Text style={type.small}>{[contact.phone ?? 'No number yet', contact.note].filter(Boolean).join(', ')}</Text>
               </View>
               <Switch

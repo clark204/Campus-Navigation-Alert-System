@@ -299,7 +299,7 @@ function WhereStep({ draft, form, place, campusWide, onTap, onWholeCampus, onRad
                     accessibilityState={{ checked: on }}
                     style={[styles.buildingChip, on && styles.buildingChipOn]}>
                     {on && <Icon name="check" size={16} color={colors.white} strokeWidth={2.8} />}
-                    <Text style={[styles.buildingChipText, on && { color: colors.white }]}>{building.name}</Text>
+                    <Text numberOfLines={1} style={[styles.buildingChipText, on && { color: colors.white }]}>{building.name}</Text>
                   </Pressable>
                 );
               })}
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
   buildingsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   buildingsToggleText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.primary },
   buildingChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  buildingChip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colors.border, paddingHorizontal: 12 },
+  buildingChip: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%', minHeight: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colors.border, paddingHorizontal: 12 },
   buildingChipOn: { backgroundColor: colors.alarm, borderColor: colors.alarm },
-  buildingChipText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
+  buildingChipText: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text },
 });

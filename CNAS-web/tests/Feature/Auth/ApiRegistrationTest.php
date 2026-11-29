@@ -301,6 +301,16 @@ class ApiRegistrationTest extends TestCase
         $this->assertSame(['Juan Miguel', 'S', 'Dela Cruz'], [$user->first_name, $user->middle_name, $user->last_name]);
     }
 
+    public function test_a_name_part_longer_than_the_limit_is_refused_like_on_the_website(): void
+    {
+        $token = $this->draftToken();
+
+        $this->postJson(route('api.register'), $this->accountPayload($token, ['first_name' => str_repeat('a', User::NAME_MAX + 1)]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['first_name' => 'Keep the first name to '.User::NAME_MAX.' characters or fewer.']);
+        $this->assertSame(0, User::count());
+    }
+
     public function test_the_parsers_own_split_is_accepted_when_sent_back(): void
     {
         // Reported bug: COR order is first, last, middle initial ("Pedro Jose Ramos L").

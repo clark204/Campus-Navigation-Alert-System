@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Panorama;
 use App\Services\CampusMap;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -26,7 +27,7 @@ class SavePanoramasRequest extends FormRequest
     {
         $photo = [
             'code' => ['required', 'string', 'distinct', 'exists:panoramas,code'],
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:'.Panorama::NAME_MAX],
             'floor' => ['required', 'integer', 'between:1,'.CampusMap::MAX_FLOORS],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
@@ -55,7 +56,7 @@ class SavePanoramasRequest extends FormRequest
             'photos.*.code.distinct' => 'A photo is listed more than once.',
             'photos.*.code.exists' => 'A photo was not found. Reload the page and try again.',
             'photos.*.name.required' => 'Enter a name for every photo.',
-            'photos.*.name.max' => 'Keep each name to 100 characters or fewer.',
+            'photos.*.name.max' => 'Keep each name to '.Panorama::NAME_MAX.' characters or fewer.',
             'photos.*.floor.required' => $floor,
             'photos.*.floor.integer' => $floor,
             'photos.*.floor.between' => $floor,

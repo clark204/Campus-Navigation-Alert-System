@@ -28,7 +28,7 @@
                                 <ul class="mt-2 divide-y divide-border">
                                     @foreach ($report[$key] as $item)
                                         <li class="flex items-baseline justify-between gap-3 py-1.5 text-sm">
-                                            <span class="truncate">{{ $item['name'] }}</span>
+                                            <span class="truncate" title="{{ $item['name'] }}">{{ $item['name'] }}</span>
                                             <span class="shrink-0 text-xs tabular-nums text-text-muted">{{ $item['kind'] }} · {{ $item['code'] }}</span>
                                         </li>
                                     @endforeach

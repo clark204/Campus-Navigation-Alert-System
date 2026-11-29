@@ -167,6 +167,11 @@ if (alertPicker) {
     import('./alert-picker.js').then(({ initAlertPicker }) => initAlertPicker(alertPicker));
 }
 
+// Live "12/60" counters beside the admin name fields (partials/char-counter).
+if (document.querySelector('[data-char-counter-for]')) {
+    import('./char-counter.js').then(({ initCharCounters }) => initCharCounters());
+}
+
 // The alert wording (send form and Edit alert): counters and the phone preview.
 document.querySelectorAll('form:has([data-alert-wording])').forEach((form) => {
     import('./alert-wording.js').then(({ initAlertWording }) => initAlertWording(form));

@@ -27,6 +27,9 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    /** Each part of a name (first, middle, last): longer than any name on a COR, short enough for one line. */
+    public const NAME_MAX = 50;
+
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasPushSubscriptions, Notifiable;
 

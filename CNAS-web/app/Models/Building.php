@@ -26,6 +26,12 @@ use Illuminate\Support\Str;
 #[Fillable(['code', 'name', 'type', 'floors', 'landmark_name', 'outline'])]
 class Building extends Model
 {
+    /** Names fit one line of the admin tables, map labels and the app's cards (longer ones are cut with "…"). */
+    public const NAME_MAX = 60;
+
+    /** The landmark is spoken inside a direction ("Turn left at the Library"), so it stays short. */
+    public const LANDMARK_MAX = 40;
+
     /** @use HasFactory<BuildingFactory> */
     use HasFactory;
 

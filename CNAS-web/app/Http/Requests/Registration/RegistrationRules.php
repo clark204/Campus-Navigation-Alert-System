@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Registration;
 
+use App\Models\User;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -30,9 +31,9 @@ trait RegistrationRules
     protected function nameRules(): array
     {
         return [
-            'first_name' => ['sometimes', 'required', 'string', 'max:100'],
-            'middle_name' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'last_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'first_name' => ['sometimes', 'required', 'string', 'max:'.User::NAME_MAX],
+            'middle_name' => ['sometimes', 'nullable', 'string', 'max:'.User::NAME_MAX],
+            'last_name' => ['sometimes', 'required', 'string', 'max:'.User::NAME_MAX],
         ];
     }
 
@@ -64,6 +65,9 @@ trait RegistrationRules
     {
         return [
             'email.unique' => 'An account with this email already exists.',
+            'first_name.max' => 'Keep the first name to '.User::NAME_MAX.' characters or fewer.',
+            'middle_name.max' => 'Keep the middle name to '.User::NAME_MAX.' characters or fewer.',
+            'last_name.max' => 'Keep the last name to '.User::NAME_MAX.' characters or fewer.',
             'draft_token.required' => 'Your registration expired or is invalid. Please upload your COR again.',
             'draft_token.size' => 'Your registration expired or is invalid. Please upload your COR again.',
         ];

@@ -1,16 +1,15 @@
 // The alert wording fields (admin/alert-wording-fields), on the send form and Edit alert: a live counter for the title
 // and "What to do now", "What to do now" required only for an emergency (like the server), and the phone preview
 // (admin/alert-phone-preview): the takeover for an emergency, the toast for a warning or advisory.
+// The counter's rule is shared with the name fields' counters (char-counter.js).
+import { counterState } from './char-counter.js';
+
+export { counterState };
 
 /** "EMERGENCY · FIRE", "DRILL · FIRE", "WARNING · FLOOD": the same words as the push and the app. */
 export function kindLabel({ severity, typeLabel, isDrill }) {
     const level = isDrill ? 'DRILL' : String(severity ?? '').toUpperCase();
     return `${level} · ${String(typeLabel ?? '').toUpperCase()}`;
-}
-
-/** "12/60". `near` once 10 or fewer characters are left. */
-export function counterState(length, max) {
-    return { text: `${length}/${max}`, near: max - length <= 10 };
 }
 
 export function initAlertWording(form) {

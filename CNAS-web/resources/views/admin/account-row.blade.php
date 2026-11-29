@@ -7,7 +7,7 @@
 
         <span class="min-w-0">
             <span class="flex items-center gap-2">
-                <span class="truncate text-sm font-semibold group-hover:text-primary">{{ $account->full_name }}</span>
+                <span class="truncate text-sm font-semibold group-hover:text-primary" title="{{ $account->full_name }}">{{ $account->full_name }}</span>
                 @if ($account->isTrustedForAlerts())
                     <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-alarm/10 px-2 py-0.5 text-xs font-semibold text-alarm" title="Can send emergency alerts">
                         <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"

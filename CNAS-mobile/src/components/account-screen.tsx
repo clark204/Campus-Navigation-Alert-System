@@ -30,7 +30,7 @@ export function AccountScreen({ backLabel }: { backLabel?: string } = {}) {
           <Text style={styles.initials}>{initials(user)}</Text>
         </View>
         <View style={styles.who}>
-          <Text style={styles.name}>{fullName(user)}</Text>
+          <Text numberOfLines={1} style={styles.name}>{fullName(user)}</Text>
           <View style={[styles.role, isAdmin(user) && styles.roleAdmin]}>
             <Text style={[styles.roleText, isAdmin(user) && styles.roleTextAdmin]}>{ROLE_LABELS[user.role]}</Text>
           </View>

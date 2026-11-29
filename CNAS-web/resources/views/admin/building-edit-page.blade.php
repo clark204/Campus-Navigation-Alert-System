@@ -23,15 +23,21 @@
                 @method('PUT')
 
                 <div>
-                    <label for="name" class="mb-1.5 block text-xs font-semibold text-text-primary">Name</label>
-                    <input id="name" name="name" type="text" required maxlength="100" value="{{ old('name', $building->name) }}" class="login-input"
+                    <div class="mb-1.5 flex items-baseline justify-between gap-3">
+                        <label for="name" class="text-xs font-semibold text-text-primary">Name</label>
+                        @include('partials.char-counter', ['for' => 'name', 'max' => \App\Models\Building::NAME_MAX, 'value' => old('name', $building->name)])
+                    </div>
+                    <input id="name" name="name" type="text" required maxlength="{{ \App\Models\Building::NAME_MAX }}" value="{{ old('name', $building->name) }}" class="login-input"
                         @error('name') aria-invalid="true" aria-describedby="name-error" @enderror>
                     @error('name') <p id="name-error" class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
-                    <label for="landmark_name" class="mb-1.5 block text-xs font-semibold text-text-primary">Landmark name</label>
-                    <input id="landmark_name" name="landmark_name" type="text" maxlength="60" value="{{ old('landmark_name', $building->landmark_name) }}"
+                    <div class="mb-1.5 flex items-baseline justify-between gap-3">
+                        <label for="landmark_name" class="text-xs font-semibold text-text-primary">Landmark name</label>
+                        @include('partials.char-counter', ['for' => 'landmark_name', 'max' => \App\Models\Building::LANDMARK_MAX, 'value' => old('landmark_name', $building->landmark_name)])
+                    </div>
+                    <input id="landmark_name" name="landmark_name" type="text" maxlength="{{ \App\Models\Building::LANDMARK_MAX }}" value="{{ old('landmark_name', $building->landmark_name) }}"
                         placeholder="e.g. the Library" class="login-input" @error('landmark_name') aria-invalid="true" aria-describedby="landmark-error" @enderror>
                     <p class="mt-1 text-xs text-text-muted">The name students hear in walking directions. Include “the” where it reads naturally.</p>
                     @error('landmark_name') <p id="landmark-error" class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror

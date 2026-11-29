@@ -63,7 +63,7 @@ export function EmergencyContacts() {
           accessibilityLabel={`Call ${contact.name}, ${contact.phone}`}
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
           <View style={styles.text}>
-            <Text style={styles.name}>{contact.name}</Text>
+            <Text numberOfLines={1} style={styles.name}>{contact.name}</Text>
             <Text style={styles.phone}>{contact.phone}</Text>
             {contact.note ? <Text style={type.small}>{contact.note}</Text> : null}
           </View>

@@ -50,7 +50,7 @@
                         </div>
 
                         <div class="min-w-0 sm:hidden">
-                            <p class="truncate font-semibold">{{ $building->name }}</p>
+                            <p class="truncate font-semibold" title="{{ $building->name }}">{{ $building->name }}</p>
                             <p class="mt-0.5 truncate text-xs tabular-nums text-text-muted">{{ $building->code }} · {{ $building->photos->count() }} of {{ $maxPhotos }} photos</p>
                         </div>
 
@@ -59,8 +59,8 @@
                         </span>
 
                         <div class="hidden min-w-0 sm:block">
-                            <p class="truncate font-semibold">{{ $building->name }}</p>
-                            <p class="truncate text-xs text-text-muted">
+                            <p class="truncate font-semibold" title="{{ $building->name }}">{{ $building->name }}</p>
+                            <p class="truncate text-xs text-text-muted" title="{{ $building->landmark_name }}">
                                 {{ $building->type->label() }} · {{ $building->landmark_name ? 'Directions say “'.$building->landmark_name.'”' : 'No direction name yet' }}
                             </p>
                         </div>

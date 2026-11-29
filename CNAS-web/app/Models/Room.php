@@ -31,6 +31,9 @@ use Illuminate\Support\Number;
 #[Fillable(['code', 'name', 'building_id', 'floor', 'type', 'is_it', 'door', 'latitude', 'longitude'])]
 class Room extends Model
 {
+    /** Names fit one line of the admin tables, map labels and the app's cards (longer ones are cut with "…"). */
+    public const NAME_MAX = 60;
+
     /** @use HasFactory<RoomFactory> */
     use HasFactory;
 

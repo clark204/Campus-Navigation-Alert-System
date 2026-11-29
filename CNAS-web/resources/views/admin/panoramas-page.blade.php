@@ -67,8 +67,11 @@
                             aria-describedby="photo-error" @if ($tooLarge || $errors->has('photo')) aria-invalid="true" @endif>
                     </div>
                     <div class="min-w-0">
-                        <label for="name" class="mb-1.5 block text-xs font-semibold">Name <span class="font-normal text-text-muted">(optional)</span></label>
-                        <input id="name" name="name" type="text" maxlength="100" value="{{ old('name') }}" placeholder="e.g. Main walkway by the gate" class="login-input"
+                        <div class="mb-1.5 flex items-baseline justify-between gap-3">
+                            <label for="name" class="text-xs font-semibold">Name <span class="font-normal text-text-muted">(optional)</span></label>
+                            @include('partials.char-counter', ['for' => 'name', 'max' => \App\Models\Panorama::NAME_MAX, 'value' => old('name')])
+                        </div>
+                        <input id="name" name="name" type="text" maxlength="{{ \App\Models\Panorama::NAME_MAX }}" value="{{ old('name') }}" placeholder="e.g. Main walkway by the gate" class="login-input"
                             @error('name') aria-invalid="true" aria-describedby="name-error" @enderror>
                     </div>
                     <p id="photo-error" data-upload-error role="alert" class="text-sm text-red-600 empty:hidden">{{ $tooLarge ?? $errors->first('photo') }}</p>
@@ -175,7 +178,7 @@
                                             class="h-16 w-32 rounded-lg bg-bg-light object-cover">
                                     </button>
                                 </td>
-                                <td class="px-4 py-3 font-semibold break-words">{{ $panorama->name }}</td>
+                                <td class="px-4 py-3"><p class="max-w-64 truncate font-semibold" title="{{ $panorama->name }}">{{ $panorama->name }}</p></td>
                                 <td class="px-4 py-3"><span class="rounded-md bg-bg-light px-1.5 py-0.5 font-mono text-[11px] font-medium text-text-muted">{{ $panorama->code }}</span></td>
                                 <td class="px-4 py-3 text-text-muted">{{ Number::ordinal($panorama->floor) }}</td>
                                 <td class="px-4 py-3">

@@ -41,7 +41,7 @@
                     <li data-row data-search="{{ strtolower($room->name.' '.$room->code.' '.$room->building->name.' '.$room->type->label()) }}"
                         class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 transition-colors hover:bg-bg-light/60 sm:col-span-full sm:grid-cols-subgrid sm:gap-x-5">
                         <div class="min-w-0 sm:hidden">
-                            <p class="truncate font-semibold">{{ $room->name }}</p>
+                            <p class="truncate font-semibold" title="{{ $room->name }}">{{ $room->name }}</p>
                             <p class="mt-0.5 truncate text-xs tabular-nums text-text-muted">
                                 {{ $room->code }} · {{ $room->building->name }} · {{ Number::ordinal($room->floor) }} floor · {{ $room->photos->count() }} of {{ $maxPhotos }} photos
                             </p>
@@ -52,7 +52,7 @@
                         </span>
 
                         <div class="hidden min-w-0 sm:block">
-                            <p class="truncate font-semibold">{{ $room->name }}</p>
+                            <p class="truncate font-semibold" title="{{ $room->name }}">{{ $room->name }}</p>
                             <p class="truncate text-xs text-text-muted">{{ $room->type->label() }}</p>
                         </div>
 

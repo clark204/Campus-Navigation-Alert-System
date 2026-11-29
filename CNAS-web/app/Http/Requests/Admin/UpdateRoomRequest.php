@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Room;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -19,7 +20,7 @@ class UpdateRoomRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['name' => ['required', 'string', 'max:100']];
+        return ['name' => ['required', 'string', 'max:'.Room::NAME_MAX]];
     }
 
     /**
@@ -29,7 +30,7 @@ class UpdateRoomRequest extends FormRequest
     {
         return [
             'name.required' => 'Enter the name students see.',
-            'name.max' => 'Keep the name to 100 characters or fewer.',
+            'name.max' => 'Keep the name to '.Room::NAME_MAX.' characters or fewer.',
         ];
     }
 }

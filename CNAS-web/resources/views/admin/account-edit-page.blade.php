@@ -36,8 +36,11 @@
                 <h2 id="who-heading" class="font-semibold sm:col-span-3">Who they are</h2>
                 @foreach (['first_name' => 'First name', 'middle_name' => 'Middle name', 'last_name' => 'Last name'] as $field => $text)
                     <div>
-                        <label for="{{ $field }}" class="{{ $label }}">{{ $text }} @if ($field === 'middle_name') <span class="font-normal text-text-muted">(optional)</span> @endif</label>
-                        <input id="{{ $field }}" name="{{ $field }}" type="text" maxlength="100" autocomplete="off" value="{{ old($field, $account->{$field}) }}"
+                        <div class="mb-1.5 flex items-baseline justify-between gap-3">
+                            <label for="{{ $field }}" class="text-xs font-semibold text-text-primary">{{ $text }} @if ($field === 'middle_name') <span class="font-normal text-text-muted">(optional)</span> @endif</label>
+                            @include('partials.char-counter', ['for' => $field, 'max' => \App\Models\User::NAME_MAX, 'value' => old($field, $account->{$field})])
+                        </div>
+                        <input id="{{ $field }}" name="{{ $field }}" type="text" maxlength="{{ \App\Models\User::NAME_MAX }}" autocomplete="off" value="{{ old($field, $account->{$field}) }}"
                             @if ($field !== 'middle_name') required @endif class="login-input"
                             @error($field) aria-invalid="true" aria-describedby="{{ $field }}-error" @enderror>
                         @error($field) <p id="{{ $field }}-error" class="{{ $fieldError }}">{{ $message }}</p> @enderror
