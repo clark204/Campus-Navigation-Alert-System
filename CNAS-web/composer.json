@@ -50,6 +50,11 @@
             "Composer\\Config::disableProcessTimeout",
             "@php artisan dev"
         ],
+        "prod-check": [
+            "Composer\\Config::disableProcessTimeout",
+            "npm run build",
+            "@php artisan prod-check"
+        ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"

@@ -392,6 +392,48 @@ Check: open the site and Settings → System status ("Background jobs" turns red
 failed in the last 24 hours or the queue stopped). Never `php artisan queue:retry` an old alert push: it would alert
 everyone again; clear failed jobs with `php artisan queue:flush` once the cause is fixed.
 
+## 5a. See what the live site will show, before you push
+
+`composer run dev` hides several differences from the server: Vite serves the CSS (and scans differently), nothing is
+cached, APP_ENV is local and errors show their details. To see the site the way tcc-mapsafe.online will:
+
+1. Stop `composer run dev` (Ctrl+C). The check refuses to start while port 8000 is in use: a running dev server would
+   read the production cache too.
+2. Run:
+   ```
+   composer run prod-check
+   ```
+   It runs `npm run build` (the same build the GitHub Action makes), removes `public/hot` (no Vite dev server),
+   runs `php artisan optimize` (config, routes, views, events cached, as on the server) with APP_ENV=production and
+   APP_DEBUG=false, and serves on http://localhost:8001 (APP_URL's host).
+   It uses your local `.env` (local database, local keys) with only those two values changed. It never sets
+   APP_ENV=production in the environment: Laravel would then load `.env.production`, the live database and keys.
+3. Click through the pages you changed. An error now looks the way visitors see it (no stack trace).
+4. Back to normal dev, every time:
+   ```
+   php artisan optimize:clear
+   ```
+   Until you do, every local server uses the production cache (debug off, old routes and config). If MySQL is off,
+   `optimize:clear` stops at the cache step; run `php artisan config:clear`, `route:clear`, `event:clear` and
+   `view:clear` instead.
+
+### What can work locally and fail live
+
+| Difference | What goes wrong live | Guarded by |
+| --- | --- | --- |
+| CSS built by the GitHub Action, which has no `vendor/` and no compiled views | Classes that Tailwind found only there are missing (the broken pagination on 360° photos) | `app.css` has no `@source` into vendor/ or storage/; Laravel's pagination views are overridden in `resources/views/vendor/pagination`; `CssSourcesTest`; the Action fails if such an `@source` comes back. `npm run build` here now makes byte-identical CSS to the Action's |
+| APP_ENV is not local, so `trustHosts()` is on | Every page answers 400 Bad Request when APP_URL's host isn't the site's (e.g. APP_URL left at localhost) | Set APP_URL=https://tcc-mapsafe.online; prod-check shows the same 400 on any host but APP_URL's |
+| Config is cached (`php artisan optimize`) | A changed .env does nothing until `php artisan optimize` runs again; `env()` outside config/ is null | No `env()` outside config/ (checked); run optimize after every .env change |
+| Routes and views are cached | A new page is 404 until `php artisan optimize` | Section 5 runs it after every deploy; all routes cache without errors |
+| APP_DEBUG | Visitors see file paths and settings on an error | System status "Error details" |
+| APP_URL (http vs https, wrong host) | QR codes, emails and push icons point to the wrong address | System status "Site address (APP_URL)" |
+| Imagick vs GD, memory_limit, upload size | Photo uploads fail or are rejected; an 8192 photo needs about 512 MB | `PanoramaEncoder` falls back to GD when Imagick refuses a photo and works when the host disables `ini_set()`; System status "Photo processing" |
+| Queue | Locally `composer run dev` runs a worker; live, mail and push wait for /cron/run | System status "Background jobs" and "Cron URL" (1.12) |
+| `public/storage` link | Photos 404 | System status "Photo folder link" (1.6) |
+| Folder permissions | Uploads, caches and logs fail | System status "Writable folders" (1.7) |
+| Case of file names (Windows ignores it, Linux doesn't) | A view or class referenced with the wrong case is "not found" | Checked on 2026-11-29: no mismatch in views, classes, public assets or git's file names |
+| `.env.production` on this PC | Anything run with APP_ENV=production in the environment uses the live database and keys | prod-check never does; keep it that way |
+
 ---
 
 ## 6. Rollback

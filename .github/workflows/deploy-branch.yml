@@ -35,6 +35,12 @@ jobs:
       - name: Check the JS tests and build the front end
         working-directory: CNAS-web
         run: |
+          # This runner has no vendor/ (no composer install) and no compiled views, so the CSS must never need them:
+          # classes found only there are in a local build and missing on the live site (docs/deploy-checklist.md).
+          if grep -nE "^[[:space:]]*@source[^;]*(vendor|storage)/" resources/css/*.css; then
+            echo "::error::resources/css must not @source vendor/ or storage/ (the live CSS would differ from local)"
+            exit 1
+          fi
           npm ci
           npm run test:js
           npm run build

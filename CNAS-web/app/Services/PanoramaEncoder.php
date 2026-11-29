@@ -51,7 +51,17 @@ class PanoramaEncoder
      */
     public function encode(string $file, array $copies): array
     {
-        return $this->imagick ? $this->withImagick($file, $copies) : $this->withGd($file, $copies);
+        if (! $this->imagick) {
+            return $this->withGd($file, $copies);
+        }
+        try {
+            return $this->withImagick($file, $copies);
+        } catch (\ImagickException|RuntimeException $exception) {
+            // Imagick on a shared host often has a small resource policy (policy.xml) that refuses an 8192 photo.
+            report($exception);
+
+            return $this->withGd($file, $copies);
+        }
     }
 
     /**
@@ -110,11 +120,7 @@ class PanoramaEncoder
      */
     private function withImagick(string $file, array $copies): array
     {
-        try {
-            $image = new Imagick($file);
-        } catch (\ImagickException) {
-            throw new RuntimeException('The photo could not be read.');
-        }
+        $image = new Imagick($file);
 
         $bytes = [];
         foreach ($copies as $key => ['width' => $width, 'quality' => $quality]) {
@@ -140,7 +146,8 @@ class PanoramaEncoder
     private static function allowMemory(int $bytes): void
     {
         $limit = (string) ini_get('memory_limit');
-        if ($limit === '-1') {
+        // Hosts can disable ini_set() (it is then an undefined function); GD then works within the limit it has.
+        if ($limit === '-1' || ! function_exists('ini_set')) {
             return;
         }
         $needed = $bytes + 64 * 1024 * 1024;

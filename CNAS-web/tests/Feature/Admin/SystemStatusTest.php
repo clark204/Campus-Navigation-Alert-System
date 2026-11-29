@@ -7,8 +7,10 @@ use App\Enums\UserRole;
 use App\Models\AcademicTerm;
 use App\Models\DevicePushToken;
 use App\Models\User;
+use App\Services\SystemStatus;
 use Database\Seeders\CampusMapSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
 use NotificationChannels\WebPush\PushSubscription;
 use Tests\TestCase;
@@ -244,5 +246,49 @@ class SystemStatusTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::Student]))
             ->getJson(route('admin.settings.push-subscribers'))
             ->assertForbidden();
+    }
+
+    public function test_a_live_site_with_error_details_on_needs_attention(): void
+    {
+        config(['app.debug' => true]);
+        $this->app['env'] = 'production';
+
+        $check = app(SystemStatus::class)->debugMode();
+
+        $this->assertFalse($check->ok);
+        $this->assertSame('Set APP_DEBUG=false in .env, then run “php artisan optimize”.', $check->fix);
+    }
+
+    public function test_error_details_are_fine_locally_and_when_off(): void
+    {
+        config(['app.debug' => true]);
+        $this->app['env'] = 'local';
+        $this->assertTrue(app(SystemStatus::class)->debugMode()->ok);
+
+        config(['app.debug' => false]);
+        $this->app['env'] = 'production';
+        $this->assertTrue(app(SystemStatus::class)->debugMode()->ok);
+    }
+
+    public function test_a_live_app_url_that_isnt_the_sites_address_needs_attention(): void
+    {
+        config(['app.url' => 'http://localhost']);
+        $this->app['env'] = 'production';
+
+        $check = app(SystemStatus::class)->appUrl(Request::create('https://tcc-mapsafe.online/admin/settings'));
+
+        $this->assertFalse($check->ok);
+        $this->assertStringContainsString('Set APP_URL in .env to https://tcc-mapsafe.online', (string) $check->fix);
+        $this->assertTrue(app(SystemStatus::class)->appUrl(Request::create('http://localhost/admin/settings'))->ok);
+    }
+
+    public function test_the_page_lists_the_production_checks(): void
+    {
+        $page = $this->settingsPage();
+
+        foreach (['Error details', 'Site address (APP_URL)', 'Photo folder link', 'Writable folders', 'Photo processing'] as $name) {
+            $page->assertSee($name);
+        }
+        $this->assertTrue(app(SystemStatus::class)->writableFolders()->ok);
     }
 }
