@@ -88,7 +88,7 @@ export default function VerifyEmail() {
       <ResendButton key={resend.key} waitSeconds={resend.wait} busy={sending} onPress={sendAgain} />
 
       <Button title="Skip for now" variant="link" center onPress={() => setVerifyLater(true)} />
-      <Body muted>Emergency alerts work while you wait. Wrong email address? Sign in on the CNAS website to fix it.</Body>
+      <Body muted>Emergency alerts work while you wait. Wrong email address? Sign in on the TCC NAV website to fix it.</Body>
       <Button title="Not your account? Sign out" variant="link" center onPress={signOut} />
     </Screen>
   );

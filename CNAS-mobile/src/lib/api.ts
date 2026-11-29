@@ -20,8 +20,8 @@ export class ApiError extends Error {
   }
 }
 
-export const NETWORK_MESSAGE = 'Can’t reach CNAS. Check your internet connection and try again.';
-const TIMEOUT_MESSAGE = 'CNAS is taking too long to answer. Check your internet connection and try again.';
+export const NETWORK_MESSAGE = 'Can’t reach TCC NAV. Check your internet connection and try again.';
+const TIMEOUT_MESSAGE = 'TCC NAV is taking too long to answer. Check your internet connection and try again.';
 const SERVER_MESSAGE = 'Something went wrong on the server. Please try again in a moment.';
 const GENERIC_MESSAGE = 'Something went wrong. Please try again.';
 

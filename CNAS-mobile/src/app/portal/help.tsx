@@ -85,7 +85,7 @@ export default function Help() {
     <Screen onRefresh={load} refreshing={loading && loaded !== null}>
       <BackLink label="Home" />
       <Title>Help & contact</Title>
-      <Body muted>A problem with your account, your schedule or the campus map? Tell the CNAS administrator here.</Body>
+      <Body muted>A problem with your account, your schedule or the campus map? Tell the TCC NAV administrator here.</Body>
 
       {loaded === null && loading && <ActivityIndicator color={colors.primary} style={styles.spinner} />}
       {loadError && (

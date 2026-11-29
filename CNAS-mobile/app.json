@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "CNAS",
+    "name": "TCC NAV",
     "slug": "CNAS-mobile",
     "version": "1.0.1",
     "orientation": "portrait",
@@ -61,7 +61,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "CNAS uses your location to show where you are on campus and guide you to rooms.",
+          "locationWhenInUsePermission": "TCC NAV uses your location to show where you are on campus and guide you to rooms.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "isAndroidBackgroundLocationEnabled": false
@@ -70,7 +70,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "CNAS uses the camera to read the QR codes posted around campus.",
+          "cameraPermission": "TCC NAV uses the camera to read the QR codes posted around campus.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

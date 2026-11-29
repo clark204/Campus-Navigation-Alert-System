@@ -20,7 +20,7 @@ export function WebLinks({ links }: { links: WebLink[] }) {
           key={link.url}
           onPress={() => openWebsite(link.url)}
           accessibilityRole="link"
-          accessibilityHint="Opens the CNAS website"
+          accessibilityHint="Opens the TCC NAV website"
           style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.pressed]}>
           <View style={styles.icon}>
             <Icon name={link.icon} size={20} color={colors.primary} />

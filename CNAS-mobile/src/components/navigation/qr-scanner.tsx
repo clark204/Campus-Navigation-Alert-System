@@ -62,12 +62,12 @@ export function QrScanner({ navigation, visible, hint, onClose, onScan }: Props)
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close the scanner" hitSlop={8} style={styles.close}>
             <Icon name="close" size={26} color={colors.white} strokeWidth={2.4} />
           </Pressable>
-          <Text style={styles.title}>Scan a CNAS QR code</Text>
+          <Text style={styles.title}>Scan a TCC NAV QR code</Text>
         </View>
 
         {blocked ? (
           <View style={styles.blocked}>
-            <Text style={styles.blockedText}>CNAS needs the camera to read the QR codes posted around campus.</Text>
+            <Text style={styles.blockedText}>TCC NAV needs the camera to read the QR codes posted around campus.</Text>
             <Pressable
               onPress={() => (permission.canAskAgain ? requestPermission() : Linking.openSettings())}
               accessibilityRole="button"
@@ -86,7 +86,7 @@ export function QrScanner({ navigation, visible, hint, onClose, onScan }: Props)
 
         <View style={[styles.bottom, { paddingBottom: insets.bottom + space.lg }]}>
           <Text style={[styles.hint, notCnas && styles.warn]} accessibilityLiveRegion="polite">
-            {notCnas ? 'That code isn’t a CNAS place. Look for the QR codes on the CNAS signs.' : hint}
+            {notCnas ? 'That code isn’t a TCC NAV place. Look for the QR codes on the TCC NAV signs.' : hint}
           </Text>
         </View>
       </View>

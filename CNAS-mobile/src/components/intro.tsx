@@ -105,7 +105,7 @@ export function Intro({ ready, fontsReady, urgent, onDone }: Props) {
         onLayout={() => SplashScreen.hide()}
         onPress={() => setSkipped(true)}
         accessibilityRole="button"
-        accessibilityLabel="CNAS, Campus Navigation and Alert System, Tagoloan Community College. Tap to skip.">
+        accessibilityLabel="TCC NAV, Campus Navigation and Alert System, Tagoloan Community College. Tap to skip.">
         <View style={styles.logo}>
           {/* Starts exactly where the native splash's logo is, then slides left to make room for the seal. */}
           <Animated.View style={[StyleSheet.absoluteFill, markStyle]}>
@@ -123,7 +123,7 @@ export function Intro({ ready, fontsReady, urgent, onDone }: Props) {
           </Animated.View>
           {fontsReady && (
             <Animated.View style={[styles.text, textStyle]}>
-              <Animated.Text style={styles.name}>CNAS</Animated.Text>
+              <Animated.Text style={styles.name}>TCC NAV</Animated.Text>
               <Animated.Text style={styles.full}>Campus Navigation & Alert System</Animated.Text>
             </Animated.View>
           )}

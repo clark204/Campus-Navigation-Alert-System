@@ -191,7 +191,7 @@ function NoEmailHelp() {
     <View style={styles.help}>
       <Text style={type.label}>Can’t access your email?</Text>
       <Text style={styles.helpText}>
-        Go to the CNAS administrator and bring your school ID. They can change the email on your account and give you a
+        Go to the TCC NAV administrator and bring your school ID. They can change the email on your account and give you a
         temporary password.
       </Text>
     </View>
