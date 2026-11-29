@@ -172,7 +172,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-C9aqTr7U.css",
+    "file": "assets/app-D3NfRH8o.css",
     "name": "app",
     "names": [
       "app.css"
@@ -330,7 +330,7 @@
     ]
   },
   "resources/js/navigation/main.js": {
-    "file": "assets/main-VYHSXjsi.js",
+    "file": "assets/main-BVIagKb0.js",
     "name": "main",
     "src": "resources/js/navigation/main.js",
     "isEntry": true,
