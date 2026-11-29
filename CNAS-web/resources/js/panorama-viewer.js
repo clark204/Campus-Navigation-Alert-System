@@ -3,7 +3,17 @@
 // photo is first opened.
 import { COLORS } from './map-style.js';
 import { escapeHtml, groundArrow } from './panoramas.js';
-import { createSharpener, isSlowConnection } from './photo-sharpen.js';
+import {
+    DEFAULT_FOV,
+    MAX_FOV,
+    canShowHd,
+    createHdGuard,
+    createSharpener,
+    isSlowConnection,
+    minFovFor,
+    sharpCopy,
+    zoomLevelFor,
+} from './photo-sharpen.js';
 import { routeTwin } from './photo-links.js';
 import '../css/street-view.css';
 
@@ -36,6 +46,23 @@ function linkArrow(link, arrowFor) {
 
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
+// One per page load: it notices a page that died while putting an HD photo on the GPU (photo-sharpen.js).
+let hdGuard = null;
+const guard = () => {
+    if (!hdGuard) {
+        let storage = null;
+        try {
+            storage = globalThis.localStorage ?? null;
+        } catch {
+            // Storage blocked: no memory of crashes.
+        }
+        hdGuard = createHdGuard(storage);
+    }
+    return hdGuard;
+};
+// Until the first photo is drawn, zooming stops at the viewer's usual 30°; then at what the photo's pixels allow.
+const START_MIN_FOV = 30;
+
 // `navbar` is the viewer's bottom bar (false hides it); `preload` is the tour's preload option: true loads every linked
 // photo ahead, or a function (node, link) => boolean picks which. `onError` is told when a photo after the first can't
 // be downloaded (the first one rejects instead). `onView({ yaw, fov })` hears where the photo is looking (the compass
@@ -45,7 +72,7 @@ export async function loadViewer(
     container,
     { nodes, startId, yaw, onNode, onError = () => {}, onView = () => {}, arrowFor = () => null, navbar = ['zoom', 'caption', 'fullscreen'], preload = true },
 ) {
-    const [{ Viewer }, { VirtualTourPlugin }, { MarkersPlugin }] = await Promise.all([
+    const [{ Viewer, SYSTEM }, { VirtualTourPlugin }, { MarkersPlugin }] = await Promise.all([
         import('@photo-sphere-viewer/core'),
         import('@photo-sphere-viewer/virtual-tour-plugin'),
         import('@photo-sphere-viewer/markers-plugin'),
@@ -57,6 +84,11 @@ export async function loadViewer(
         container,
         defaultYaw: yaw * RADIANS,
         defaultPitch: arrowFor(startId) === null ? PITCH : ROUTE_PITCH,
+        // A little wider than the viewer's default (60°), so the photo is less stretched; zooming in is capped by
+        // fitZoom below, so nobody zooms into pure blur.
+        maxFov: MAX_FOV,
+        minFov: START_MIN_FOV,
+        defaultZoomLvl: zoomLevelFor(DEFAULT_FOV, START_MIN_FOV, MAX_FOV),
         navbar,
         loadingTxt: 'Loading photo…',
         mousewheelCtrlKey: false,
@@ -89,29 +121,61 @@ export async function loadViewer(
         const bearing = arrowFor(id);
         if (bearing !== null) markers.addMarker({ id: ARROW_ID, imageLayer: ARROW_IMAGE, position: groundArrow(bearing), opacity: 0.9 });
     };
-    // A photo shown from its phone copy gets its full web copy swapped in once it is in view (photo-sharpen.js). The
-    // texture is made without setPanorama, so a failed download shows no error, and swapped in place, so the view
-    // doesn't move. The next photo starting to load (an arrow, Next spot) stops the download.
+    // How far zooming goes: as far as the photo's pixels on the screen allow (photo-sharpen.js minFovFor), measured
+    // again whenever the photo or the viewer's size changes. Already zoomed in further, the view widens to the limit.
+    let textureWidth = 0;
+    const fitZoom = () => {
+        const minFov = minFovFor({ textureWidth, viewHeight: viewer.state.size?.height ?? 0, pixelRatio: SYSTEM.pixelRatio });
+        if (textureWidth > 0 && minFov !== viewer.config.minFov) viewer.setOption('minFov', minFov);
+    };
+    const widthOf = (texture) => texture?.texture?.image?.width ?? 0;
+    viewer.addEventListener('panorama-loaded', ({ data }) => {
+        textureWidth = widthOf(data);
+        fitZoom();
+    });
+    viewer.addEventListener('size-updated', fitZoom);
+
+    // Once a photo is in view, the sharpest copy this device can show is swapped in (photo-sharpen.js): the HD copy
+    // where the GPU takes 8192 px textures and memory allows, else the web copy after the app's phone copy. The texture
+    // is made without setPanorama, so a failed download shows no error, and swapped in place, so the view doesn't
+    // move. The next photo starting to load (an arrow, Next spot) stops the download.
+    const isHd = (node, url) => Boolean(url) && url === node?.data?.hd;
     const sharpener = createSharpener({
+        pick: (node) =>
+            sharpCopy(
+                node,
+                canShowHd({ maxTexture: SYSTEM.maxTextureWidth, deviceMemory: navigator.deviceMemory, connection: navigator.connection, guard: guard() }),
+            ),
         download: (url, signal) =>
             fetch(url, { signal }).then((response) => {
                 if (!response.ok) throw new Error(`The full photo answered ${response.status}.`);
                 return response.blob();
             }),
-        toTexture: async (blob, node) => {
+        toTexture: async (blob, node, copy) => {
+            if (isHd(node, copy)) guard().trying();
             const url = URL.createObjectURL(blob);
             try {
                 return await viewer.adapter.loadTexture(url, false, node.panoData, false);
+            } catch (error) {
+                guard().done();
+                throw error;
             } finally {
                 URL.revokeObjectURL(url);
             }
         },
-        apply: (texture) => {
+        apply: (texture, node, copy) => {
             viewer.renderer.setTexture(texture);
             viewer.renderer.setPanoramaPose(texture.panoData);
             viewer.needsUpdate();
+            textureWidth = widthOf(texture);
+            fitZoom();
+            // Drawn twice without the page dying: this device can show HD photos.
+            if (isHd(node, copy)) requestAnimationFrame(() => requestAnimationFrame(() => guard().done()));
         },
-        dispose: (texture) => viewer.adapter.disposeTexture(texture),
+        dispose: (texture) => {
+            viewer.adapter.disposeTexture(texture);
+            guard().done();
+        },
         slow: () => isSlowConnection(navigator.connection),
     });
     viewer.addEventListener('panorama-load', () => sharpener.cancel());

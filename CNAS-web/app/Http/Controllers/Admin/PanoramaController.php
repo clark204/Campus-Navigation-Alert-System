@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ReplacePanoramaPhotoRequest;
 use App\Http\Requests\Admin\SavePanoramasRequest;
 use App\Http\Requests\Admin\StorePanoramaRequest;
 use App\Http\Requests\Admin\UpdatePanoramaRequest;
@@ -21,6 +22,7 @@ use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
 
 /**
  * Admin "360° photos": the photo points users can open on the maps. Photos come from php artisan panoramas:import or
@@ -156,6 +158,35 @@ class PanoramaController extends Controller
         return $placed ? $redirect : $redirect->with('warning', $gps === null
             ? 'This photo has no GPS position, so it was put in the middle of the campus. Drag the pin to where it was taken.'
             : 'The GPS position in this photo is not on campus, so it was put in the middle of the campus. Drag the pin to where it was taken.');
+    }
+
+    /**
+     * A new photo for a photo point (a sharper shot of the same spot): its position, north, name, links and visibility
+     * stay. JSON for the map editor and "Replace photos" on the list; a redirect back for the list's own button.
+     */
+    public function replacePhoto(ReplacePanoramaPhotoRequest $request, Panorama $panorama, PanoramaImages $images): JsonResponse|RedirectResponse
+    {
+        $file = (string) $request->file('photo')->getRealPath();
+        $width = (int) (getimagesize($file)[0] ?? 0);
+        try {
+            $images->replace($panorama, $file);
+        } catch (RuntimeException) {
+            throw ValidationException::withMessages(['photo' => 'This photo could not be read. Choose another JPEG.'])->errorBag('replace');
+        }
+        $sharpest = min($width, PanoramaImages::HD_WIDTH);
+        $message = "{$panorama->name} has its new photo ({$sharpest}×".intdiv($sharpest, 2).'). Its position, north and visibility were kept.';
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'code' => $panorama->code,
+                'image' => $panorama->imageUrl(),
+                'thumb' => $panorama->thumbUrl(),
+                'width' => $sharpest,
+                'message' => $message,
+            ]);
+        }
+
+        return redirect()->route('admin.panoramas.index', $request->only(['q', 'status', 'page']))->with('status', $message);
     }
 
     /** The old one-photo edit page: the map editor, with this photo selected. */

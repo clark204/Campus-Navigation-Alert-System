@@ -10,8 +10,9 @@ use Throwable;
 /**
  * Adds 360° photos from a folder of equirectangular JPEGs (php artisan panoramas:import). The number in a file name
  * is its code ('P3.JPG' → 'pn3'); its position comes from the EXIF GPS. A code already in the database is skipped,
- * so positions, north and names fixed in the admin pages are never overwritten. New photos start hidden, with north
- * not set. The originals stay where they are; only the web copies are stored.
+ * so positions, north and names fixed in the admin pages are never overwritten; with `$replace` its photo is replaced
+ * instead (a sharper shot of the same spot), keeping everything else. New photos start hidden, with north not set.
+ * The files stay where they are; the copies and a kept copy of each original are stored (PanoramaImages).
  */
 class PanoramaImporter
 {
@@ -21,11 +22,11 @@ class PanoramaImporter
     ) {}
 
     /**
-     * @return array{added: list<string>, skipped: array<string, string>} codes added, and why each skipped file was skipped (by file name)
+     * @return array{added: list<string>, replaced: list<string>, skipped: array<string, string>} codes added, codes whose photo was replaced, and why each skipped file was skipped (by file name)
      *
      * @throws InvalidArgumentException when the folder does not exist.
      */
-    public function import(string $directory): array
+    public function import(string $directory, bool $replace = false): array
     {
         if (! File::isDirectory($directory)) {
             throw new InvalidArgumentException("There is no folder at {$directory}.");
@@ -36,9 +37,27 @@ class PanoramaImporter
             ->sortBy(fn ($file) => [$this->number($file->getFilename()) ?? PHP_INT_MAX, $file->getFilename()]);
 
         $added = [];
+        $replaced = [];
         $skipped = [];
         foreach ($files as $file) {
             $name = $file->getFilename();
+            $existing = $replace ? $this->existing($name) : null;
+            if ($existing !== null) {
+                $problem = $this->images->problem($file->getPathname());
+                if ($problem !== null) {
+                    $skipped[$name] = $problem;
+
+                    continue;
+                }
+                try {
+                    $this->images->replace($existing, $file->getPathname());
+                    $replaced[] = $existing->code;
+                } catch (Throwable $exception) {
+                    $skipped[$name] = $exception->getMessage();
+                }
+
+                continue;
+            }
             $problem = $this->problem($file->getPathname(), $name);
             if (is_string($problem)) {
                 $skipped[$name] = $problem;
@@ -60,7 +79,7 @@ class PanoramaImporter
             }
         }
 
-        return ['added' => $added, 'skipped' => $skipped];
+        return ['added' => $added, 'replaced' => $replaced, 'skipped' => $skipped];
     }
 
     /**
@@ -90,6 +109,14 @@ class PanoramaImporter
         }
 
         return [$code, $number, $position];
+    }
+
+    /** The photo point a file name stands for ('p3.jpg' → pn3), when it is in the database. */
+    private function existing(string $name): ?Panorama
+    {
+        $number = $this->number($name);
+
+        return $number === null ? null : Panorama::query()->where('code', Panorama::CODE_PREFIX.$number)->first();
     }
 
     private function number(string $name): ?int

@@ -34,11 +34,11 @@ describe('panoramas: data from GET /api/map', () => {
             type: 'FeatureCollection',
             features: [{
                 type: 'Feature',
-                properties: { id: 'pn3', name: 'Main walkway', floor: 2, north_offset: 287.5, image: '/storage/panoramas/pn3.jpg', thumb: '/storage/panoramas/pn3-thumb.jpg', taken: '2026-11-14' },
+                properties: { id: 'pn3', name: 'Main walkway', floor: 2, north_offset: 287.5, image: '/storage/panoramas/pn3.jpg', thumb: '/storage/panoramas/pn3-thumb.jpg', hd: '/storage/panoramas/pn3-hd.jpg', taken: '2026-11-14' },
                 geometry: { type: 'Point', coordinates: [124.7483552, 8.541122] },
             }],
         });
-        assert.deepEqual(points, [{ id: 'pn3', name: 'Main walkway', floor: 2, northOffset: 287.5, image: '/storage/panoramas/pn3.jpg', thumb: '/storage/panoramas/pn3-thumb.jpg', taken: '2026-11-14', coord: [124.7483552, 8.541122] }]);
+        assert.deepEqual(points, [{ id: 'pn3', name: 'Main walkway', floor: 2, northOffset: 287.5, image: '/storage/panoramas/pn3.jpg', thumb: '/storage/panoramas/pn3-thumb.jpg', hd: '/storage/panoramas/pn3-hd.jpg', taken: '2026-11-14', coord: [124.7483552, 8.541122] }]);
         assert.deepEqual(panoramasFrom(undefined), []);
     });
 
@@ -143,6 +143,13 @@ describe('panoramas: viewer tour', () => {
         assert.deepEqual(second.links.find((l) => l.nodeId === 'pn3').gps, walkway[2].coord);
         assert.deepEqual(second.links.find((l) => l.nodeId === 'pn1').data, { label: 'Toward the gate', bearing: 45, from: 'pn2' });
         assert.deepEqual(nodes[0].links, []);
+    });
+
+    test('a photo with an HD copy carries it for the sharp swap; one without carries nothing', () => {
+        const [withHd, without] = tourNodes([point('pn1', START, { hd: '/storage/panoramas/pn1-hd.jpg' }), point('pn2', START, { hd: null })]);
+        assert.equal(withHd.panorama, '/storage/panoramas/pn1.jpg');
+        assert.deepEqual(withHd.data, { hd: '/storage/panoramas/pn1-hd.jpg' });
+        assert.equal('data' in without, false);
     });
 
     test('names are escaped, since the viewer shows them as HTML', () => {

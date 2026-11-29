@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Panorama;
+use App\Services\PanoramaImages;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\PanoramaFixture;
@@ -20,6 +21,7 @@ class PanoramaPhoneCopiesTest extends TestCase
     {
         parent::setUp();
         Storage::fake(Panorama::DISK);
+        Storage::fake(PanoramaImages::ORIGINALS_DISK);
     }
 
     private function photoWithWebCopy(string $code): Panorama

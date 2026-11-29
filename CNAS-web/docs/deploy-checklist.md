@@ -136,6 +136,16 @@ If it fails ("symlink() has been disabled"), ask Repohive to allow it: building 
 from `public/storage`. The photos themselves are not in git: to keep the ones from your PC, upload your local
 `CNAS-web/storage/app/public/place-photos` and `…/panoramas` folders into the same place on the server (file manager).
 
+Sharper 360° photos (8192 HD copies, see docs/navigation.md "Sharp copies"): after `migrate`, run
+```
+php artisan panoramas:rebuild-copies
+php artisan optimize
+php artisan cache:forget campus_map.payload
+```
+The rebuild prints which encoder ran (GD: 4:2:0 colour; Imagick: 4:4:4) and needs about 450 MB of memory per 8192
+photo. Photos added before originals were kept get only the new encoding: give them full detail with
+`php artisan panoramas:import <folder of p1.jpg, p2.jpg…> --replace` or "Replace photos" in admin.
+
 ### 1.7 Folder permissions
 
 ```

@@ -96,6 +96,14 @@ describe('the photos the viewer page shows (from /api/map, never from a message)
         assert.equal(nodes[0].data.full, '/storage/panoramas/pn5.jpg');
     });
 
+    test('carry the HD copy too, for phones that can show it', () => {
+        const data = mapData([['pn5', 0]]);
+        data.panoramas.features[0].properties.hd = '/storage/panoramas/pn5-hd.jpg';
+        const [node] = viewerNodes(data);
+        assert.equal(node.panorama, '/storage/panoramas/pn5-phone.jpg');
+        assert.deepEqual(node.data, { hd: '/storage/panoramas/pn5-hd.jpg', full: '/storage/panoramas/pn5.jpg' });
+    });
+
     test('use the web copy when the site sends no phone copy', () => {
         const data = mapData([['pn5', 0]]);
         delete data.panoramas.features[0].properties.phone;

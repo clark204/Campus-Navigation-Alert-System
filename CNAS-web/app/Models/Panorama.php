@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\CampusMap;
+use App\Services\PanoramaImages;
 use Database\Factories\PanoramaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,8 +12,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * A 360° photo point on the map ("street view"). Found by `code` ('pn3'). The photo is a 4096×2048 web copy plus a
- * small thumbnail on the public disk, made by PanoramaImages; the original is never kept.
+ * A 360° photo point on the map ("street view"). Found by `code` ('pn3'). The photo is a 4096×2048 web copy, an
+ * 8192×4096 HD copy when the original is that big, a 2048×1024 phone copy and a thumbnail on the public disk, made by
+ * PanoramaImages; the original is kept on the private disk so the copies can be made again.
  *
  * @property string $code
  * @property string $name
@@ -24,8 +26,11 @@ use Illuminate\Support\Facades\Storage;
  * @property string $image_path Path on the public disk.
  * @property string $thumb_path Path on the public disk.
  * @property string|null $phone_path Path on the public disk of the 2048×1024 copy for the mobile app; null for photos added before it existed (php artisan panoramas:phone-copies).
+ * @property string|null $hd_path Path on the public disk of the 8192×4096 copy; null when the original is not wider than 4096 (or was not kept).
+ * @property string|null $original_path Path on the private disk of the photo as it was uploaded; null for photos added before originals were kept.
+ * @property int $copies_version The PanoramaImages::COPIES_VERSION the copies were made with (0: before versions existed).
  */
-#[Fillable(['code', 'name', 'latitude', 'longitude', 'floor', 'north_offset', 'is_visible', 'image_path', 'thumb_path', 'phone_path'])]
+#[Fillable(['code', 'name', 'latitude', 'longitude', 'floor', 'north_offset', 'is_visible', 'image_path', 'thumb_path', 'phone_path', 'hd_path', 'original_path', 'copies_version'])]
 class Panorama extends Model
 {
     /** @use HasFactory<PanoramaFactory> */
@@ -46,7 +51,7 @@ class Panorama extends Model
         });
         static::saved(fn () => CampusMap::forgetPayload());
         static::deleted(function (Panorama $panorama): void {
-            Storage::disk(self::DISK)->delete(array_filter([$panorama->image_path, $panorama->thumb_path, $panorama->phone_path]));
+            PanoramaImages::deleteFiles($panorama->getAttributes());
             CampusMap::forgetPayload();
         });
     }
@@ -62,6 +67,7 @@ class Panorama extends Model
             'floor' => 'integer',
             'north_offset' => 'float',
             'is_visible' => 'boolean',
+            'copies_version' => 'integer',
         ];
     }
 
@@ -111,6 +117,14 @@ class Panorama extends Model
     public function phoneUrl(): string
     {
         return self::url($this->phone_path ?? $this->image_path);
+    }
+
+    /**
+     * The 8192×4096 copy, or null when the photo has none (its original is not wider than 4096).
+     */
+    public function hdUrl(): ?string
+    {
+        return $this->hd_path === null ? null : self::url($this->hd_path);
     }
 
     /**

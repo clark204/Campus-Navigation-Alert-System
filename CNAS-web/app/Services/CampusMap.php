@@ -253,6 +253,8 @@ class CampusMap
                     'image' => $panorama->imageUrl(),
                     'thumb' => $panorama->thumbUrl(),
                     'phone' => $panorama->phoneUrl(),
+                    // The 8192 copy (left out when there is none), swapped in by devices that can show it (photo-sharpen.js).
+                    'hd' => $panorama->hdUrl(),
                     // The day it was added, for "Photo taken November 2026" on the street view screen.
                     'taken' => $panorama->created_at?->toDateString(),
                 ],

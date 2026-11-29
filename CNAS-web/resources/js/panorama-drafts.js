@@ -98,6 +98,16 @@ export function payloadFor(state, codes = changedCodes(state)) {
     });
 }
 
+// The photo of `code` was replaced on the server (its details are kept): both the saved photo and the draft show it.
+export function setImage(state, code, image) {
+    if (!state.saved.has(code)) return state;
+    const saved = new Map(state.saved);
+    const drafts = new Map(state.drafts);
+    saved.set(code, { ...state.saved.get(code), image });
+    drafts.set(code, { ...state.drafts.get(code), image });
+    return { ...state, saved, drafts };
+}
+
 // After the server saved these photos: they are the saved state now.
 export function markSaved(state, codes) {
     const saved = new Map(state.saved);
