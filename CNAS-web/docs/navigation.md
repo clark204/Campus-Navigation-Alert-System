@@ -86,6 +86,7 @@ Packages: MapLibre GL and single Turf modules (along, bearing, distance, length,
 - The map link on the page is root-relative (`/api/map`): a phone reaching a dev PC by its LAN address can't reach APP_URL's localhost.
 - The app gives up after 15 s without `ready` or 75 s without the first photo, and when the WebView's renderer dies, so there is always Retry; a later photo that fails (Next spot, an arrow) reports `failed` too.
 - Mobile data: the app shows the phone copies, and only the next photo on the route is loaded ahead (`next` in the messages; nothing off a route). The web keeps `preload: true`.
+- Sharp photo (2026-11-29): the 2048 phone copy looks soft on a phone (each view is a slice of the 360°), so once a photo is in view the page downloads its web copy (`data.full` from `viewerNodes`) and swaps it in without moving the view (`photo-sharpen.js`, wired in `panorama-viewer.js`). Only the photo in view; the next-spot preload stays phone-only. A failed download, one slower than 30 s, Data Saver or 2G keeps the phone copy with no error; moving to another photo stops it. The swap uses PSV internals (`adapter.loadTexture`, `renderer.setTexture`/`setPanoramaPose`) instead of `setPanorama`, which would show an error overlay on failure and abort the next-spot preload: recheck them when upgrading Photo Sphere Viewer. /navigate on the web already shows the web copies, so it doesn't sharpen.
 - Tests: `tests/js/photo-viewer-bridge.test.js`, `tests/Feature/PhotoViewerPageTest.php`, `tests/Feature/PanoramaPhoneCopiesTest.php`.
 
 ## Testing

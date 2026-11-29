@@ -18,13 +18,18 @@ const MESSAGES = new Set(['open', 'show', 'route']);
 
 /**
  * The viewer's photos from /api/map's data: the phone copies (the web copy while there is none), with the arrows
- * along the walkways the app and /navigate use (photo-links.js), names escaped by tourNodes.
+ * along the walkways the app and /navigate use (photo-links.js), names escaped by tourNodes. A photo with a phone copy
+ * carries its web copy as `data.full`, swapped in once it is in view (photo-sharpen.js).
  */
 export function viewerNodes(data) {
     const phones = new Map((data?.panoramas?.features ?? []).map((feature) => [feature.properties?.id, feature.properties?.phone]));
-    const points = panoramasFrom(data?.panoramas).map((point) => ({ ...point, image: phones.get(point.id) || point.image }));
+    const webCopies = panoramasFrom(data?.panoramas);
+    const fullById = new Map(webCopies.filter((point) => phones.get(point.id)).map((point) => [point.id, point.image]));
+    const points = webCopies.map((point) => ({ ...point, image: phones.get(point.id) || point.image }));
     const graph = buildGraph(data, { warn: () => {} });
-    return tourNodes(points, walkLinks(graph, points, { landmarks: data?.landmarks ?? null }));
+    return tourNodes(points, walkLinks(graph, points, { landmarks: data?.landmarks ?? null })).map((node) =>
+        fullById.has(node.id) ? { ...node, data: { full: fullById.get(node.id) } } : node,
+    );
 }
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
