@@ -2,22 +2,9 @@
 // next and previous photos. The photos have no markers of their own: /navigate opens one from a tap on a highlighted
 // walkway (street view mode) or from the route. The viewer library (Photo Sphere Viewer, with three.js) is only
 // downloaded when a photo is first opened.
-import { COLORS } from './map-style.js';
-import { createViewerSession, escapeHtml, groundArrow, panoramasFrom } from './panoramas.js';
-import { routeTwin, walkLinks } from './photo-links.js';
-
-const RADIANS = Math.PI / 180;
-// A link arrow on the ground: a disc with an arrow pointing away along the walkway (the viewer turns it to the link).
-const ARROW_SVG =
-    '<svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#ffffff" fill-opacity="0.9" stroke="#5b3fd1" stroke-width="3"/><path d="M24 11 35 30 24 24 13 30Z" fill="#5b3fd1"/></svg>';
-// Looking a little down shows the path ahead; on a route, further down so the arrow on the ground is in view.
-const PITCH = -0.1;
-const ROUTE_PITCH = -0.3;
-const ARROW_ID = 'route-arrow';
-// The route arrow, pointing up the image (= away from the viewer once laid on the ground), in the route's colour.
-const ARROW_IMAGE = `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24"><path d="M12 1.5 21.5 12H16v10.5H8V12H2.5z" fill="${COLORS.entrance}" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
-)}`;
+import { loadViewer } from './panorama-viewer.js';
+import { createViewerSession, panoramasFrom } from './panoramas.js';
+import { walkLinks } from './photo-links.js';
 
 // The full-screen overlay the viewer draws into. Esc or ✕ closes it and focus goes back to where it was. Opened from a
 // route it also shows the instruction (and what is ahead) on top and a "Next spot" button.
@@ -102,77 +89,6 @@ function overlay({ onClose, onNext }) {
         fail() {
             failed.hidden = false;
         },
-    };
-}
-
-// Photo Sphere Viewer with the virtual tour in GPS mode: each photo's links are placed from the photo points'
-// positions, and its pose heading turns it so directions in the viewer are compass bearings.
-// One link arrow. While a route is shown, the arrow that points the same way as the route arrow is hidden, so the
-// route is the only arrow there. `arrowFor(photoId)` gives the route arrow's bearing for a photo on the route (or null).
-function linkArrow(link, arrowFor) {
-    const element = document.createElement('div');
-    element.innerHTML = ARROW_SVG;
-    const route = arrowFor(link.data?.from ?? null);
-    if (route !== null && link.data?.bearing !== undefined && routeTwin(link.data.bearing, route)) element.style.display = 'none';
-    return element;
-}
-
-export async function loadViewer(container, { nodes, startId, yaw, onNode, arrowFor = () => null }) {
-    const [{ Viewer }, { VirtualTourPlugin }, { MarkersPlugin }] = await Promise.all([
-        import('@photo-sphere-viewer/core'),
-        import('@photo-sphere-viewer/virtual-tour-plugin'),
-        import('@photo-sphere-viewer/markers-plugin'),
-        import('@photo-sphere-viewer/core/index.css'),
-        import('@photo-sphere-viewer/virtual-tour-plugin/index.css'),
-        import('@photo-sphere-viewer/markers-plugin/index.css'),
-    ]);
-    const viewer = new Viewer({
-        container,
-        defaultYaw: yaw * RADIANS,
-        defaultPitch: arrowFor(startId) === null ? PITCH : ROUTE_PITCH,
-        navbar: ['zoom', 'caption', 'fullscreen'],
-        loadingTxt: 'Loading photo…',
-        mousewheelCtrlKey: false,
-        touchmoveTwoFingers: false,
-        plugins: [
-            MarkersPlugin,
-            [
-                VirtualTourPlugin,
-                {
-                    positionMode: 'gps',
-                    renderMode: '3d',
-                    nodes,
-                    startNodeId: startId,
-                    preload: true,
-                    transitionOptions: { showLoader: true, effect: 'fade', speed: '20rpm', rotation: true },
-                    arrowStyle: { size: { width: 48, height: 48 }, element: (link) => linkArrow(link, arrowFor) },
-                    // The label of a link (its walkway's landmark or the next photo's name), on hover or tap.
-                    getLinkTooltip: (content, link) => `<p>${escapeHtml(link.data?.label ?? '')}</p>`,
-                },
-            ],
-        ],
-    });
-    const tour = viewer.getPlugin(VirtualTourPlugin);
-    const markers = viewer.getPlugin(MarkersPlugin);
-    // The route arrow on the photo in view (the tour clears markers when it changes photo).
-    const placeArrow = (id) => {
-        if (markers.getMarkers().some((marker) => marker.id === ARROW_ID)) markers.removeMarker(ARROW_ID);
-        const bearing = arrowFor(id);
-        if (bearing !== null) markers.addMarker({ id: ARROW_ID, imageLayer: ARROW_IMAGE, position: groundArrow(bearing), opacity: 0.9 });
-    };
-    tour.addEventListener('node-changed', ({ node }) => {
-        onNode(node.id);
-        placeArrow(node.id);
-    });
-    await new Promise((resolve) => viewer.addEventListener('ready', resolve, { once: true }));
-    return {
-        viewer,
-        async show(id, nextYaw) {
-            await tour.setCurrentNode(id, { rotation: false });
-            placeArrow(id);
-            viewer.rotate({ yaw: nextYaw * RADIANS, pitch: arrowFor(id) === null ? PITCH : ROUTE_PITCH });
-        },
-        destroy: () => viewer.destroy(),
     };
 }
 

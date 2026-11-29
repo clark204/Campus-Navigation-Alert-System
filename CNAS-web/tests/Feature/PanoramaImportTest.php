@@ -65,7 +65,8 @@ class PanoramaImportTest extends TestCase
         $disk = Storage::disk(Panorama::DISK);
         $this->assertSame([4096, 2048], array_slice(getimagesize($disk->path($photo->image_path)), 0, 2));
         $this->assertSame([640, 320], array_slice(getimagesize($disk->path($photo->thumb_path)), 0, 2));
-        foreach ([$photo->image_path, $photo->thumb_path] as $path) {
+        $this->assertSame([2048, 1024], array_slice(getimagesize($disk->path($photo->phone_path)), 0, 2));
+        foreach ([$photo->image_path, $photo->thumb_path, $photo->phone_path] as $path) {
             $this->assertStringNotContainsString("Exif\0\0", $disk->get($path), $path);
             $this->assertArrayNotHasKey('GPSLatitude', @exif_read_data($disk->path($path)) ?: [], $path);
         }
@@ -122,7 +123,7 @@ class PanoramaImportTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame(['pn1'], Panorama::query()->pluck('code')->all());
-        $this->assertCount(2, Storage::disk(Panorama::DISK)->allFiles());
+        $this->assertCount(3, Storage::disk(Panorama::DISK)->allFiles());
     }
 
     public function test_a_missing_folder_is_reported(): void

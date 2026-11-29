@@ -158,7 +158,7 @@ class MapApiTest extends TestCase
     {
         $shown = Panorama::factory()->visible(287.5)->create([
             'code' => 'pn3', 'name' => 'Main walkway', 'floor' => 1, 'latitude' => 8.541122, 'longitude' => 124.7483552,
-            'image_path' => 'panoramas/pn3-abc.jpg', 'thumb_path' => 'panoramas/pn3-abc-thumb.jpg',
+            'image_path' => 'panoramas/pn3-abc.jpg', 'thumb_path' => 'panoramas/pn3-abc-thumb.jpg', 'phone_path' => 'panoramas/pn3-abc-phone.jpg',
         ]);
         Panorama::factory()->create(['code' => 'pn1']);
         Panorama::factory()->withNorth()->create(['code' => 'pn2']);
@@ -175,11 +175,19 @@ class MapApiTest extends TestCase
                 'north_offset' => 287.5,
                 'image' => '/storage/panoramas/pn3-abc.jpg',
                 'thumb' => '/storage/panoramas/pn3-abc-thumb.jpg',
+                'phone' => '/storage/panoramas/pn3-abc-phone.jpg',
             ],
             'geometry' => ['type' => 'Point', 'coordinates' => [124.7483552, 8.541122]],
         ]], $panoramas['features']);
 
         $shown->update(['is_visible' => false]);
         $this->assertSame([], $this->getJson(route('api.map'))->json('data.panoramas.features'));
+    }
+
+    public function test_a_photo_without_a_phone_copy_sends_its_web_copy_for_phones(): void
+    {
+        Panorama::factory()->visible()->create(['code' => 'pn4', 'image_path' => 'panoramas/pn4-abc.jpg', 'phone_path' => null]);
+
+        $this->assertSame('/storage/panoramas/pn4-abc.jpg', $this->getJson(route('api.map'))->json('data.panoramas.features.0.properties.phone'));
     }
 }

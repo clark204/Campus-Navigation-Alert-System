@@ -70,6 +70,15 @@ class PhotoCopies
     }
 
     /**
+     * Writes one more JPEG copy of the picture at $path on the public disk, its longer side at most $longSide (the
+     * phone copy of a 360° photo).
+     */
+    public function saveCopy(GdImage $source, string $path, int $longSide, int $quality): void
+    {
+        Storage::disk(self::DISK)->put($path, $this->jpeg($this->scaled($source, $longSide), $quality));
+    }
+
+    /**
      * The picture with its longer side at most $longSide, on a white background (a PNG's transparency becomes white).
      */
     private function scaled(GdImage $image, int $longSide): GdImage

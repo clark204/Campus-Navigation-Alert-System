@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\Storage;
  * @property bool $is_visible Shown to users (GET /api/map). Only possible once north is set.
  * @property string $image_path Path on the public disk.
  * @property string $thumb_path Path on the public disk.
+ * @property string|null $phone_path Path on the public disk of the 2048×1024 copy for the mobile app; null for photos added before it existed (php artisan panoramas:phone-copies).
  */
-#[Fillable(['code', 'name', 'latitude', 'longitude', 'floor', 'north_offset', 'is_visible', 'image_path', 'thumb_path'])]
+#[Fillable(['code', 'name', 'latitude', 'longitude', 'floor', 'north_offset', 'is_visible', 'image_path', 'thumb_path', 'phone_path'])]
 class Panorama extends Model
 {
     /** @use HasFactory<PanoramaFactory> */
@@ -45,7 +46,7 @@ class Panorama extends Model
         });
         static::saved(fn () => CampusMap::forgetPayload());
         static::deleted(function (Panorama $panorama): void {
-            Storage::disk(self::DISK)->delete([$panorama->image_path, $panorama->thumb_path]);
+            Storage::disk(self::DISK)->delete(array_filter([$panorama->image_path, $panorama->thumb_path, $panorama->phone_path]));
             CampusMap::forgetPayload();
         });
     }
@@ -102,6 +103,14 @@ class Panorama extends Model
     public function thumbUrl(): string
     {
         return self::url($this->thumb_path);
+    }
+
+    /**
+     * The copy for phones (the mobile app), or the web copy while the photo has none.
+     */
+    public function phoneUrl(): string
+    {
+        return self::url($this->phone_path ?? $this->image_path);
     }
 
     /**
