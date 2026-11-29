@@ -172,7 +172,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-DRtkhdfN.css",
+    "file": "assets/app-C9aqTr7U.css",
     "name": "app",
     "names": [
       "app.css"
@@ -218,10 +218,13 @@
     "isDynamicEntry": true
   },
   "resources/js/alert-wording.js": {
-    "file": "assets/alert-wording-BqId_V49.js",
+    "file": "assets/alert-wording-Bq18WKhm.js",
     "name": "alert-wording",
     "src": "resources/js/alert-wording.js",
-    "isDynamicEntry": true
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/char-counter.js"
+    ]
   },
   "resources/js/alerts/help-map.js": {
     "file": "assets/help-map-Gw39Gtco.js",
@@ -256,7 +259,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-5bIPEDVj.js",
+    "file": "assets/app-CbTOFDSo.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -266,6 +269,7 @@
     "dynamicImports": [
       "resources/js/accounts.js",
       "resources/js/alert-picker.js",
+      "resources/js/char-counter.js",
       "resources/js/alert-wording.js",
       "resources/js/alert-safety-live.js",
       "resources/js/alerts/help-map.js",
@@ -301,6 +305,12 @@
       "_constants-Dy1vTNv4.js",
       "_map-style-DX-9WkrO.js"
     ]
+  },
+  "resources/js/char-counter.js": {
+    "file": "assets/char-counter-Nn5anqq6.js",
+    "name": "char-counter",
+    "src": "resources/js/char-counter.js",
+    "isDynamicEntry": true
   },
   "resources/js/email-change.js": {
     "file": "assets/email-change-unu-jrC2.js",
@@ -342,7 +352,7 @@
     ]
   },
   "resources/js/panorama-map-editor.js": {
-    "file": "assets/panorama-map-editor-D-t10dm6.js",
+    "file": "assets/panorama-map-editor-LBDkKU6E.js",
     "name": "panorama-map-editor",
     "src": "resources/js/panorama-map-editor.js",
     "isDynamicEntry": true,
@@ -464,7 +474,7 @@
     "isDynamicEntry": true
   },
   "resources/js/table-search.js": {
-    "file": "assets/table-search-DJlSKSlK.js",
+    "file": "assets/table-search-CP4yB6Cd.js",
     "name": "table-search",
     "src": "resources/js/table-search.js",
     "isDynamicEntry": true
