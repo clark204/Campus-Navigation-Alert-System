@@ -22,6 +22,7 @@ export const SHARED_MODULES = [
     'navigation/position',
     'navigation/route-panoramas',
     'navigation/router',
+    'navigation/sheet',
     'navigation/simulate',
     'navigation/steps',
     'navigation/storage',
