@@ -3,6 +3,7 @@
 // photo is first opened.
 import { COLORS } from './map-style.js';
 import { escapeHtml, groundArrow } from './panoramas.js';
+import { createSharpener, isSlowConnection } from './photo-sharpen.js';
 import { routeTwin } from './photo-links.js';
 
 const RADIANS = Math.PI / 180;
@@ -79,11 +80,38 @@ export async function loadViewer(
         const bearing = arrowFor(id);
         if (bearing !== null) markers.addMarker({ id: ARROW_ID, imageLayer: ARROW_IMAGE, position: groundArrow(bearing), opacity: 0.9 });
     };
+    // A photo shown from its phone copy gets its full web copy swapped in once it is in view (photo-sharpen.js). The
+    // texture is made without setPanorama, so a failed download shows no error, and swapped in place, so the view
+    // doesn't move. The next photo starting to load (an arrow, Next spot) stops the download.
+    const sharpener = createSharpener({
+        download: (url, signal) =>
+            fetch(url, { signal }).then((response) => {
+                if (!response.ok) throw new Error(`The full photo answered ${response.status}.`);
+                return response.blob();
+            }),
+        toTexture: async (blob, node) => {
+            const url = URL.createObjectURL(blob);
+            try {
+                return await viewer.adapter.loadTexture(url, false, node.panoData, false);
+            } finally {
+                URL.revokeObjectURL(url);
+            }
+        },
+        apply: (texture) => {
+            viewer.renderer.setTexture(texture);
+            viewer.renderer.setPanoramaPose(texture.panoData);
+            viewer.needsUpdate();
+        },
+        dispose: (texture) => viewer.adapter.disposeTexture(texture),
+        slow: () => isSlowConnection(navigator.connection),
+    });
+    viewer.addEventListener('panorama-load', () => sharpener.cancel());
     let currentId = startId;
     tour.addEventListener('node-changed', ({ node }) => {
         currentId = node.id;
         onNode(node.id);
         placeArrow(node.id);
+        sharpener.sharpen(node).catch((error) => console.error('The full 360° photo could not be swapped in', error));
     });
     // A first photo that can't be downloaded never makes the viewer ready: fail instead of loading forever.
     try {
@@ -92,6 +120,7 @@ export async function loadViewer(
             viewer.addEventListener('panorama-error', ({ error }) => reject(error ?? new Error('The photo could not be loaded.')), { once: true });
         });
     } catch (error) {
+        sharpener.cancel();
         viewer.destroy();
         throw error;
     }
@@ -105,6 +134,9 @@ export async function loadViewer(
         },
         // The route changed (a reroute): the arrow on the photo in view follows it.
         refreshArrow: () => placeArrow(currentId),
-        destroy: () => viewer.destroy(),
+        destroy: () => {
+            sharpener.cancel();
+            viewer.destroy();
+        },
     };
 }

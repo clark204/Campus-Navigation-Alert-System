@@ -184,7 +184,8 @@ whole `CNAS-web/resources/js` folder is watched by Metro) and adds the types. Th
   (react-native-webview, needs a new build), with the app's own header, Retry and "Next spot" on top. The page loads the
   photos itself from `/api/map`; the app only sends which photo to show and the route's arrows (`photo-sphere-shared.ts`;
   the page side is CNAS-web `photo-viewer-bridge.js`, which drops anything else, see `docs/navigation.md`). Photos
-  are the 2048 phone copies (`phone` in `/api/map`), and only the next photo on the route is loaded ahead. The web
+  open as the 2048 phone copies (`phone` in `/api/map`), then the photo in view swaps to the full web copy (the page
+  does it, so no app build is needed for changes there); only the next photo on the route is loaded ahead. The web
   preview uses an iframe instead (`photo-sphere.web.tsx`).
 - The saved map is `cnas.map.v3` (v3 keeps the photos).
 
