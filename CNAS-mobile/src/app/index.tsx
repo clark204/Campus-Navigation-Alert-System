@@ -1,4 +1,5 @@
 import { router, useIsFocused } from 'expo-router';
+import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,12 +19,31 @@ import { colors, fonts, space } from '@/theme';
 const OVERLAP = 28;
 
 /**
+ * How much of the white sheet ("Campus alerts") shows under the hero on the first screen, above the phone's navigation
+ * bar: the hero leaves PEEK plus insets.bottom (Android draws edge to edge, so the 3-button bar or gesture handle sits
+ * over the bottom of the window).
+ */
+const PEEK = 56;
+
+/**
+ * When the full hero is taller than the space above the peek (tall phones with a 3-button navigation bar, short 16:9
+ * phones such as 720x1280), it trims itself one step at a time, so the sheet still peeks without leaving a gap:
+ * 1 = no eyebrow and no place line; 2 = also a smaller headline, tighter gaps and no lead. Never back up a step.
+ * Below COMPACT_BELOW it starts at step 2.
+ */
+const COMPACT_BELOW = 720;
+
+/**
  * Welcome (guests), like the web landing page: the campus photo with the headline and the ways in (explore the map,
  * sign in, create an account), then a sheet with "Turn on alerts" and the emergency numbers.
  */
 export default function Welcome() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const heroSpace = height - PEEK - insets.bottom;
+  const [trim, setTrim] = useState(height < COMPACT_BELOW ? 2 : 0);
+  const trimmed = trim >= 1;
+  const compact = trim >= 2;
   const introDone = useIntroDone();
   const focused = useIsFocused();
 
@@ -35,7 +55,12 @@ export default function Welcome() {
         {/* Maroon behind the top bounce (iOS), so pulling down never shows white. */}
         <View style={styles.bounce} />
 
-        <View style={[styles.hero, { minHeight: height - 56, paddingTop: insets.top + space.md }]}>
+        <View
+          style={[styles.hero, compact && styles.heroCompact, { minHeight: heroSpace, paddingTop: insets.top + space.md }]}
+          onLayout={(event) => {
+            // The hero grows past minHeight only when its content doesn't fit: then trim one more step.
+            if (trim < 2 && event.nativeEvent.layout.height > heroSpace + 1) setTrim(trim + 1);
+          }}>
           <HeroPhoto />
 
 
@@ -66,23 +91,27 @@ export default function Welcome() {
 
           <View style={styles.spacer} />
 
-          <Rise index={2} play={introDone} style={styles.eyebrow}>
-            <View style={styles.eyebrowRule} />
-            <Text style={styles.eyebrowText} maxFontSizeMultiplier={1.4}>
-              YOUR CAMPUS. YOUR NEXT CHAPTER.
-            </Text>
-          </Rise>
+          {!trimmed && (
+            <Rise index={2} play={introDone} style={styles.eyebrow}>
+              <View style={styles.eyebrowRule} />
+              <Text style={styles.eyebrowText} maxFontSizeMultiplier={1.4}>
+                YOUR CAMPUS. YOUR NEXT CHAPTER.
+              </Text>
+            </Rise>
+          )}
 
           <Rise index={3} play={introDone}>
-            <Text style={styles.headline} accessibilityRole="header" maxFontSizeMultiplier={1.25}>
+            <Text style={[styles.headline, compact && styles.headlineCompact]} accessibilityRole="header" maxFontSizeMultiplier={1.25}>
               Find your way{'\n'}
               <Text style={styles.headlineGold}>Around TCC</Text>
             </Text>
           </Rise>
 
-          <Rise index={4} play={introDone}>
-            <Text style={styles.lead}>From your first class to your next destination, feel at home at Tagoloan Community College.</Text>
-          </Rise>
+          {!compact && (
+            <Rise index={4} play={introDone}>
+              <Text style={styles.lead}>From your first class to your next destination, feel at home at Tagoloan Community College.</Text>
+            </Rise>
+          )}
 
           <Rise index={5} play={introDone} style={styles.actions}>
             <HeroButton title="Explore the campus" icon="map" variant="gold" onPress={() => router.push('/map')} />
@@ -93,13 +122,15 @@ export default function Welcome() {
             <Text style={styles.note}>Campus directions are open to everyone. No login needed.</Text>
           </Rise>
 
-          <Rise index={6} play={introDone} style={styles.meta}>
-            <View style={styles.metaItem}>
-              <Icon name="pin" size={15} color="rgba(255,255,255,0.7)" />
-              <Text style={styles.metaText}>Tagoloan, Misamis Oriental</Text>
-            </View>
-            <Text style={styles.metaText}>For students, faculty & visitors</Text>
-          </Rise>
+          {!trimmed && (
+            <Rise index={6} play={introDone} style={styles.meta}>
+              <View style={styles.metaItem}>
+                <Icon name="pin" size={15} color="rgba(255,255,255,0.7)" />
+                <Text style={styles.metaText}>Tagoloan, Misamis Oriental</Text>
+              </View>
+              <Text style={styles.metaText}>For students, faculty & visitors</Text>
+            </Rise>
+          )}
         </View>
 
         <View style={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]}>
@@ -119,6 +150,7 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1 },
   bounce: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000, backgroundColor: colors.primaryHover },
   hero: { paddingHorizontal: space.lg, paddingBottom: OVERLAP + space.lg, gap: space.md },
+  heroCompact: { gap: 12, paddingBottom: OVERLAP + space.md },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   brand: { flex: 1, gap: 10 },
   logos: { flexDirection: 'row', gap: 6 },
@@ -132,6 +164,7 @@ const styles = StyleSheet.create({
   eyebrowRule: { width: 28, height: 1, backgroundColor: colors.secondary },
   eyebrowText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 10.5, lineHeight: 15, letterSpacing: 1.6, color: '#EAD59C' },
   headline: { fontFamily: fonts.semibold, fontSize: 44, lineHeight: 47, letterSpacing: -1.8, color: colors.white },
+  headlineCompact: { fontSize: 36, lineHeight: 39, letterSpacing: -1.4 },
   headlineGold: { color: '#DFBC59' },
   lead: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 25, color: 'rgba(255,255,255,0.78)', maxWidth: 420 },
   actions: { gap: 10, marginTop: space.sm },
