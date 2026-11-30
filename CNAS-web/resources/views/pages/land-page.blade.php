@@ -9,7 +9,7 @@
             class="absolute inset-0 -z-20 h-full w-full object-cover object-center">
         <div class="absolute inset-0 -z-10 bg-linear-to-r from-primary-hover/95 via-primary/90 to-primary-hover/80"></div>
 
-        <div class="mx-auto grid w-full max-w-7xl items-center gap-10 px-5 py-10 sm:px-8 sm:py-12 lg:grid-cols-[.85fr_1.15fr] lg:gap-12 lg:px-12 lg:py-14">
+        <div class="mx-auto grid w-full items-center gap-10 px-5 py-10 sm:px-8 sm:py-12 lg:grid-cols-[.85fr_1.15fr] lg:gap-12 lg:px-12 lg:py-14">
             <div class="max-w-xl text-white">
                 <p class="mb-6 flex items-center gap-3 text-[10px] font-semibold tracking-[.22em] text-[#ead59c]">
                     <span class="h-px w-9 bg-secondary"></span> YOUR CAMPUS. YOUR NEXT CHAPTER.
