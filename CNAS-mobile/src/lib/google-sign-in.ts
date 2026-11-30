@@ -45,9 +45,11 @@ export function googleSignInAvailable(): boolean {
  */
 export async function googleIdToken(): Promise<string | null> {
   const google = googleModule();
-  if (!google) throw new GoogleSignInError(FAILED_MESSAGE);
+  if (!google) throw new GoogleSignInError(`${FAILED_MESSAGE} (${WEB_CLIENT_ID === '' ? 'no client id' : 'no module'})`);
   const { GoogleSignin, isErrorWithCode, isSuccessResponse, statusCodes } = google;
 
+  // TEMP diagnostics: the failure reason is appended to the message in all builds until sign-in works on the APK.
+  let detail = 'no id token';
   try {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     // Forget the account picked last time, so the picker always asks (shared phones, picking the wrong account).
@@ -63,6 +65,9 @@ export async function googleIdToken(): Promise<string | null> {
     }
     // DEVELOPER_ERROR (code 10) means this APK's SHA-1 or package isn't an Android client in Google Cloud.
     if (__DEV__) console.warn('[google] sign-in failed:', error);
+    detail = isErrorWithCode(error)
+      ? `code ${error.code}`
+      : `error: ${error instanceof Error ? error.message : String(error)}`.slice(0, 120);
   }
-  throw new GoogleSignInError(FAILED_MESSAGE);
+  throw new GoogleSignInError(`${FAILED_MESSAGE} (${detail})`);
 }
