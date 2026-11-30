@@ -56,4 +56,26 @@
             @endif
         </div>
     @endforeach
+
+    {{-- A success toast made in the browser (toasts.js showToast, e.g. Ask TCC NAV's "Sent"): the same markup as above. --}}
+    <template data-toast-template>
+        <div popover="manual" class="toast" data-toast data-tone="success">
+            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-safe-tint text-safe" aria-hidden="true">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m5 12.5 4.5 4.5L19 7.5" />
+                </svg>
+            </span>
+            <div class="min-w-0 pt-0.5 [overflow-wrap:anywhere]" data-toast-message>
+                <p class="text-sm font-semibold text-text-primary" data-toast-title></p>
+                <p class="mt-0.5 text-sm text-text-muted" data-toast-body></p>
+            </div>
+            <button type="button" data-toast-close aria-label="Dismiss notification"
+                class="-mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-lg text-text-muted transition hover:bg-bg-light hover:text-primary">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+            </button>
+            <span class="toast-timer" style="--toast-duration: 6s" data-toast-timer aria-hidden="true"></span>
+        </div>
+    </template>
 </div>

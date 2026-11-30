@@ -359,6 +359,12 @@
             </form>
         </section>
 
+        {{-- Ask TCC NAV: on or off (.env), and use and cost per day. Read-only (docs/assistant.md). --}}
+        <section id="assistant" role="tabpanel" aria-labelledby="tab-assistant" @if ($activeTab !== 'assistant') hidden @endif
+            class="rounded-2xl border border-border bg-surface p-5">
+            @include('admin.settings-assistant', ['usage' => $assistantUsage])
+        </section>
+
         {{-- 5. My account --}}
         <section id="my-account" role="tabpanel" aria-labelledby="tab-my-account" @if ($activeTab !== 'my-account') hidden @endif
             class="overflow-hidden rounded-2xl border border-border bg-surface">

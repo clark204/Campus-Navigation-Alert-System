@@ -71,6 +71,11 @@
 
     @include('partials.toasts')
 
+    {{-- "Ask TCC NAV": only while ASSISTANT_ENABLED, for students, faculty and staff (docs/assistant.md). --}}
+    @if (App\Services\Assistant\Assistant::availableTo(request()->user()))
+        @include('partials.assistant')
+    @endif
+
     @include('partials.app-download', ['autoPrompt' => true])
 
     @stack('scripts.portal')

@@ -6,6 +6,7 @@ use App\Enums\Semester;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicTerm;
 use App\Models\EmergencyContact;
+use App\Services\Assistant\AssistantUsage;
 use App\Services\ContactDetails;
 use App\Services\DirectionsBetaNote;
 use App\Services\MobileApp;
@@ -25,12 +26,13 @@ class SettingsController extends Controller
         'emergency-contacts' => 'Emergency contacts',
         'academic-term' => 'Academic term',
         'directions' => 'Directions',
+        'assistant' => 'Ask TCC NAV',
         'mobile-app' => 'Mobile app',
         'my-account' => 'My account',
         'system-status' => 'System status',
     ];
 
-    public function __invoke(Request $request, ContactDetails $contactDetails, MobileApp $mobileApp, SystemStatus $status, DirectionsBetaNote $betaNote): View
+    public function __invoke(Request $request, ContactDetails $contactDetails, MobileApp $mobileApp, SystemStatus $status, DirectionsBetaNote $betaNote, AssistantUsage $assistantUsage): View
     {
         $tab = $request->query('tab');
 
@@ -45,6 +47,7 @@ class SettingsController extends Controller
             'checks' => $status->checks($request),
             'mobileApp' => $mobileApp->settings(),
             'betaNoteShown' => $betaNote->shown(),
+            'assistantUsage' => $assistantUsage->summary(),
         ]);
     }
 

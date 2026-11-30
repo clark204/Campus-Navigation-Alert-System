@@ -201,6 +201,22 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
+        // "Ask TCC NAV" questions, per person (each one costs gateway tokens): config assistant.per_minute and per_day.
+        RateLimiter::for('assistant', fn (Request $request) => [
+            Limit::perMinute((int) config('assistant.per_minute', 5))
+                ->by('assistant:minute:'.$request->user()?->id)
+                ->response(fn (Request $request, array $headers) => response()->json([
+                    'message' => 'You’re asking quickly. Wait a minute, then try again.',
+                    'limit' => 'minute',
+                ], 429, $headers)),
+            Limit::perDay((int) config('assistant.per_day', 30))
+                ->by('assistant:day:'.$request->user()?->id)
+                ->response(fn (Request $request, array $headers) => response()->json([
+                    'message' => 'You’ve asked '.config('assistant.per_day', 30).' questions today, the daily limit. Please try again tomorrow, or use Help & contact.',
+                    'limit' => 'day',
+                ], 429, $headers)),
+        ]);
+
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)
             ->by(Str::transliterate(Str::lower($request->string('login')->trim()).'|'.$request->ip()))
             ->response(fn (Request $request, array $headers) => $this->tooManyAttempts(

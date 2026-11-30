@@ -51,6 +51,13 @@
                     Each time you sign in, we record the time, your IP address and your device (for example "Chrome on
                     Android") for security. These records are kept for {{ App\Models\LoginActivity::RETENTION_DAYS }} days.
                 </p>
+                <p class="mt-1">
+                    If you use Ask TCC NAV, the assistant in the portal, your question is sent to an AI service to answer
+                    it. We don’t store your questions or the answers: the last few are kept, encrypted, for up to
+                    {{ intdiv(config('assistant.history_minutes', 120), 60) }} hours so it can follow the conversation, and
+                    “Clear” removes them. We only count how it is used (the kind of question, never the words) for
+                    {{ App\Models\AssistantLog::RETENTION_DAYS }} days.
+                </p>
             </div>
 
             <div>

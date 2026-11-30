@@ -76,6 +76,9 @@ Open `CNAS-web/.env` in Repohive's file manager and replace every `CHANGE_ME`:
 - `QUEUE_WORK_FROM_SCHEDULER`: `false` if Repohive runs a 24/7 queue worker for you, `true` if they only give cron
   (step 3).
 - `CRON_TOKEN`: only with no crontab at all (step 1.12). Fill it with the output of `openssl rand -hex 32`.
+- `CLIENT_AI_API_KEY`: the Repohive Cloud AI Gateway key for "Ask TCC NAV" (docs/assistant.md). Server only; the
+  browser and the app never see it. Keep `ASSISTANT_ENABLED=false` until the key is in, then set it to `true` and run
+  `php artisan config:cache`. Settings → Ask TCC NAV then shows "On" and the use and cost per day.
 
 Never paste these values into a chat, an issue or a commit.
 

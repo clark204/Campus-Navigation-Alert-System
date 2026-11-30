@@ -21,11 +21,13 @@ use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\RecentAlertsController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ScheduleController;
+use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\HelpPingController;
 use App\Http\Controllers\NeedHelpController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\SafetyCheckController;
+use App\Http\Middleware\EnsureAssistantIsAvailable;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserCanSendAlerts;
 use App\Http\Middleware\EnsureUserHasRole;
@@ -127,6 +129,13 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
 
         Route::get('/concerns', ApiConcernController::class)->name('api.concerns');
         Route::post('/concerns', [ConcernController::class, 'store'])->middleware('throttle:5,10')->name('api.concerns.store');
+
+        // "Ask TCC NAV" (the app's Ask tab): the web's controller and limits (docs/assistant.md).
+        Route::controller(AssistantController::class)->prefix('assistant')->name('api.assistant.')->middleware(EnsureAssistantIsAvailable::class)->group(function () {
+            Route::get('/', 'show')->name('show');
+            Route::post('/messages', 'store')->middleware('throttle:assistant')->name('messages.store');
+            Route::delete('/history', 'destroy')->name('history.destroy');
+        });
 
         Route::controller(NotificationController::class)->prefix('notifications')->name('api.notifications.')->group(function () {
             Route::get('/', 'index')->name('index');
