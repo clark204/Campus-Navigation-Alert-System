@@ -1,5 +1,6 @@
 @extends('layout.index-layout')
 @use('App\Services\LoginService')
+@use('App\Services\Google\GoogleSignIn')
 
 @php
     // Wrong credentials: one generic message under the password, and both fields marked invalid.
@@ -101,6 +102,21 @@
                         <span data-submit-label>Sign in</span>
                     </button>
                 </form>
+
+                {{-- "Continue with Google": existing accounts only, never a new one (Auth\GoogleController). Its errors
+                     (cancelled, no account) come back as a toast. Hidden until GOOGLE_* is set in .env. --}}
+                @if (GoogleSignIn::enabledOnWeb())
+                    <div class="my-5 flex items-center gap-3 text-xs text-text-muted" role="presentation">
+                        <span class="h-px flex-1 bg-border"></span>
+                        or
+                        <span class="h-px flex-1 bg-border"></span>
+                    </div>
+
+                    <a href="{{ route('google.redirect') }}" class="google-button w-full rounded-xl px-6 py-3.5 text-sm">
+                        @include('partials.google-logo', ['class' => 'size-5'])
+                        Continue with Google
+                    </a>
+                @endif
 
                 <p class="mt-5 text-center text-xs text-text-muted">
                     Don't have an account?

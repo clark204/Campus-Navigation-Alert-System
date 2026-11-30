@@ -52,6 +52,10 @@
                     Android") for security. These records are kept for {{ App\Models\LoginActivity::RETENTION_DAYS }} days.
                 </p>
                 <p class="mt-1">
+                    If you use Sign in with Google, we receive your Google account ID, name and email from Google, only to
+                    sign you in. We keep only the account ID, to recognise your Google account next time.
+                </p>
+                <p class="mt-1">
                     If you use Ask TCC NAV, the assistant in the portal, your question is sent to an AI service to answer
                     it. We don’t store your questions or the answers: the last few are kept, encrypted, for up to
                     {{ intdiv(config('assistant.history_minutes', 120), 60) }} hours so it can follow the conversation, and

@@ -6,6 +6,7 @@ import { voice } from '@/lib/navigation/voice';
 import { ROLE_LABELS, fullName, initials, isAdmin, webArea } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { colors, fonts, radius, space, type } from '@/theme';
+import { GoogleAccountCard } from './google-account-card';
 import { Icon } from './icon';
 import { MenuList } from './portal-parts';
 import { PushCard } from './push-card';
@@ -13,8 +14,8 @@ import { TccLogo } from './tcc-logo';
 import { BackLink, Detail, Screen, Title } from './ui';
 import { WebLinks } from './web-links';
 
-/** The Account tab (admin and portal): who is signed in, alerts on this phone, voice directions, Change password and
- * Change email, and Sign out. */
+/** The Account tab (admin and portal): who is signed in, alerts on this phone, voice directions, Change password,
+ * Change email, Google account, and Sign out. */
 /** `backLabel`: shown as a page (the admin's Settings → My account) rather than a tab. */
 export function AccountScreen({ backLabel }: { backLabel?: string } = {}) {
   const { user, setVerifyLater } = useSession();
@@ -76,6 +77,7 @@ export function AccountScreen({ backLabel }: { backLabel?: string } = {}) {
           { title: 'Change email', detail: 'We send a code to the new address', icon: 'mail', onPress: () => router.push(isAdmin(user) ? '/admin/change-email' : '/portal/change-email') },
         ]}
       />
+      <GoogleAccountCard />
 
       {/* The admin console (alerts, accounts, map data) is only on the website. */}
       {isAdmin(user) && (

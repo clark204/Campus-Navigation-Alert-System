@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DeviceType;
 use App\Enums\LoginChannel;
+use App\Enums\LoginMethod;
 use App\Services\DeviceDetector;
 use Database\Factories\LoginActivityFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,6 +35,7 @@ class LoginActivity extends Model
     {
         return [
             'channel' => LoginChannel::class,
+            'method' => LoginMethod::class,
             'logged_in_at' => 'datetime',
             'logged_out_at' => 'datetime',
         ];

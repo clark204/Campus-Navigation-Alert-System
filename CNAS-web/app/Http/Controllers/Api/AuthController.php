@@ -2,15 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\EmailCodePurpose;
-use App\Enums\LoginChannel;
+use App\Enums\LoginMethod;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\DevicePushToken;
-use App\Services\EmailCodes;
 use App\Services\LoginActivityLogger;
 use App\Services\LoginService;
+use App\Services\SignIns;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -21,24 +20,15 @@ use Illuminate\Http\Response;
  */
 class AuthController extends Controller
 {
-    public function login(LoginRequest $request, LoginService $logins, LoginActivityLogger $activity, EmailCodes $codes): JsonResponse
+    /**
+     * Everything after the password check is shared with "Continue with Google" (SignIns): like the web, an unverified
+     * account gets a code, and the app shows its verify screen (email_verified false).
+     */
+    public function login(LoginRequest $request, LoginService $logins, SignIns $signIns): JsonResponse
     {
         $user = $logins->attempt($request->string('login')->toString(), $request->string('password')->toString());
 
-        $deviceName = $request->string('device_name')->trim()->toString();
-        $token = $user->createToken($deviceName);
-
-        $activity->recordLogin($user, LoginChannel::Api, $request, $token->accessToken, $deviceName);
-
-        // Like the web: an unverified account gets a code, and the app shows its verify screen (email_verified false).
-        if ($user->needsEmailVerification()) {
-            $codes->sendUnlessPending($user, EmailCodePurpose::VerifyEmail);
-        }
-
-        return response()->json([
-            'token' => $token->plainTextToken,
-            'user' => new UserResource($user->loadMissing(['college', 'program'])),
-        ]);
+        return $signIns->issueToken($request, $user, $request->string('device_name')->trim()->toString(), LoginMethod::Password);
     }
 
     public function me(Request $request): UserResource

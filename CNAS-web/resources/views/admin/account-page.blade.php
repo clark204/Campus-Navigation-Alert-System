@@ -27,7 +27,7 @@
         'Program' => $account->program?->name,
         'College' => $account->program?->college?->name,
         'Email' => $account->email.($account->needsEmailVerification() ? ' (not verified yet)' : ''),
-        'Last sign-in' => $lastSignIn ? $campusTime($lastSignIn->logged_in_at).' · '.$lastSignIn->device_type->label().' · '.$lastSignIn->channel->label() : null,
+        'Last sign-in' => $lastSignIn ? $campusTime($lastSignIn->logged_in_at).' · '.$lastSignIn->device_type->label().' · '.$lastSignIn->channel->label().($lastSignIn->method === App\Enums\LoginMethod::Google ? ' · Google' : '') : null,
     ]);
     $deleteErrors = $errors->getBag('deleteAccount');
     $trusted = $account->isTrustedForAlerts();

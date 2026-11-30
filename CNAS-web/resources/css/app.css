@@ -75,6 +75,13 @@
     .header-button {
         @apply border border-white/40 bg-primary-hover font-semibold text-white hover:border-white/70 hover:bg-[#4a1320] active:translate-y-px active:bg-[#2e0b12];
     }
+    /* "Continue with Google" / "Link Google": Google's light sign-in button (its branding rules: white fill, #747775
+       outline, #1F1F1F text, the four-colour G left of the words). Hover tints it like Google's own button. */
+    .google-button {
+        @apply inline-flex items-center justify-center gap-3 border border-[#747775] bg-white font-medium text-[#1f1f1f] transition hover:bg-[#f2f2f2] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary active:bg-[#e8e8e8] disabled:cursor-wait disabled:opacity-70;
+        font-family: Roboto, var(--font-sans);
+    }
+
     .login-input { @apply w-full rounded-xl border border-border bg-bg-light px-4 py-3 text-sm text-text-primary transition placeholder:text-text-muted/70 focus:border-secondary focus:bg-white focus:ring-4 focus:ring-secondary/20 focus:outline-none aria-invalid:border-red-500 aria-invalid:focus:ring-red-500/15; }
     /* Drill marker: yellow and black hazard tape, as on real drill signage. */
     .hazard-tape { background: repeating-linear-gradient(-45deg, var(--color-hazard) 0 14px, #1c1917 14px 28px); }

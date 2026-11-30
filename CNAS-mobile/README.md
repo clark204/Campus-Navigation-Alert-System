@@ -288,6 +288,11 @@ The preview APK is the app people install: a standalone build (no PC, no Metro) 
 - Push needs, once (see "Push alerts", "What you do once"): `GOOGLE_SERVICES_JSON` for `--environment preview`
   (step 3) and the FCM V1 key on expo.dev (step 4). Without them the build works but no phone gets a push.
 - The live site needs the queue worker or the cron fallback (deploy checklist, 1.11), or pushes wait in the queue.
+- "Continue with Google": `eas.json` → `build.preview.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is the Web OAuth client
+  ID (the server's `GOOGLE_CLIENT_ID`; public, not a secret). Empty = no Google button. Google also needs an Android
+  OAuth client with package `online.tccmapsafe.cnas` and this build's SHA-1 (`npx eas-cli credentials -p android`),
+  in the same Google Cloud project; otherwise Google answers DEVELOPER_ERROR and the app says "Google sign-in didn't
+  work" (CNAS-web/docs/registration.md, "Google Cloud setup"). Not in Expo Go: it needs this APK or a development build.
 
 ### 2. Build
 

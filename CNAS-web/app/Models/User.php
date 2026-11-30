@@ -21,10 +21,11 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use NotificationChannels\WebPush\HasPushSubscriptions;
 
-// 'role', 'verified_at', 'email_verified_at', 'alert_trusted_at', 'last_seen_at' and 'must_change_password' are
-// deliberately not fillable: registration can't self-assign admin or alert sending, or skip the emailed code.
+// 'role', 'verified_at', 'email_verified_at', 'alert_trusted_at', 'last_seen_at', 'must_change_password', 'google_id' and
+// 'google_linked_at' are deliberately not fillable: registration can't self-assign admin or alert sending, skip the
+// emailed code or link a Google account (App\Services\GoogleSignIn does that).
 #[Fillable(['school_id', 'first_name', 'middle_name', 'last_name', 'email', 'program_code', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'google_id'])]
 class User extends Authenticatable
 {
     /** Each part of a name (first, middle, last): longer than any name on a COR, short enough for one line. */
@@ -53,6 +54,7 @@ class User extends Authenticatable
             'last_seen_at' => 'datetime',
             'password' => 'hashed',
             'must_change_password' => 'boolean',
+            'google_linked_at' => 'datetime',
             'role' => UserRole::class,
         ];
     }
@@ -246,6 +248,14 @@ class User extends Authenticatable
             $this->needsEmailVerification() => 'email.verify',
             default => $this->role->homeRoute(),
         };
+    }
+
+    /**
+     * A Google account is linked: "Continue with Google" signs in to this account (App\Services\GoogleSignIn).
+     */
+    public function hasGoogleLinked(): bool
+    {
+        return $this->google_id !== null;
     }
 
     public function markEmailAsVerified(): void

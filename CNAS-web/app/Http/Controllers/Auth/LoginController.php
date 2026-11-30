@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Enums\EmailCodePurpose;
-use App\Enums\LoginChannel;
+use App\Enums\LoginMethod;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
-use App\Services\EmailCodes;
 use App\Services\LoginActivityLogger;
 use App\Services\LoginService;
+use App\Services\SignIns;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,24 +20,14 @@ class LoginController extends Controller
         return view('pages.login-page');
     }
 
-    public function store(LoginRequest $request, LoginService $logins, LoginActivityLogger $activity, EmailCodes $codes): RedirectResponse
+    /**
+     * Email or school ID and password. Everything after the check is shared with "Continue with Google" (SignIns).
+     */
+    public function store(LoginRequest $request, LoginService $logins, SignIns $signIns): RedirectResponse
     {
-        $request->authenticate($logins);
-        $request->session()->regenerate();
+        $user = $logins->attempt($request->string('login')->toString(), $request->string('password')->toString());
 
-        $login = $activity->recordLogin($request->user(), LoginChannel::Web, $request);
-        $request->session()->put(LoginActivityLogger::SESSION_KEY, $login->id);
-
-        // Always the role's own dashboard, never the page that sent a guest here: that page may belong to another role.
-        $request->session()->forget('url.intended');
-
-        // Accounts the admin created, and older accounts, verify their email on their next sign-in. With a temporary
-        // password they first choose their own (User::nextRoute); the code waits for them meanwhile.
-        if ($request->user()->needsEmailVerification()) {
-            $codes->sendUnlessPending($request->user(), EmailCodePurpose::VerifyEmail);
-        }
-
-        return redirect()->route($request->user()->nextRoute());
+        return $signIns->startSession($request, $user, $request->boolean('remember'), LoginMethod::Password);
     }
 
     public function destroy(Request $request, LoginActivityLogger $activity): RedirectResponse

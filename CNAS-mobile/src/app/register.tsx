@@ -120,6 +120,10 @@ function CorStep({ restartMessage, onUploaded }: { restartMessage: string | null
           Android&quot;) for security. These records are kept for {SIGN_IN_RETENTION_DAYS} days.
         </Text>
         <Text style={styles.privacyText}>
+          If you use Sign in with Google, we receive your Google account ID, name and email from Google, only to sign you
+          in. We keep only the account ID, to recognise your Google account next time.
+        </Text>
+        <Text style={styles.privacyText}>
           If you use Ask TCC NAV, the assistant in the portal, your question is sent to an AI service to answer it. We
           don&apos;t store your questions or the answers: the last few are kept, encrypted, for up to 2 hours so it can
           follow the conversation, and &quot;Clear&quot; removes them. We only count how it is used (the kind of question,

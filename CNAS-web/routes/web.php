@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SystemStatusController;
 use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -293,6 +294,8 @@ Route::middleware(['guest', SetCacheHeaders::using('no_store;private')])->group(
 
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
+    // "Continue with Google": signs in to an existing account only (docs/registration.md). 404 without GOOGLE_* in .env.
+    Route::get('/auth/google/redirect', [GoogleController::class, 'redirect'])->middleware('throttle:google-login')->name('google.redirect');
 
     // Registration: 1. upload COR → 2. create account (verified COR details + email and password).
     Route::controller(RegisterController::class)->group(function () {
@@ -318,6 +321,17 @@ Route::middleware(['guest', SetCacheHeaders::using('no_store;private')])->group(
     // recovery: a COR can be copied or faked, so it can't prove who someone is (docs/registration.md).
     Route::view('/password/no-email', 'pages.no-email-access-page')->name('password.no-email');
 });
+
+// Google sends both "Continue with Google" and Settings → Link Google back here (one redirect URI in Google Cloud), so
+// guests and signed-in users both reach it; GoogleController tells them apart.
+Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->middleware('throttle:google-login')->name('google.callback');
+
+// Settings → My account → Google account (every role), with the same gates as the Settings pages.
+Route::middleware(['auth', EnsurePasswordIsChanged::class, EnsureEmailIsVerified::class])->controller(GoogleController::class)
+    ->prefix('auth/google/link')->name('google.')->group(function () {
+        Route::post('/', 'link')->middleware('throttle:google-login')->name('link');
+        Route::delete('/', 'unlink')->middleware('throttle:6,1')->name('unlink');
+    });
 
 // Signed in, verified email or not: unverified users can still sign out, verify, save places and answer "I'm safe".
 Route::middleware('auth')->group(function () {
