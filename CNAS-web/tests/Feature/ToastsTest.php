@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -29,7 +30,9 @@ class ToastsTest extends TestCase
             ->get(route('student.schedule.index'))
             ->assertSeeInOrder(['data-tone="warning"', 'There is no current term yet.'], escape: false);
 
-        $this->assertStringNotContainsString('data-toast-timer', $response->getContent());
+        // The warning toast itself (the success template that toasts.js copies comes after it and has a timer).
+        $warning = Str::between($response->getContent(), 'data-tone="warning"', '<template data-toast-template>');
+        $this->assertStringNotContainsString('data-toast-timer', $warning);
     }
 
     public function test_the_sign_in_page_shows_its_message_as_a_toast(): void

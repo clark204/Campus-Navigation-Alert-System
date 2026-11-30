@@ -46,6 +46,8 @@ const PATHS = {
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-13v4l3 2',
   screen: 'M4 5h16v11H4zM9 20h6M12 16v4',
   send: 'M21 3 10 14M21 3l-7 18-4-7-7-4z',
+  // Ask TCC NAV: a compass needle in a speech bubble (asking the way), as on the website.
+  ask: 'M12 3.5c4.7 0 8.5 3.4 8.5 7.6s-3.8 7.6-8.5 7.6c-.9 0-1.8-.1-2.6-.4L5 20.5l1.1-3.6c-1.6-1.4-2.6-3.4-2.6-5.8 0-4.2 3.8-7.6 8.5-7.6zM14.6 8.5 13 12.1l-3.6 1.6 1.6-3.6z',
   walk: 'M13 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM10 22l2-7 3 3v4M9 12l1-5 4 2 2 3M8 9l-2 4',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   // Three dots (draw with a thick stroke): "More options".

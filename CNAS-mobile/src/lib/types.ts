@@ -12,6 +12,8 @@ export type User = {
   must_change_password: boolean;
   /** The admin, or faculty and staff the admin trusts: the app shows Send an alert. */
   can_send_alerts: boolean;
+  /** "Ask TCC NAV" is on and open to this user: the portal shows its Ask tab (docs/assistant.md). Older servers: missing. */
+  assistant?: boolean;
   role: 'admin' | 'staff' | 'faculty' | 'student';
   college: { id: string; name: string } | null;
   program: { code: string; name: string } | null;

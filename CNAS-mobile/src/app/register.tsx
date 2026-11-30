@@ -119,6 +119,12 @@ function CorStep({ restartMessage, onUploaded }: { restartMessage: string | null
           Each time you sign in, we record the time, your IP address and your device (for example &quot;Chrome on
           Android&quot;) for security. These records are kept for {SIGN_IN_RETENTION_DAYS} days.
         </Text>
+        <Text style={styles.privacyText}>
+          If you use Ask TCC NAV, the assistant in the portal, your question is sent to an AI service to answer it. We
+          don&apos;t store your questions or the answers: the last few are kept, encrypted, for up to 2 hours so it can
+          follow the conversation, and &quot;Clear&quot; removes them. We only count how it is used (the kind of question,
+          never the words) for 90 days.
+        </Text>
       </View>
 
       <Checkbox checked={consent} onChange={setConsent} error={errors.consent}>

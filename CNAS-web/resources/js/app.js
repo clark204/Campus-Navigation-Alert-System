@@ -212,6 +212,12 @@ if (toastRegion?.querySelector('[data-toast]')) {
     import('./toasts.js').then(({ initToasts }) => initToasts(toastRegion));
 }
 
+// "Ask TCC NAV": the portal's floating button and chat panel (partials/assistant, only while it is turned on).
+const assistant = document.querySelector('[data-assistant]');
+if (assistant) {
+    import('./assistant.js').then(({ initAssistant }) => initAssistant(assistant));
+}
+
 // "Verify your email" and Settings → email change: "Resend code" waits out the cooldown with a countdown.
 const retryCountdowns = document.querySelectorAll('[data-retry-countdown]');
 if (retryCountdowns.length) {

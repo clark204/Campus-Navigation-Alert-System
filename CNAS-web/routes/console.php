@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AssistantLog;
 use App\Models\DevicePushToken;
 use App\Models\EmailCode;
 use App\Models\LoginActivity;
@@ -34,6 +35,11 @@ $inProcess('model:prune', ['--model' => [LoginActivity::class]])
 
 // "I'm safe" answers are deleted SafetyCheck::RETENTION_DAYS (30) after their alert is resolved (Data Privacy Act).
 $inProcess('model:prune', ['--model' => [SafetyCheck::class]])
+    ->daily()
+    ->withoutOverlapping();
+
+// "Ask TCC NAV" usage rows (never the questions) are kept AssistantLog::RETENTION_DAYS (90) for the admin's totals.
+$inProcess('model:prune', ['--model' => [AssistantLog::class]])
     ->daily()
     ->withoutOverlapping();
 

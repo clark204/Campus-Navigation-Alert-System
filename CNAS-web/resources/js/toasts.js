@@ -50,33 +50,54 @@ function closeToast(toast, region) {
     setTimeout(() => toast.remove(), CLOSE_MS);
 }
 
-export function initToasts(region) {
+/** Open one toast. Returns its announcement, or null when the alarm takeover is up (the toast is dropped). */
+function openToast(toast, region) {
     const takeover = document.querySelector('[data-alert-takeover]');
 
+    // An emergency comes first: never show a toast over the alarm takeover, and step aside if it opens.
+    if (takeover && !takeover.hidden) {
+        toast.remove();
+        return null;
+    }
+    if (takeover) {
+        new MutationObserver(() => {
+            if (!takeover.hidden) closeToast(toast, region);
+        }).observe(takeover, { attributes: true, attributeFilter: ['hidden'] });
+    }
+
+    if (typeof toast.showPopover === 'function') toast.showPopover();
+    toast.querySelector('[data-toast-close]').addEventListener('click', () => closeToast(toast, region));
+    toast.querySelector('[data-toast-timer]')?.addEventListener('animationend', () => closeToast(toast, region));
+
+    return announcementText(toast.querySelector('[data-toast-message]'));
+}
+
+export function initToasts(region) {
     // One announcement for all of them: a second live-region update could cut the first one off.
-    const announcements = [];
-
-    region.querySelectorAll('[data-toast]').forEach((toast) => {
-        // An emergency comes first: never show a toast over the alarm takeover, and step aside if it opens.
-        if (takeover && !takeover.hidden) {
-            toast.remove();
-            return;
-        }
-        if (takeover) {
-            new MutationObserver(() => {
-                if (!takeover.hidden) closeToast(toast, region);
-            }).observe(takeover, { attributes: true, attributeFilter: ['hidden'] });
-        }
-
-        if (typeof toast.showPopover === 'function') toast.showPopover();
-        announcements.push(announcementText(toast.querySelector('[data-toast-message]')));
-
-        toast.querySelector('[data-toast-close]').addEventListener('click', () => closeToast(toast, region));
-        toast.querySelector('[data-toast-timer]')?.addEventListener('animationend', () => closeToast(toast, region));
-    });
+    const announcements = [...region.querySelectorAll('[data-toast]')].map((toast) => openToast(toast, region)).filter(Boolean);
 
     if (announcements.length) announce(region, announcements.join('. '));
     restack(region);
     // Phone rotation or a wider window changes the toasts' heights (their text wraps differently).
     window.addEventListener('resize', () => restack(region));
+}
+
+/**
+ * A success toast made in the browser, like a flashed one (e.g. Ask TCC NAV's "Sent"). Needs the region's
+ * [data-toast-template] (partials/toasts). Does nothing on a page without the toast region.
+ */
+export function showToast({ title, body = '' }, region = document.querySelector('[data-toast-region]')) {
+    const template = region?.querySelector('[data-toast-template]');
+    if (!template) return;
+
+    const toast = template.content.firstElementChild.cloneNode(true);
+    toast.querySelector('[data-toast-title]').textContent = title;
+    const bodyLine = toast.querySelector('[data-toast-body]');
+    if (body) bodyLine.textContent = body;
+    else bodyLine.remove();
+    region.append(toast);
+
+    const text = openToast(toast, region);
+    if (text) announce(region, text);
+    restack(region);
 }

@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SystemStatusController;
+use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -40,6 +41,7 @@ use App\Http\Controllers\Portal\SettingsController as PortalSettingsController;
 use App\Http\Controllers\Portal\StudentDashboardController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\SafetyCheckController;
+use App\Http\Middleware\EnsureAssistantIsAvailable;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureIdempotentRequest;
 use App\Http\Middleware\EnsurePasswordIsChanged;
@@ -268,6 +270,14 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class, EnsureEmailIsVerified
             Route::get('/help', HelpController::class)->name('help');
         });
     }
+
+    // "Ask TCC NAV": the portal's chat panel (docs/assistant.md). 404 unless ASSISTANT_ENABLED and a student, faculty or
+    // staff account. Each question costs gateway tokens, hence throttle:assistant (5 a minute, 30 a day per person).
+    Route::controller(AssistantController::class)->prefix('assistant')->name('assistant.')->middleware(EnsureAssistantIsAvailable::class)->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::post('/messages', 'store')->middleware('throttle:assistant')->name('messages.store');
+        Route::delete('/history', 'destroy')->name('history.destroy');
+    });
 
     // The notification bell in the top bar (admin and portals, partials/notification-bell).
     Route::controller(NotificationController::class)->prefix('notifications')->name('notifications.')->group(function () {
