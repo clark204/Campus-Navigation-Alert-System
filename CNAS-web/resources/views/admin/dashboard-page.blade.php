@@ -524,7 +524,7 @@
                                                     'bg-secondary/20 text-[#7a5e12]' => $signIn->user->role !== UserRole::Student,
                                                 ])>{{ $signIn->user->role->label() }}</span>
                                             </td>
-                                            <td class="px-5 py-3 whitespace-nowrap">{{ $signIn->channel->label() }}</td>
+                                            <td class="px-5 py-3 whitespace-nowrap">{{ $signIn->channel->label() }}@if ($signIn->method === App\Enums\LoginMethod::Google) <span class="text-text-muted">· Google</span>@endif</td>
                                             <td class="px-5 py-3">
                                                 <p class="whitespace-nowrap">{{ $signIn->device ?? 'Unknown device' }}</p>
                                                 <p class="text-xs text-text-muted">{{ $signIn->device_type->label() }}</p>

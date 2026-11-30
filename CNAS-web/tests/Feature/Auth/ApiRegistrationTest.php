@@ -265,6 +265,7 @@ class ApiRegistrationTest extends TestCase
             'email' => 'juan@tcc.edu.ph',
             'email_verified' => false,
             'must_change_password' => false,
+            'google_linked' => false,
             'can_send_alerts' => false,
             'assistant' => false,
             'role' => 'student',

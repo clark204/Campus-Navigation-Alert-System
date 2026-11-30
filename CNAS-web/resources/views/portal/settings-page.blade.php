@@ -88,6 +88,8 @@
 
             @include('partials.account-email-form', ['routes' => "{$portal}.settings.account"])
 
+            @include('partials.account-google')
+
             <form method="POST" action="{{ route("{$portal}.settings.account.password") }}" novalidate data-submit-once class="grid gap-4 border-t border-border px-5 py-5 sm:grid-cols-2">
                 @csrf
                 @method('PUT')

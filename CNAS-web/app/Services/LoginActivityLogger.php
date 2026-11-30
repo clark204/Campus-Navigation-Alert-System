@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\LoginChannel;
+use App\Enums\LoginMethod;
 use App\Models\LoginActivity;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,9 +26,9 @@ class LoginActivityLogger
 
     /**
      * Record a successful sign-in. For the mobile app, pass the new token (only its id is kept) and
-     * the device name the app sent, used when the user agent isn't a recognised browser.
+     * the device name the app sent, used when the user agent isn't a recognised browser. $method: password or Google.
      */
-    public function recordLogin(User $user, LoginChannel $channel, Request $request, ?PersonalAccessToken $token = null, ?string $deviceName = null): LoginActivity
+    public function recordLogin(User $user, LoginChannel $channel, Request $request, ?PersonalAccessToken $token = null, ?string $deviceName = null, LoginMethod $method = LoginMethod::Password): LoginActivity
     {
         $userAgent = $request->userAgent();
 
@@ -35,6 +36,7 @@ class LoginActivityLogger
         $activity->forceFill([
             'user_id' => $user->id,
             'channel' => $channel,
+            'method' => $method,
             'ip_address' => $request->ip(),
             'user_agent' => $userAgent,
             'device' => Str::limit($this->devices->describe($userAgent) ?? $deviceName ?? '', 100, '') ?: null,

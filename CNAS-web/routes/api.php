@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConcernController as ApiConcernController;
 use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\EmergencyContactController;
+use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\MapController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordRecoveryController;
@@ -81,6 +82,12 @@ Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('api.login');
 
+// "Continue with Google" in the app: {id_token, device_name} → the same answer as /api/login. Existing accounts only
+// (docs/registration.md "Sign in with Google"). 404 without GOOGLE_CLIENT_ID.
+Route::post('/auth/google', [GoogleAuthController::class, 'login'])
+    ->middleware('throttle:google-login')
+    ->name('api.auth.google');
+
 // A temporary password from the admin (must_change_password) blocks every route here with 403 until it is replaced, like
 // the web portal (EnsurePasswordIsChanged), except who am I, sign out, the password change itself and "I'm safe" /
 // "I need help". GET /api/alerts/active is public, so the takeover keeps working.
@@ -114,6 +121,12 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::post('/email/resend', 'resendEmailCode')->middleware('throttle:settings-email-code-send')->name('email.resend');
         Route::delete('/email', 'cancelEmail')->name('email.cancel');
         Route::put('/password', 'updatePassword')->middleware('throttle:6,1')->withoutMiddleware(EnsurePasswordIsChanged::class)->name('password');
+    });
+
+    // Account → Google account: link {id_token} or unlink, like Settings on the web.
+    Route::controller(GoogleAuthController::class)->prefix('account/google')->name('api.account.google.')->group(function () {
+        Route::post('/', 'link')->middleware('throttle:google-login')->name('link');
+        Route::delete('/', 'unlink')->middleware('throttle:6,1')->name('unlink');
     });
 
     // The portal's Saved places, Help & contact and the bell, for students, faculty and staff (docs/portal.md). Saving,

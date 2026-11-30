@@ -223,6 +223,14 @@ class AppServiceProvider extends ServiceProvider
                 $request, $headers, 'Too many sign-in attempts.', 'login',
             )));
 
+        // "Continue with Google" (website and app) and linking it: the sign-in limit, 5 a minute, per browser session,
+        // app device or signed-in user and route (there is no typed login to key on), plus 30 a minute per IP: the whole
+        // campus can share one IP.
+        RateLimiter::for('google-login', fn (Request $request) => $this->perKeyAndIpLimits(
+            $request, 'google-login', $request->route()?->getName().'|'.$this->googleSignInKey($request),
+            Limit::perMinute(5), 30, 'Too many sign-in attempts.', 'login',
+        ));
+
         // The app's push token (POST/DELETE /api/push-tokens), sent on every app start. Per token, plus a high per-IP
         // ceiling: the whole campus can share one IP.
         RateLimiter::for('push-tokens', fn (Request $request) => [
@@ -261,6 +269,19 @@ class AppServiceProvider extends ServiceProvider
             $request, 'password-reset', $this->recoveryLogin($request) ?: $this->fromRequestOrSession($request, 'reset_token', PasswordRecovery::SESSION_GRANT),
             Limit::perMinute(10), 60, 'Too many tries.', 'code',
         ));
+    }
+
+    /**
+     * Who a Google sign-in attempt counts against: the signed-in user (linking), else the browser session (website),
+     * else the device name the app sends.
+     */
+    private function googleSignInKey(Request $request): string
+    {
+        return match (true) {
+            $request->user() !== null => 'user:'.$request->user()->getAuthIdentifier(),
+            $request->hasSession() => 'session:'.$request->session()->getId(),
+            default => 'device:'.Str::lower(trim((string) $request->input('device_name'))),
+        };
     }
 
     /**

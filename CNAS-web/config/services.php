@@ -40,6 +40,16 @@ return [
         'access_token' => env('EXPO_ACCESS_TOKEN'),
     ],
 
+    // "Sign in with Google" (App\Services\GoogleSignIn, docs/registration.md). The Web client signs in on the website
+    // (Socialite) and is also the audience of the app's ID tokens; android_client_ids are accepted as audiences too.
+    // Empty client_id: the Google buttons are hidden and the routes answer 404.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
+        'android_client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('GOOGLE_ANDROID_CLIENT_IDS', ''))))),
+    ],
+
     // /cron/run (App\Services\WebCron): the secret cron-job.org sends in X-Cron-Token. Empty: the URL answers 404.
     'cron' => [
         'token' => env('CRON_TOKEN'),

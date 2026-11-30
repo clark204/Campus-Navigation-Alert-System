@@ -79,6 +79,9 @@ Open `CNAS-web/.env` in Repohive's file manager and replace every `CHANGE_ME`:
 - `CLIENT_AI_API_KEY`: the Repohive Cloud AI Gateway key for "Ask TCC NAV" (docs/assistant.md). Server only; the
   browser and the app never see it. Keep `ASSISTANT_ENABLED=false` until the key is in, then set it to `true` and run
   `php artisan config:cache`. Settings → Ask TCC NAV then shows "On" and the use and cost per day.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: the "Web application" OAuth client in Google Cloud ("Sign in with
+  Google", docs/registration.md has the Google Cloud steps). Keep `GOOGLE_REDIRECT_URI` as it is; it must be listed on
+  that client. `GOOGLE_ANDROID_CLIENT_IDS` can stay empty. Empty client ID or secret = no Google button.
 
 Never paste these values into a chat, an issue or a commit.
 
@@ -361,6 +364,9 @@ Use a phone on mobile data (not the campus Wi-Fi) and a computer. Tick each one.
 4. **Email code arrives:** within a minute (seconds with a worker). Check spam. Enter it: the portal opens.
    Nothing after 2 minutes: `php artisan queue:failed`, then `storage/logs/laravel-*.log`.
 5. **Sign in again** on another device with the school ID.
+5b. **Google:** Settings → My account → Google account → Link Google, pick your Google account: "Linked". Sign out,
+   then "Continue with Google" on the sign-in page opens the portal. A Google account with no TCC NAV account shows
+   "No TCC NAV account uses this Google account…". In the app (APK 1.0.6 or later): Continue with Google too.
 6. **/navigate over HTTPS on the phone:** pick a start and a destination, Start. The location prompt appears, the
    dot moves, and the "Beta: directions may be off…" note shows above the pickers.
 7. **Alerts on:** on the phone's browser, turn on emergency alerts. Install the TCC NAV app (preview APK, see
