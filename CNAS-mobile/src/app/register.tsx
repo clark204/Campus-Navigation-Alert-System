@@ -1,11 +1,11 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { BackLink, Body, Button, Checkbox, Detail, Field, Notice, Screen, Title } from '@/components/ui';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage, filePart } from '@/lib/api';
 import { counter, NAME_MAX } from '@/lib/limits';
 import { useSession } from '@/lib/session';
 import type { CorDraft } from '@/lib/types';
@@ -76,12 +76,7 @@ function CorStep({ restartMessage, onUploaded }: { restartMessage: string | null
     }
 
     const form = new FormData();
-    if (Platform.OS === 'web' && file!.file) {
-      form.append('cor', file!.file);
-    } else {
-      // React Native's FormData sends a file from its uri.
-      form.append('cor', { uri: file!.uri, name: file!.name || 'cor.pdf', type: file!.mimeType ?? 'application/pdf' } as unknown as Blob);
-    }
+    form.append('cor', filePart(file!, 'cor.pdf'));
     form.append('consent', '1');
 
     setBusy(true);
