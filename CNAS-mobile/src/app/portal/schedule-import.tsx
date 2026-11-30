@@ -1,11 +1,11 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { BackLink, Body, Button, Screen, Title } from '@/components/ui';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage, filePart } from '@/lib/api';
 import { scheduleStore } from '@/lib/portal-data';
 import type { ClassItem } from '@/lib/types';
 import { useToast } from '@/lib/toasts';
@@ -41,8 +41,7 @@ export default function ScheduleImport() {
       return;
     }
     const form = new FormData();
-    if (Platform.OS === 'web' && file.file) form.append('cor', file.file);
-    else form.append('cor', { uri: file.uri, name: file.name || 'cor.pdf', type: file.mimeType ?? 'application/pdf' } as unknown as Blob);
+    form.append('cor', filePart(file, 'cor.pdf'));
 
     setBusy(true);
     setError(null);

@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { API_URL } from './config';
 
 /**
@@ -67,8 +69,17 @@ export async function api<T = unknown>(path: string, { method = 'GET', body, tim
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, { method, headers, body: payload, signal: controller.signal });
-  } catch {
-    throw new ApiError(controller.signal.aborted ? TIMEOUT_MESSAGE : NETWORK_MESSAGE, 0);
+  } catch (failure) {
+    const message = controller.signal.aborted ? TIMEOUT_MESSAGE : NETWORK_MESSAGE;
+    if (__DEV__) {
+      // Dev builds only: the real reason under the friendly text ("Can't reach" also covers a request fetch refused to build).
+      const detail = failure instanceof Error ? `${failure.name}: ${failure.message}` : String(failure);
+      console.warn(`[api] ${method} ${path} failed before a response:`, failure);
+      throw new ApiError(`${message}
+
+[dev] ${detail}`, 0);
+    }
+    throw new ApiError(message, 0);
   } finally {
     clearTimeout(timer);
   }
@@ -112,6 +123,50 @@ function toError(response: Response, data: any, hadToken: boolean): ApiError {
       if (response.status >= 500) return new ApiError(SERVER_MESSAGE, response.status);
       return new ApiError(serverMessage ?? GENERIC_MESSAGE, response.status);
   }
+}
+
+/** A file chosen with expo-document-picker. */
+type PickedFile = { uri: string; name?: string | null; mimeType?: string | null; file?: globalThis.File };
+
+/**
+ * A picked file, ready for FormData.append() and api().
+ *
+ * Since SDK 58 the global fetch is expo/fetch, which can't send React Native's { uri, name, type } file object
+ * (it throws "Unsupported FormDataPart implementation"). It sends any part that has bytes(), so on Android and
+ * iOS the file is read when the request is built; name and type set the part's headers.
+ *
+ * The bytes come from React Native's XHR (responseType "blob"), not expo-file-system: in Expo Go the picker's
+ * cache copy lies outside the project's sandbox, and expo-file-system refuses it ("Missing 'READ' permission").
+ * The uri stays on the part so React Native's own fetch could still send it.
+ */
+export function filePart(picked: PickedFile, fallbackName: string, fallbackType = 'application/pdf'): Blob {
+  if (Platform.OS === 'web' && picked.file) return picked.file;
+  const part = {
+    uri: picked.uri,
+    name: picked.name || fallbackName,
+    type: picked.mimeType || fallbackType,
+    bytes: () => readLocalFile(picked.uri),
+  };
+  return part as unknown as Blob;
+}
+
+/** A local file:// or content:// uri's bytes, read by React Native's networking (no file-system permissions involved). */
+function readLocalFile(uri: string): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.responseType = 'blob';
+    request.onload = () => {
+      const blob = request.response as Blob | null;
+      if (!blob) return reject(new Error(`Couldn't read the chosen file (${uri}).`));
+      const reader = new FileReader();
+      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+      reader.onerror = () => reject(new Error(`Couldn't read the chosen file (${uri}).`));
+      reader.readAsArrayBuffer(blob);
+    };
+    request.onerror = () => reject(new Error(`Couldn't open the chosen file (${uri}).`));
+    request.open('GET', uri);
+    request.send();
+  });
 }
 
 /** A message to show for any error thrown by api(). */
