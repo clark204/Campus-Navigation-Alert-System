@@ -10,6 +10,8 @@ export type User = {
   email: string;
   email_verified: boolean;
   must_change_password: boolean;
+  /** A Google account is linked: "Continue with Google" signs in here. Older servers: missing. */
+  google_linked?: boolean;
   /** The admin, or faculty and staff the admin trusts: the app shows Send an alert. */
   can_send_alerts: boolean;
   /** "Ask TCC NAV" is on and open to this user: the portal shows its Ask tab (docs/assistant.md). Older servers: missing. */

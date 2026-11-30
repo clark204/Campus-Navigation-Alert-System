@@ -19,7 +19,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://tcc-mapsafe.online"
+        "EXPO_PUBLIC_API_URL": "https://tcc-mapsafe.online",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "858627833021-lmauu1dtac0gdo1jt4ablrsvalhmil7d.apps.googleusercontent.com"
       }
     }
   }

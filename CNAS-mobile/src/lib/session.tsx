@@ -19,6 +19,8 @@ type Session = {
   ready: boolean;
   user: User | null;
   signIn: (login: string, password: string) => Promise<User>;
+  /** "Continue with Google": the ID token from Google's picker (POST /api/auth/google). Existing accounts only. */
+  signInWithGoogle: (idToken: string) => Promise<User>;
   signOut: () => Promise<void>;
   setUser: (user: User) => void;
   /**
@@ -83,12 +85,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
   }, [setUser]);
 
-  const signIn = useCallback(
-    async (login: string, password: string) => {
-      const result = await api<{ token: string; user: User }>('/login', {
-        method: 'POST',
-        body: { login: login.trim(), password, device_name: deviceName() },
-      });
+  // Both sign-ins answer the same way: a token for this phone and the user.
+  const start = useCallback(
+    async (result: { token: string; user: User }) => {
       await saveToken(result.token);
       setAuthToken(result.token);
       setVerifyLater(false);
@@ -96,6 +95,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return result.user;
     },
     [setUser],
+  );
+
+  const signIn = useCallback(
+    async (login: string, password: string) =>
+      start(await api<{ token: string; user: User }>('/login', { method: 'POST', body: { login: login.trim(), password, device_name: deviceName() } })),
+    [start],
+  );
+
+  const signInWithGoogle = useCallback(
+    async (idToken: string) =>
+      start(await api<{ token: string; user: User }>('/auth/google', { method: 'POST', body: { id_token: idToken, device_name: deviceName() } })),
+    [start],
   );
 
   const signOut = useCallback(async () => {
@@ -110,8 +121,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [forget]);
 
   const value = useMemo(
-    () => ({ ready, user, signIn, signOut, setUser, verifyLater, setVerifyLater }),
-    [ready, user, signIn, signOut, setUser, verifyLater],
+    () => ({ ready, user, signIn, signInWithGoogle, signOut, setUser, verifyLater, setVerifyLater }),
+    [ready, user, signIn, signInWithGoogle, signOut, setUser, verifyLater],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
