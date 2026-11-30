@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alertKind } from '@/lib/alert-rules';
@@ -10,6 +10,7 @@ import type { Alert } from '@/lib/types';
 import { colors, fonts, radius, space } from '@/theme';
 import { DrillStamp, HazardTape, NeedHelpButton, SafeButton } from './alert-parts';
 import { alertIcon, Icon } from './icon';
+import { KEYBOARD_BEHAVIOR } from './ui';
 
 // Big text is welcome, but the answers must stay on screen: past this the text stops growing.
 const MAX_SCALE = 1.6;
@@ -46,7 +47,7 @@ function Takeover() {
     <Modal visible={alert !== null} animationType="fade" statusBarTranslucent onRequestClose={dismissTakeover}>
       {alert && (
         // Any touch silences the alarm, like the web ("Tap anywhere to silence the alarm").
-        <KeyboardAvoidingView style={styles.takeover} behavior={Platform.OS === 'ios' ? 'padding' : undefined} onTouchStart={silence} accessibilityViewIsModal>
+        <KeyboardAvoidingView style={styles.takeover} behavior={KEYBOARD_BEHAVIOR} onTouchStart={silence} accessibilityViewIsModal>
           {alert.is_drill && <HazardTape />}
           <SafeAreaView style={styles.flex} edges={['top', 'left', 'right']}>
             <ScrollView style={styles.flex} contentContainerStyle={styles.body}>

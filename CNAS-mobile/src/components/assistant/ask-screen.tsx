@@ -6,7 +6,6 @@ import {
   Animated,
   KeyboardAvoidingView,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
+import { KEYBOARD_BEHAVIOR } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useAlerts } from '@/lib/alerts';
 import {
@@ -147,7 +147,7 @@ export function AskScreen() {
         </View>
       )}
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior={KEYBOARD_BEHAVIOR}>
         <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
           {loading && items.length === 0 ? (
             <ActivityIndicator color={colors.primary} style={{ marginTop: space.lg }} />

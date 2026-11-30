@@ -3,7 +3,6 @@ import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -17,15 +16,32 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, fonts, radius, space, type } from '@/theme';
 import { Icon } from './icon';
+import { useBottomInset } from './tab-options';
 
-/** A scrolling screen that keeps fields above the keyboard. `onRefresh` adds pull to refresh. */
+/**
+ * KeyboardAvoidingView's behavior everywhere: "padding" on both platforms. Since Android draws edge to edge, the
+ * window doesn't resize for the keyboard, so without it the keyboard covers the inputs (Expo keyboard guide).
+ */
+export const KEYBOARD_BEHAVIOR = 'padding' as const;
+
+/** Space after a scrolling screen's last item, above the navigation bar (or the tab bar). */
+const SCROLL_END = space.xl + space.sm;
+
+/**
+ * A scrolling screen that keeps fields above the keyboard. `onRefresh` adds pull to refresh.
+ *
+ * Android draws edge to edge (SDK 58): the window no longer shrinks for the keyboard, so KEYBOARD_BEHAVIOR is
+ * "padding" on both platforms, and the end of the scroll keeps clear of the phone's navigation bar (useBottomInset;
+ * 0 in a tab screen, where the tab bar already does).
+ */
 export function Screen({ children, top, onRefresh, refreshing = false }: { children: ReactNode; top?: ReactNode; onRefresh?: () => void; refreshing?: boolean }) {
+  const bottomInset = useBottomInset();
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       {top}
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior={KEYBOARD_BEHAVIOR}>
         <ScrollView
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, { paddingBottom: SCROLL_END + bottomInset }]}
           keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} /> : undefined}>
           {children}
@@ -175,7 +191,7 @@ export function Detail({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  scroll: { padding: space.lg, paddingBottom: space.xl * 2, gap: space.md },
+  scroll: { padding: space.lg, gap: space.md },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', minHeight: 44, marginLeft: -6 },
   backText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.primary },
   button: {

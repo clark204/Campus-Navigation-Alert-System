@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router/js-tabs';
 
-import { tab, useTabBarOptions } from '@/components/tab-options';
+import { tab, tabScreenLayout, useTabBarOptions } from '@/components/tab-options';
 import { useSession } from '@/lib/session';
 
 /**
@@ -10,7 +10,7 @@ import { useSession } from '@/lib/session';
 export default function PortalLayout() {
   const { user } = useSession();
   return (
-    <Tabs screenOptions={useTabBarOptions()}>
+    <Tabs screenOptions={useTabBarOptions()} screenLayout={tabScreenLayout}>
       <Tabs.Screen name="index" options={tab('Home', 'home')} />
       <Tabs.Screen name="map" options={tab('Map', 'map')} />
       <Tabs.Screen name="ask" options={{ ...tab('Ask', 'ask'), href: user?.assistant ? undefined : null }} />

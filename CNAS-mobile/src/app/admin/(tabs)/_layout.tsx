@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useCallback } from 'react';
 
-import { tab, useTabBarOptions } from '@/components/tab-options';
+import { tab, tabScreenLayout, useTabBarOptions } from '@/components/tab-options';
 import { concernsStore } from '@/lib/admin';
 import { useOpenReports } from '@/lib/admin-reports';
 import { useResource } from '@/lib/portal-data';
@@ -25,7 +25,7 @@ export default function AdminTabs() {
   );
 
   return (
-    <Tabs screenOptions={useTabBarOptions()}>
+    <Tabs screenOptions={useTabBarOptions()} screenLayout={tabScreenLayout}>
       <Tabs.Screen name="index" options={tab('Dashboard', 'shield')} />
       <Tabs.Screen name="map" options={tab('Map', 'map')} />
       <Tabs.Screen
