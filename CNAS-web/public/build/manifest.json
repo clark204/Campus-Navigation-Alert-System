@@ -172,7 +172,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-D3NfRH8o.css",
+    "file": "assets/app-DNvZVqL8.css",
     "name": "app",
     "names": [
       "app.css"
@@ -259,7 +259,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BA5Edgf7.js",
+    "file": "assets/app-BvnLy5Qg.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -276,6 +276,7 @@
       "resources/js/admin-badges.js",
       "resources/js/admin-search.js",
       "resources/js/toasts.js",
+      "resources/js/assistant.js",
       "resources/js/retry-countdown.js",
       "resources/js/email-change.js",
       "resources/js/resend-cooldown.js",
@@ -292,6 +293,18 @@
       "resources/js/panoramas-replace.js",
       "resources/js/panoramas-list.js",
       "resources/js/campus-map.js"
+    ]
+  },
+  "resources/js/assistant.js": {
+    "file": "assets/assistant-C95Ym4BU.js",
+    "name": "assistant",
+    "src": "resources/js/assistant.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Cwmi1B0x.js"
+    ],
+    "dynamicImports": [
+      "resources/js/toasts.js"
     ]
   },
   "resources/js/campus-map.js": {
@@ -480,7 +493,7 @@
     "isDynamicEntry": true
   },
   "resources/js/toasts.js": {
-    "file": "assets/toasts-LzQWhqeB.js",
+    "file": "assets/toasts-CsfIL0kk.js",
     "name": "toasts",
     "src": "resources/js/toasts.js",
     "isDynamicEntry": true
