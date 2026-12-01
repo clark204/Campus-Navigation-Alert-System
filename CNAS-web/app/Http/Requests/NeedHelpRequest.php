@@ -15,9 +15,12 @@ class NeedHelpRequest extends FormRequest
     /** GPS accuracy (metres) above this is refused: it would put the person anywhere on campus. */
     public const ACCURACY_MAX = 5000;
 
+    /**
+     * Guests too, on the website (SafetyAnswerer); the app's API routes are behind Sanctum.
+     */
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        return true;
     }
 
     /**

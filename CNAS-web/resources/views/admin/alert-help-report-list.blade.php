@@ -25,8 +25,8 @@
             ])>
                 <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                     <div class="min-w-0">
-                        <p class="font-semibold wrap-anywhere">{{ $check->user->full_name }}</p>
-                        <p class="text-xs text-text-muted">{{ $check->user->role->label() }}@if ($check->user->program?->college), {{ $check->user->program->college->name }}@endif</p>
+                        <p class="font-semibold wrap-anywhere">{{ $check->displayName() }}</p>
+                        <p class="text-xs text-text-muted">{{ $check->roleLabel() }}@if ($check->collegeName()), {{ $check->collegeName() }}@endif</p>
                     </div>
                     <span @class([
                         'rounded-full px-2.5 py-0.5 text-xs font-semibold',

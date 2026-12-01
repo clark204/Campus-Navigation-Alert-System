@@ -6,6 +6,7 @@ use App\Enums\HelpStatus;
 use App\Http\Requests\HelpPingRequest;
 use App\Models\Alert;
 use App\Models\SafetyCheck;
+use App\Services\SafetyAnswerer;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -22,7 +23,8 @@ class HelpPingController extends Controller
             return response()->json(['message' => $refusal, 'help' => null], 409);
         }
 
-        $check = SafetyCheck::query()->where('alert_id', $alert->id)->where('user_id', $request->user()->id)->first();
+        $who = SafetyAnswerer::existing($request);
+        $check = $who === null ? null : SafetyCheck::query()->where('alert_id', $alert->id)->forAnswerer($who)->first();
 
         if ($check?->helpStatus()?->isOpen() !== true) {
             return response()->json(['message' => 'There is no open help request.', 'help' => $check ? self::helpState($check) : null], 409);

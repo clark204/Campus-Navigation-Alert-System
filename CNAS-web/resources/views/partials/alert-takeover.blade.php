@@ -72,13 +72,8 @@
     {{-- Pinned: never scrolls away. --}}
     <div class="shrink-0 border-t border-white/15 bg-alarm-deep/40">
         <div class="mx-auto grid w-full max-w-xl gap-2.5 px-5 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-6">
-            @if ($canMarkSafe)
-                @include('partials.alert-safe-button', ['size' => 'large'])
-            @else
-                <a href="{{ route('login') }}" class="text-center text-sm text-white/90 underline underline-offset-4 hover:text-white">
-                    Sign in to tell the school you're safe
-                </a>
-            @endif
+            {{-- Everyone answers, guests included (no account needed). --}}
+            @include('partials.alert-safe-button', ['size' => 'large'])
             <a href="{{ route('navigate', ['evacuate' => 1]) }}" data-route-to-safety
                 class="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white/15 px-5 font-semibold transition hover:bg-white/25">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"

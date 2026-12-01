@@ -224,15 +224,21 @@ class AlertBannerTest extends TestCase
             ->assertDontSee('data-alert-takeover', false);
     }
 
-    public function test_only_signed_in_people_get_the_im_safe_button_and_it_remembers_their_answer(): void
+    public function test_everyone_gets_the_im_safe_button_and_it_remembers_their_answer(): void
     {
         $alert = Alert::factory()->create();
         $student = User::factory()->create(['role' => UserRole::Student]);
 
-        $this->get(route('landing'))->assertDontSee('data-mark-safe', false);
+        // Guests too, with no "Sign in" detour: their "I'm safe" sends where they are (data-guest).
+        $this->get(route('landing'))
+            ->assertSee('action="'.route('alerts.safe', $alert).'"', false)
+            ->assertSee('data-guest', false)
+            ->assertSee('No account needed.')
+            ->assertDontSee('Sign in to tell the school');
 
         $this->actingAs($student)->get(route('student.dashboard'))
             ->assertSee('action="'.route('alerts.safe', $alert).'"', false)
+            ->assertDontSee('data-guest', false)
             ->assertDontSee('data-marked disabled', false);
 
         SafetyCheck::markSafe($alert, $student);

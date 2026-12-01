@@ -15,6 +15,7 @@ use App\Services\EmailCodes;
 use App\Services\LiveUpdates;
 use App\Services\MobileApp;
 use App\Services\PasswordRecovery;
+use App\Services\SafetyAnswerer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -159,21 +160,42 @@ class AppServiceProvider extends ServiceProvider
         // The emergency banner and alarm takeover are on every page (the layouts include them).
         View::composer('partials.alerts', function (ViewInstance $view) {
             $alert = Alert::current();
-            $user = request()->user();
+            $who = SafetyAnswerer::existing(request());
 
-            // This user's answer for the active alert: "I'm safe" or "I need help" (null when none).
-            $answer = $user && $alert?->isActive()
-                ? SafetyCheck::where('alert_id', $alert->id)->where('user_id', $user->id)->value('status')
+            // This user's (or guest's) answer for the active alert: "I'm safe" or "I need help" (null when none).
+            $answer = $who !== null && $alert?->isActive()
+                ? SafetyCheck::where('alert_id', $alert->id)->forAnswerer($who)->value('status')
                 : null;
 
             $view->with([
                 'alert' => $alert,
-                // "I'm safe" and "I need help" are only asked during an emergency (no check-in for other levels).
-                'canMarkSafe' => $user !== null && $alert?->isEmergency() === true,
+                // "I'm safe" and "I need help" are only asked during an emergency (no check-in for other levels). Guests
+                // answer too: a visitor in danger needs no account (SafetyAnswerer). The buttons are always in the
+                // page, hidden unless the active alert is an emergency: an emergency that arrives by poll after the
+                // page loaded shows them (resources/js/alerts showsSafeButton).
+                'canMarkSafe' => true,
+                'showsAnswers' => $alert?->isActive() === true && $alert->isEmergency(),
+                'isGuest' => request()->user() === null,
                 'markedSafe' => $answer === SafetyStatus::Safe,
                 'askedForHelp' => $answer === SafetyStatus::NeedHelp,
             ]);
         });
+    }
+
+    /** "I'm safe" / "I need help" / help pings from one IP (the campus Wi-Fi is one IP), each a minute. */
+    public const SAFETY_ANSWERS_PER_IP_PER_MINUTE = 300;
+
+    /**
+     * @return list<Limit>
+     */
+    private function safetyAnswerLimits(Request $request, string $name, int $perMinute): array
+    {
+        $who = $request->user()?->id !== null ? 'user:'.$request->user()->id : 'session:'.hash('sha256', $request->hasSession() ? $request->session()->getId() : (string) $request->ip());
+
+        return [
+            Limit::perMinute($perMinute)->by("{$name}:{$who}"),
+            Limit::perMinute(self::SAFETY_ANSWERS_PER_IP_PER_MINUTE)->by("{$name}:ip:".$request->ip()),
+        ];
     }
 
     private function configureRateLimiting(): void
@@ -239,6 +261,11 @@ class AppServiceProvider extends ServiceProvider
 
         // The app's push token (POST/DELETE /api/push-tokens), sent on every app start. Per token, plus a high per-IP
         // ceiling: the whole campus can share one IP.
+        // "I'm safe", "I need help" and the help ping on the website, guests included (docs/alerts.md). Per account, or
+        // per session for a guest, since the whole campus shares one IP; a high per-IP ceiling for sessions thrown away.
+        RateLimiter::for('safety-answers', fn (Request $request) => $this->safetyAnswerLimits($request, 'safety-answers', 10));
+        RateLimiter::for('safety-ping', fn (Request $request) => $this->safetyAnswerLimits($request, 'safety-ping', 12));
+
         RateLimiter::for('push-tokens', fn (Request $request) => [
             Limit::perMinute(10)->by('push-tokens:token:'.hash('sha256', (string) $request->input('expo_token'))),
             Limit::perHour(60)->by('push-tokens:token-hour:'.hash('sha256', (string) $request->input('expo_token'))),

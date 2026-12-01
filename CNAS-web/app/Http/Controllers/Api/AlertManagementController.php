@@ -152,9 +152,9 @@ class AlertManagementController extends Controller
         return response()->json([
             ...$safety->counts($alert),
             'people' => $safety->people($alert, $college)->map(fn ($check) => [
-                'name' => $check->user->full_name,
-                'role' => $check->user->role->label(),
-                'college' => $check->user->program?->college?->name,
+                'name' => $check->displayName(),
+                'role' => $check->roleLabel(),
+                'college' => $check->collegeName(),
                 'status' => $check->status->value,
                 'note' => $check->note,
                 'responded_at' => $check->responded_at->toIso8601String(),
