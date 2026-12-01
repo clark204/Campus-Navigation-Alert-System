@@ -1,11 +1,14 @@
-{{-- "I'm safe" and "I need help" for signed-in users (banner and takeover). resources/js/alerts posts them to
+{{-- "I'm safe" and "I need help" for everyone, guests included (banner and takeover). resources/js/alerts posts them to
      alerts.safe and alerts.help and marks every copy of the buttons; without JavaScript they are plain forms.
      "I need help" opens a short note ("2nd floor, NEE 201, hurt my ankle") for the administrators, who get a push.
      $size: 'small' (banner) or 'large' (takeover). $markedSafe / $askedForHelp: this user's answer for the alert.
-     "I'm safe" is the white button and "I need help" the outlined one, the same as the app. --}}
+     "I'm safe" is the white button and "I need help" the outlined one, the same as the app.
+     $isGuest: no account. A guest's "I'm safe" also sends where the browser is (data-guest), so someone outside the
+     campus is refused (SafetyAnswerer); the reason shows in data-mark-safe-status.
+     $showsAnswers: an active emergency now; otherwise hidden until a poll brings one. --}}
 @use('App\Http\Requests\NeedHelpRequest')
-<div data-safety-answers @class(['flex flex-col gap-2', 'shrink-0' => $size === 'small'])>
-    <form method="POST" action="{{ $alert ? route('alerts.safe', $alert) : '#' }}" data-mark-safe-form class="flex">
+<div data-safety-answers @unless ($showsAnswers ?? false) hidden @endunless @class(['flex flex-col gap-2', 'shrink-0' => $size === 'small'])>
+    <form method="POST" action="{{ $alert ? route('alerts.safe', $alert) : '#' }}" data-mark-safe-form @if ($isGuest ?? false) data-guest @endif class="flex">
         @csrf
         <button type="submit" data-mark-safe @if ($markedSafe) data-marked disabled @endif
             @class([
@@ -21,6 +24,10 @@
             <span class="hidden group-data-marked/safe:inline">Marked safe</span>
         </button>
     </form>
+    @if ($isGuest ?? false)
+        <p data-mark-safe-status role="status" class="text-xs text-white/90 empty:hidden"></p>
+        <p @class(['text-white/80', 'text-xs' => $size === 'small', 'text-sm text-center' => $size === 'large'])>No account needed. Your location is only used to check you're on campus.</p>
+    @endif
 
     <details data-need-help @if ($askedForHelp ?? false) data-requested @endif class="group/help">
         <summary @class([

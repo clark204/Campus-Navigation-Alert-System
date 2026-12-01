@@ -2,20 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\MarkSafeRequest;
 use App\Models\Alert;
 use App\Models\SafetyCheck;
+use App\Services\SafetyAnswerer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 
 /**
- * "I'm safe" from the alarm takeover or the banner, for signed-in users during an active emergency. An advisory or
+ * "I'm safe" from the alarm takeover or the banner, for anyone during an active emergency: accounts, and guests on the
+ * website (SafetyAnswerer; refused when their browser puts them outside the campus). An advisory or
  * a warning doesn't ask, so it is refused here too (Alert::safetyCheckRefusal). Also the mobile app's
  * POST /api/alerts/{alert}/safe (Sanctum). "I need help" is NeedHelpController.
  */
 class SafetyCheckController extends Controller
 {
-    public function __invoke(Request $request, Alert $alert): JsonResponse|RedirectResponse
+    public function __invoke(MarkSafeRequest $request, Alert $alert): JsonResponse|RedirectResponse
     {
         if ($refusal = $alert->safetyCheckRefusal()) {
             return $request->expectsJson()
@@ -23,7 +25,14 @@ class SafetyCheckController extends Controller
                 : back()->withErrors(['safety' => $refusal]);
         }
 
-        SafetyCheck::markSafe($alert, $request->user());
+        $who = SafetyAnswerer::from($request);
+        if ($offCampus = SafetyAnswerer::offCampusRefusal($who, $request->location())) {
+            return $request->expectsJson()
+                ? response()->json(['message' => $offCampus], 422)
+                : back()->withErrors(['safety' => $offCampus]);
+        }
+
+        SafetyCheck::markSafe($alert, $who, $request->location());
 
         return $request->expectsJson()
             ? response()->json(['status' => 'safe'])

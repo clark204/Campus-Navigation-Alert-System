@@ -46,10 +46,10 @@ final readonly class AdminReport
         $where = filled($check->note) ? Str::limit($check->note, 140) : 'No note. Find them on the live view.';
 
         return new self(
-            "{$check->user->full_name} needs help",
+            "{$check->displayName()} needs help",
             ($check->alert->is_drill ? 'DRILL. ' : '').$where,
             ['screen' => 'safety', 'alert_id' => $check->alert_id],
-            "cnas-help-{$check->alert_id}-{$check->user_id}",
+            "cnas-help-{$check->alert_id}-".($check->isGuest() ? "g{$check->guest_number}" : $check->user_id),
         );
     }
 }

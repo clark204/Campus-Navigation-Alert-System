@@ -1,13 +1,16 @@
 {{-- Who answered during the active alert (SafetyCheckSummary): "I need help" in red first with the note, the counts,
      college chips (?college= lists that college) and the names. Admin-only. Rendered on Admin > Alerts and by
      admin.alerts.safety, which resources/js/alert-safety-live.js asks every 10 s to keep it live without a reload.
+     Guests (no account) answer on the website: counted apart ($safety['guests']), listed as "Guest 1" under Everyone.
      Needs $alert, $safety, $safePeople, $safetyCollege. --}}
 @php($campusTime ??= fn ($time) => $time?->timezone('Asia/Manila')->format('M j, Y, g:i A'))
 <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
     <h3 id="safety-heading" class="text-sm font-semibold text-safe">I'm safe</h3>
-    @if ($safety['need_help'] > 0)
+    @php($guestAnswers = $safety['guests'] ?? ['safe' => 0, 'need_help' => 0])
+    @php($needHelpCount = $safety['need_help'] + $guestAnswers['need_help'])
+    @if ($needHelpCount > 0)
         <p class="text-sm font-semibold text-alarm">
-            <span class="text-2xl tabular-nums">{{ $safety['need_help'] }}</span> need help
+            <span class="text-2xl tabular-nums">{{ $needHelpCount }}</span> need help
         </p>
     @endif
     <p class="text-sm text-safe">
@@ -15,6 +18,14 @@
         {{ Str::plural('person', $safety['safe']) }} safe ·
         <span class="tabular-nums">{{ $safety['not_answered'] }}</span> not answered yet
     </p>
+    @if ($guestAnswers['safe'] + $guestAnswers['need_help'] > 0)
+        <p class="text-sm text-text-muted">
+            Guests (no account): <span class="font-semibold tabular-nums">{{ $guestAnswers['safe'] }}</span> safe
+            @if ($guestAnswers['need_help'] > 0)
+                · <span class="font-semibold tabular-nums text-alarm">{{ $guestAnswers['need_help'] }}</span> need help
+            @endif
+        </p>
+    @endif
     <span class="text-xs text-safe/80">Updates by itself · {{ now()->timezone('Asia/Manila')->format('g:i:s A') }}</span>
 </div>
 @if ($safety['colleges'] !== [])
@@ -43,7 +54,7 @@
                     @if ($needsHelp)
                         <span class="mr-1 rounded bg-alarm px-1.5 py-0.5 text-xs font-bold text-white">Needs help</span>
                     @endif
-                    <span class="font-medium">{{ $check->user->full_name }}</span> <span class="text-xs text-text-muted">{{ $check->user->role->label() }}@if ($check->user->program?->college) · {{ $check->user->program->college->name }}@endif</span>
+                    <span class="font-medium">{{ $check->displayName() }}</span> <span class="text-xs text-text-muted">{{ $check->roleLabel() }}@if ($check->collegeName()) · {{ $check->collegeName() }}@endif</span>
                     @if ($needsHelp && filled($check->note))
                         <span class="mt-0.5 block text-sm text-alarm">“{{ $check->note }}”</span>
                     @endif

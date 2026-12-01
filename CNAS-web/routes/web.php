@@ -328,7 +328,7 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class, EnsureEmailIsVerified
         Route::delete('/', 'unlink')->middleware('throttle:6,1')->name('unlink');
     });
 
-// Signed in, verified email or not: unverified users can still sign out, verify, save places and answer "I'm safe".
+// Signed in, verified email or not: unverified users can still sign out, verify and save places.
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
@@ -352,10 +352,12 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{room}/save', 'unsave')->name('unsave');
         Route::post('/{room}/recent', 'recent')->name('recent');
     });
-
-    // "I'm safe" or "I need help" (with a note, pushed to the admins) from the alarm takeover or the banner.
-    Route::post('/alerts/{alert}/safe', SafetyCheckController::class)->middleware('throttle:10,1')->name('alerts.safe');
-    Route::post('/alerts/{alert}/help', NeedHelpController::class)->middleware('throttle:10,1')->name('alerts.help');
-    // While "I need help" is open: the latest position, and back comes "<admin> is on the way" (help-tracker.js).
-    Route::post('/alerts/{alert}/help/ping', HelpPingController::class)->middleware('throttle:12,1')->name('alerts.help.ping');
 });
+
+// "I'm safe" or "I need help" (with a note, pushed to the admins) from the alarm takeover or the banner. Open to guests
+// too: a visitor in danger needs no account (SafetyAnswerer, docs/alerts.md). Any signed-in account answers as itself,
+// verified or not. Per account or guest session, with a per-IP ceiling (AppServiceProvider::safetyAnswerLimits).
+Route::post('/alerts/{alert}/safe', SafetyCheckController::class)->middleware('throttle:safety-answers')->name('alerts.safe');
+Route::post('/alerts/{alert}/help', NeedHelpController::class)->middleware('throttle:safety-answers')->name('alerts.help');
+// While "I need help" is open: the latest position, and back comes "<admin> is on the way" (help-tracker.js).
+Route::post('/alerts/{alert}/help/ping', HelpPingController::class)->middleware('throttle:safety-ping')->name('alerts.help.ping');

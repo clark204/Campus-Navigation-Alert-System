@@ -9,9 +9,12 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class HelpPingRequest extends FormRequest
 {
+    /**
+     * Guests too, on the website (SafetyAnswerer); the app's API routes are behind Sanctum.
+     */
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        return true;
     }
 
     /**

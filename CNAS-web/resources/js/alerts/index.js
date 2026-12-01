@@ -178,23 +178,45 @@ function init(root) {
         }
     });
 
-    // "I'm safe": sent in the background; if that fails the form is posted the ordinary way.
+    // "I'm safe": sent in the background; if that fails the form is posted the ordinary way. A guest (no account) also
+    // sends where the browser says they are, so someone outside the campus is refused; no fix still sends it.
     root.addEventListener('submit', async (event) => {
         const form = event.target.closest('form[data-mark-safe-form]');
         if (!form || current?.status !== 'active') return;
         event.preventDefault();
         const alertId = current.id;
+        const button = form.querySelector('[data-mark-safe]');
+        const status = form.parentElement.querySelector('[data-mark-safe-status]');
+        const body = new FormData(form);
+        if (form.hasAttribute('data-guest')) {
+            button.disabled = true;
+            if (status) status.textContent = 'Checking you are on campus…';
+            const { fix } = await firstFix(navigator.geolocation);
+            if (fix) {
+                body.set('latitude', fix.latitude);
+                body.set('longitude', fix.longitude);
+                if (fix.accuracy != null) body.set('accuracy', fix.accuracy);
+            }
+        }
         const response = await fetch(form.action, {
             method: 'POST',
             headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+            body,
         }).catch(() => null);
+        if (status) status.textContent = '';
         if (response?.ok) {
             markedSafe.add(alertId);
             askedForHelp.delete(alertId);
             stopTracking();
             renderSafeButtons();
+        } else if (response?.status === 422) {
+            button.disabled = false;
+            const { message } = await response.json();
+            if (status) status.textContent = message ?? 'That didn’t work. Try again.';
         } else if (response?.status !== 409) {
             form.submit();
+        } else {
+            button.disabled = false;
         }
     });
 
@@ -231,8 +253,9 @@ function init(root) {
             root.querySelectorAll('[data-need-help]').forEach((details) => details.removeAttribute('open'));
             renderSafeButtons();
         } else if (response?.status === 422) {
-            const { errors } = await response.json();
-            status.textContent = errors?.note?.[0] ?? 'Check your message and try again.';
+            // A note that is too long, or a guest outside the campus (message only).
+            const { errors, message } = await response.json();
+            status.textContent = errors?.note?.[0] ?? message ?? 'Check your message and try again.';
         } else if (response?.status !== 409) {
             form.submit();
         }

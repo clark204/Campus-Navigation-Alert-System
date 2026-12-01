@@ -17,9 +17,15 @@ use Illuminate\Support\Facades\DB;
  * A user's answer during an emergency: "I'm safe" or "I need help" (with an optional note). One per user and alert;
  * answering again replaces it. Admins only; deleted RETENTION_DAYS after the alert is resolved (Data Privacy Act).
  *
+ * Guests answer on the website too (no account): user_id is null, guest_key is the sha256 of a random key in their
+ * session (SafetyAnswerer), and guest_number makes them "Guest 1", "Guest 2" for the admins, per alert.
+ *
  * "I need help" is also a help request (docs/alerts.md): the person's latest position (updated about every 15 s while
  * their page or app is open and the request is open), then an admin's "I'm responding" and "Mark helped".
  *
+ * @property int|null $user_id Null for a guest.
+ * @property string|null $guest_key
+ * @property int|null $guest_number
  * @property SafetyStatus $status
  * @property string|null $note Only with "I need help".
  * @property Carbon $responded_at
@@ -32,7 +38,7 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $helped_by
  * @property Carbon|null $helped_at
  */
-#[Fillable(['alert_id', 'user_id', 'status', 'note', 'responded_at', 'latitude', 'longitude', 'accuracy_m', 'located_at', 'responder_id', 'responding_at', 'helped_by', 'helped_at'])]
+#[Fillable(['alert_id', 'user_id', 'guest_key', 'guest_number', 'status', 'note', 'responded_at', 'latitude', 'longitude', 'accuracy_m', 'located_at', 'responder_id', 'responding_at', 'helped_by', 'helped_at'])]
 class SafetyCheck extends Model
 {
     use Prunable;
@@ -74,15 +80,21 @@ class SafetyCheck extends Model
     }
 
     /**
-     * Mark the user safe for this alert. It replaces an earlier "I need help", which closes the help request and
-     * forgets where they were. Answering again only updates the time.
+     * Mark the user (or guest, by the hash of their session key) safe for this alert. It replaces an earlier
+     * "I need help", which closes the help request. A guest's position, when they shared it, is kept (admins see where
+     * a safe guest was); an account's is forgotten. Answering again only updates the time.
+     *
+     * @param  array{latitude: float, longitude: float, accuracy: float|null}|null  $location
      */
-    public static function markSafe(Alert $alert, User $user): self
+    public static function markSafe(Alert $alert, User|string $who, ?array $location = null): self
     {
-        return static::updateOrCreate(
-            ['alert_id' => $alert->id, 'user_id' => $user->id],
-            ['status' => SafetyStatus::Safe, 'note' => null, 'responded_at' => now(), ...self::HELP_RESET],
-        );
+        return self::answer($alert, $who, [
+            'status' => SafetyStatus::Safe,
+            'note' => null,
+            'responded_at' => now(),
+            ...self::HELP_RESET,
+            ...(is_string($who) ? self::locationFields($location) : []),
+        ]);
     }
 
     /**
@@ -91,18 +103,15 @@ class SafetyCheck extends Model
      *
      * @param  array{latitude: float, longitude: float, accuracy: float|null}|null  $location
      */
-    public static function markNeedHelp(Alert $alert, User $user, ?string $note, ?array $location = null): self
+    public static function markNeedHelp(Alert $alert, User|string $who, ?string $note, ?array $location = null): self
     {
-        return static::updateOrCreate(
-            ['alert_id' => $alert->id, 'user_id' => $user->id],
-            [
-                'status' => SafetyStatus::NeedHelp,
-                'note' => filled($note) ? trim($note) : null,
-                'responded_at' => now(),
-                ...self::HELP_RESET,
-                ...self::locationFields($location),
-            ],
-        );
+        return self::answer($alert, $who, [
+            'status' => SafetyStatus::NeedHelp,
+            'note' => filled($note) ? trim($note) : null,
+            'responded_at' => now(),
+            ...self::HELP_RESET,
+            ...self::locationFields($location),
+        ]);
     }
 
     /**
@@ -150,6 +159,29 @@ class SafetyCheck extends Model
         };
     }
 
+    public function isGuest(): bool
+    {
+        return $this->user_id === null;
+    }
+
+    /**
+     * What the admins see: the account's name, or "Guest 3".
+     */
+    public function displayName(): string
+    {
+        return $this->isGuest() ? 'Guest '.$this->guest_number : ($this->user?->full_name ?? 'A deleted account');
+    }
+
+    public function roleLabel(): string
+    {
+        return $this->isGuest() ? 'Guest (no account)' : (string) $this->user?->role->label();
+    }
+
+    public function collegeName(): ?string
+    {
+        return $this->user?->program?->college?->name;
+    }
+
     public function hasLocation(): bool
     {
         return $this->latitude !== null && $this->longitude !== null;
@@ -164,6 +196,17 @@ class SafetyCheck extends Model
     public function scopeOpenHelp(Builder $query): Builder
     {
         return $query->where('status', SafetyStatus::NeedHelp)->whereNull('helped_at');
+    }
+
+    /**
+     * The answer of this user, or of the guest whose session key hashes to $who.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeForAnswerer(Builder $query, User|string $who): Builder
+    {
+        return is_string($who) ? $query->where('guest_key', $who) : $query->where('user_id', $who->id);
     }
 
     /**
@@ -228,9 +271,36 @@ class SafetyCheck extends Model
         ];
     }
 
+    /**
+     * One answer per account (or guest) and alert: the latest replaces the earlier. A guest's first answer gets the
+     * next number for the alert.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private static function answer(Alert $alert, User|string $who, array $values): self
+    {
+        if (! is_string($who)) {
+            return static::updateOrCreate(['alert_id' => $alert->id, 'user_id' => $who->id], $values);
+        }
+
+        return DB::transaction(function () use ($alert, $who, $values) {
+            $check = static::query()->where('alert_id', $alert->id)->where('guest_key', $who)->lockForUpdate()->first();
+
+            if ($check) {
+                $check->update($values);
+
+                return $check;
+            }
+
+            $number = (int) static::query()->where('alert_id', $alert->id)->lockForUpdate()->max('guest_number') + 1;
+
+            return static::create(['alert_id' => $alert->id, 'guest_key' => $who, 'guest_number' => $number, ...$values]);
+        });
+    }
+
     private function logForAlert(AlertLogAction $action, User $admin): void
     {
         $this->loadMissing(['user', 'alert']);
-        $this->alert->logs()->create(['user_id' => $admin->id, 'action' => $action, 'detail' => $this->user?->full_name, 'created_at' => now()]);
+        $this->alert->logs()->create(['user_id' => $admin->id, 'action' => $action, 'detail' => $this->displayName(), 'created_at' => now()]);
     }
 }

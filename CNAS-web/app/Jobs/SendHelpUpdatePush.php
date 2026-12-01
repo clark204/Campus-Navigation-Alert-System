@@ -25,6 +25,11 @@ class SendHelpUpdatePush implements ShouldQueue
 
     public function handle(ExpoPush $expo): void
     {
+        // A guest (website, no account) has no phone to tell; their page shows it on its next check-in.
+        if ($this->check->user_id === null) {
+            return;
+        }
+
         $tokens = DevicePushToken::query()->where('user_id', $this->check->user_id)->pluck('expo_token')->values()->all();
 
         if ($tokens !== []) {

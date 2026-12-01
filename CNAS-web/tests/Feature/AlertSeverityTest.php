@@ -145,11 +145,14 @@ class AlertSeverityTest extends TestCase
         $student = User::factory()->create(['role' => UserRole::Student]);
 
         Alert::factory()->warning()->create();
-        $this->actingAs($student)->get(route('student.dashboard'))
+        $html = $this->actingAs($student)->get(route('student.dashboard'))
             ->assertOk()
             ->assertSee('data-alert-banner', false)
             ->assertSee('data-severity="warning"', false)
-            ->assertDontSee('data-mark-safe-form', false);
+            ->getContent();
+        // In the page for an emergency that arrives by poll later, but hidden now.
+        $this->assertMatchesRegularExpression('/data-safety-answers\s+hidden/', $html);
+        $this->assertDoesNotMatchRegularExpression('/data-safety-answers\s+class/', $html);
     }
 
     public function test_the_banner_is_colored_by_level_and_offers_the_route_only_when_it_applies(): void

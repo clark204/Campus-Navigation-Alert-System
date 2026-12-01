@@ -29,7 +29,7 @@ class HelpRequestController extends Controller
         $safetyCheck->respond($request->user());
         SendHelpUpdatePush::dispatch($safetyCheck);
 
-        return $this->answer($request, $safetyCheck, "You are responding to {$safetyCheck->user->full_name}.");
+        return $this->answer($request, $safetyCheck, "You are responding to {$safetyCheck->displayName()}.");
     }
 
     public function helped(Request $request, Alert $alert, SafetyCheck $safetyCheck): JsonResponse|RedirectResponse
@@ -40,7 +40,7 @@ class HelpRequestController extends Controller
 
         $safetyCheck->markHelped($request->user());
 
-        return $this->answer($request, $safetyCheck, "{$safetyCheck->user->full_name} is marked as helped.");
+        return $this->answer($request, $safetyCheck, "{$safetyCheck->displayName()} is marked as helped.");
     }
 
     private function refusal(Alert $alert, SafetyCheck $check): ?string

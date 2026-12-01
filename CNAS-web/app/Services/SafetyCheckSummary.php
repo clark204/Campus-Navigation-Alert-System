@@ -13,7 +13,8 @@ use Illuminate\Support\Collection;
 /**
  * Who answered "I'm safe" or "I need help" during an alert, for the admin (docs/alerts.md): the web alerts page and
  * the mobile app's live view. Everyone with an account except admins is counted, so they are the total; "not answered"
- * is the rest.
+ * is the rest. Guests (no account, website only) are counted apart in `guests` and listed as "Guest 1", "Guest 2" under
+ * Everyone, never under a college.
  * By college through each account's program; accounts without a program count under "No college". Answers are
  * admin-only (RA 10173) and deleted 30 days after the alert ends (SafetyCheck::prunable).
  */
@@ -26,7 +27,7 @@ class SafetyCheckSummary
     public const PEOPLE_LIMIT = 200;
 
     /**
-     * @return array{safe: int, need_help: int, total: int, not_answered: int, colleges: list<array{id: string, name: string, safe: int, need_help: int, total: int}>}
+     * @return array{safe: int, need_help: int, total: int, not_answered: int, colleges: list<array{id: string, name: string, safe: int, need_help: int, total: int}>, guests: array{safe: int, need_help: int}}
      */
     public function counts(Alert $alert): array
     {
@@ -63,6 +64,7 @@ class SafetyCheckSummary
             'total' => $total,
             'not_answered' => max(0, $total - $safeTotal - $needHelpTotal),
             'colleges' => $colleges,
+            'guests' => $this->guestCounts($alert),
         ];
     }
 
@@ -76,7 +78,11 @@ class SafetyCheckSummary
     {
         return SafetyCheck::query()
             ->where('alert_id', $alert->id)
-            ->whereHas('user', fn ($users) => $users->where('role', '!=', UserRole::Admin))
+            ->when(
+                $college === null,
+                fn ($query) => $query->where(fn ($people) => $people->whereNull('user_id')->orWhereHas('user', fn ($users) => $users->where('role', '!=', UserRole::Admin))),
+                fn ($query) => $query->whereHas('user', fn ($users) => $users->where('role', '!=', UserRole::Admin)),
+            )
             ->with('user.program.college')
             ->when($college === self::NO_COLLEGE, fn ($query) => $query->whereHas('user', fn ($users) => $users->where(
                 fn ($noCollege) => $noCollege->whereNull('program_code')->orWhereHas('program', fn ($programs) => $programs->whereNull('college_id')),
@@ -120,9 +126,9 @@ class SafetyCheckSummary
 
         return [
             'id' => $check->id,
-            'name' => $check->user->full_name,
-            'role' => $check->user->role->label(),
-            'college' => $check->user->program?->college?->name,
+            'name' => $check->displayName(),
+            'role' => $check->roleLabel(),
+            'college' => $check->collegeName(),
             'note' => $check->note,
             'status' => $status->value,
             'status_label' => $status->label(),
@@ -136,6 +142,20 @@ class SafetyCheckSummary
             'responding_at' => $check->responding_at?->toIso8601String(),
             'helped_by_name' => $check->helper?->full_name,
             'helped_at' => $check->helped_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array{safe: int, need_help: int}
+     */
+    private function guestCounts(Alert $alert): array
+    {
+        $counts = SafetyCheck::query()->where('alert_id', $alert->id)->whereNull('user_id')
+            ->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return [
+            'safe' => (int) ($counts[SafetyStatus::Safe->value] ?? 0),
+            'need_help' => (int) ($counts[SafetyStatus::NeedHelp->value] ?? 0),
         ];
     }
 

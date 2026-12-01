@@ -13,7 +13,7 @@ use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * "I'm safe" during an alert: signed-in users only, one answer each, deleted 30 days after the alert ends.
+ * "I'm safe" during an alert: one answer each, deleted 30 days after the alert ends. Guests: GuestSafetyCheckTest.
  */
 class SafetyCheckTest extends TestCase
 {
@@ -46,15 +46,6 @@ class SafetyCheckTest extends TestCase
             ->post(route('alerts.safe', $alert))
             ->assertRedirect(route('student.dashboard'))
             ->assertSessionHas('status', 'Thanks. The administrators can see that you are safe.');
-    }
-
-    public function test_guests_cannot_answer(): void
-    {
-        $alert = Alert::factory()->create();
-
-        $this->post(route('alerts.safe', $alert))->assertRedirect(route('login'));
-
-        $this->assertDatabaseEmpty('safety_checks');
     }
 
     public function test_a_resolved_alert_takes_no_answers(): void

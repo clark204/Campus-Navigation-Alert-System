@@ -110,6 +110,15 @@ class CampusMap
     }
 
     /**
+     * Whether a point is clearly outside the campus (a guest's "I'm safe" from home is refused). False while the map
+     * has no campus outline, so nobody is refused because of a missing map.
+     */
+    public function isOffCampus(float $latitude, float $longitude): bool
+    {
+        return $this->campusRing() !== [] && ! $this->isNearCampus($latitude, $longitude);
+    }
+
+    /**
      * The middle of the campus outline, or null while the map has none.
      *
      * @return array{latitude: float, longitude: float}|null
