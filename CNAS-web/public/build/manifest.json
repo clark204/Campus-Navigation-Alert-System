@@ -172,7 +172,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-CbBQPtUl.css",
+    "file": "assets/app-uf2yqIdp.css",
     "name": "app",
     "names": [
       "app.css"
@@ -259,7 +259,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BvnLy5Qg.js",
+    "file": "assets/app-BtqQqeOj.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -286,9 +286,7 @@
       "resources/js/push-subscribers-live.js",
       "resources/js/panorama-map-editor.js",
       "resources/js/table-search.js",
-      "resources/js/still-preview.js",
       "resources/js/severity-picker.js",
-      "resources/js/place-photos.js",
       "resources/js/panoramas-upload.js",
       "resources/js/panoramas-replace.js",
       "resources/js/panoramas-list.js",
@@ -383,7 +381,7 @@
     ]
   },
   "resources/js/panoramas-list.js": {
-    "file": "assets/panoramas-list-6VrxQlYb.js",
+    "file": "assets/panoramas-list-B-trnS-y.js",
     "name": "panoramas-list",
     "src": "resources/js/panoramas-list.js",
     "isDynamicEntry": true,
@@ -391,8 +389,7 @@
       "_map-data-Cg9VBJqy.js",
       "_graph-X9NtR0h5.js",
       "_photo-links-ByBUKtWD.js",
-      "_panorama-viewer-CwSCeIoe.js",
-      "resources/js/still-preview.js"
+      "_panorama-viewer-CwSCeIoe.js"
     ]
   },
   "resources/js/panoramas-replace.js": {
@@ -420,19 +417,6 @@
       "_graph-X9NtR0h5.js",
       "_photo-links-ByBUKtWD.js",
       "_panorama-viewer-CwSCeIoe.js"
-    ]
-  },
-  "resources/js/place-photos.js": {
-    "file": "assets/place-photos-E1NHUFjC.js",
-    "name": "place-photos",
-    "src": "resources/js/place-photos.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_preload-helper-Cwmi1B0x.js",
-      "resources/js/still-preview.js"
-    ],
-    "dynamicImports": [
-      "node_modules/@photo-sphere-viewer/core/index.module.js"
     ]
   },
   "resources/js/push-subscribers-live.js": {
@@ -478,12 +462,6 @@
     "file": "assets/severity-picker-C0Y2v0kw.js",
     "name": "severity-picker",
     "src": "resources/js/severity-picker.js",
-    "isDynamicEntry": true
-  },
-  "resources/js/still-preview.js": {
-    "file": "assets/still-preview-IYpyJDim.js",
-    "name": "still-preview",
-    "src": "resources/js/still-preview.js",
     "isDynamicEntry": true
   },
   "resources/js/table-search.js": {
