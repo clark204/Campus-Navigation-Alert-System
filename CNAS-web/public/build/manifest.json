@@ -172,7 +172,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-uf2yqIdp.css",
+    "file": "assets/app-n33Nxmzg.css",
     "name": "app",
     "names": [
       "app.css"
@@ -259,7 +259,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BtqQqeOj.js",
+    "file": "assets/app-ZBU1oI0I.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -273,6 +273,7 @@
       "resources/js/alert-wording.js",
       "resources/js/alert-safety-live.js",
       "resources/js/alerts/help-map.js",
+      "resources/js/live-page.js",
       "resources/js/admin-badges.js",
       "resources/js/admin-search.js",
       "resources/js/toasts.js",
@@ -328,6 +329,15 @@
     "name": "email-change",
     "src": "resources/js/email-change.js",
     "isDynamicEntry": true
+  },
+  "resources/js/live-page.js": {
+    "file": "assets/live-page--d1RTGta.js",
+    "name": "live-page",
+    "src": "resources/js/live-page.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/toasts.js"
+    ]
   },
   "resources/js/main-entrance.js": {
     "file": "assets/main-entrance-BB1rWWkf.js",
