@@ -2,7 +2,8 @@
      ?status=resolved) on the left, one row per concern on the right, newest first. A row shows the sender, the
      number of messages in the conversation, the topic, the start of the message and when it came in, and opens the
      conversation (admin/concern-page). $unreadIds: concerns this admin hasn't opened yet (bold, with a dot). Times
-     are campus time: the time for today, the date for this year, the full date before. --}}
+     are campus time: the time for today, the date for this year, the full date before. Live (LiveUpdates): the
+     folders and the list update on their own, new rows highlighted. --}}
 @extends('layout.admin-layout')
 
 @php
@@ -35,7 +36,7 @@
 
         <div class="grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)]">
             {{-- Folders --}}
-            <nav aria-label="Folders" class="flex gap-2 lg:flex-col lg:gap-1">
+            <nav id="concern-folders" data-live-region aria-label="Folders" class="flex gap-2 lg:flex-col lg:gap-1">
                 @foreach ($folders as $folder => [$name, $count, $icon])
                     <a href="{{ route('admin.concerns.index', $folder === 'open' ? [] : ['status' => $folder]) }}"
                         @if ($folder === $current) aria-current="page" @endif
@@ -50,7 +51,7 @@
             </nav>
 
             {{-- The list --}}
-            <section aria-label="{{ $folders[$current][0] }} concerns" class="overflow-hidden rounded-2xl border border-border bg-surface">
+            <section id="concern-list" data-live-region data-live-toast="new concern|new concerns" aria-label="{{ $folders[$current][0] }} concerns" class="overflow-hidden rounded-2xl border border-border bg-surface">
                 <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5 text-xs text-text-muted">
                     <span>{{ $showResolved ? 'Resolved, most recently resolved first' : 'Open, newest first' }}</span>
                     @if ($concerns->total() > 0)
@@ -74,7 +75,7 @@
                                 $messages = 1 + $concern->replies_count;
                                 $when = $showResolved ? $concern->resolved_at : $concern->created_at;
                             @endphp
-                            <li>
+                            <li data-live-key="{{ $concern->id }}">
                                 <a href="{{ route('admin.concerns.show', $concern) }}"
                                     @class([
                                         'group relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3 transition hover:z-10 hover:shadow-[0_1px_3px_rgba(61,15,24,.18)] sm:grid-cols-[auto_12rem_minmax(0,1fr)_auto]',

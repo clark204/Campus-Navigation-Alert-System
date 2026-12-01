@@ -2,7 +2,8 @@
      that role's share of all accounts, and it links to the list filtered to that role. ?q= searches name, school ID
      and email on the server (people's details never go to the browser in bulk); ?trusted=1 lists who can send alerts.
      Newest accounts first, 10 per page. The search is live (resources/js/accounts.js swaps in admin/accounts-results
-     as you type); without JavaScript, Enter submits it. --}}
+     as you type); without JavaScript, Enter submits it. Live (LiveUpdates): the counts and the list (for the search,
+     filter and page shown) update on their own. --}}
 @extends('layout.admin-layout')
 @use('App\Enums\UserRole')
 
@@ -41,7 +42,7 @@
         </div>
 
         {{-- Who is on TCC NAV: the bar and its legend filter the list. --}}
-        <section aria-labelledby="people-heading" class="rounded-2xl border border-border bg-surface p-5">
+        <section id="accounts-people" data-live-region aria-labelledby="people-heading" class="rounded-2xl border border-border bg-surface p-5">
             <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                 <h2 id="people-heading" class="flex items-baseline gap-2">
                     <span class="text-3xl font-semibold tracking-tight text-primary tabular-nums">{{ number_format($total) }}</span>
@@ -129,7 +130,7 @@
                 </form>
             </div>
 
-            <div id="accounts-results" data-accounts-results aria-live="polite" class="transition-opacity aria-busy:opacity-60">
+            <div id="accounts-results" data-accounts-results data-live-region data-live-toast="new account|new accounts" aria-live="polite" class="transition-opacity aria-busy:opacity-60">
                 @include('admin.accounts-results')
             </div>
         </section>

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendConcernReplyPush;
 use App\Mail\ConcernReplyMail;
 use App\Models\Concern;
 use App\Models\User;
@@ -93,6 +94,10 @@ class ConcernInbox
 
         Mail::to($concern->email)->queue(new ConcernReplyMail($reply));
         $concern->user?->notify(new ConcernReplied($reply));
+        if ($concern->user) {
+            // And on their phone, when they have the app (SendConcernReplyPush).
+            SendConcernReplyPush::dispatch($reply);
+        }
         $this->markHandled($concern);
 
         return $concern->user

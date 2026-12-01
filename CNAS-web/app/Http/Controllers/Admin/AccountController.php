@@ -13,9 +13,11 @@ use App\Models\Alert;
 use App\Models\Program;
 use App\Models\User;
 use App\Services\AccountAdministration;
+use App\Services\LiveUpdates;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
@@ -33,11 +35,22 @@ class AccountController extends Controller
 
     public function __construct(private AccountAdministration $accounts) {}
 
-    public function index(Request $request): View
+    /**
+     * Live (LiveUpdates): new sign-ups, changes to accounts and the online count, for the filters and page shown.
+     */
+    public function index(Request $request, LiveUpdates $live): View|Response
     {
         $role = UserRole::tryFrom((string) $request->query('role'));
         $trustedOnly = $request->boolean('trusted');
         $search = trim((string) $request->query('q'));
+
+        // Before the list query, so an unchanged poll costs one small query. The live search (RESULTS_HEADER) isn't live.
+        if (! $request->hasHeader(self::RESULTS_HEADER)) {
+            $unchanged = $live->watch($request, [...LiveUpdates::table(User::query()), LiveUpdates::aggregate(User::query()->online(), 'count(*)')]);
+            if ($unchanged) {
+                return $unchanged;
+            }
+        }
 
         $accounts = self::listQuery($role, $trustedOnly, $search)
             ->paginate(self::PER_PAGE)

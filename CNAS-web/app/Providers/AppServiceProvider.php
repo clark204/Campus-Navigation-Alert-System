@@ -12,6 +12,7 @@ use App\Models\Room;
 use App\Models\SafetyCheck;
 use App\Services\ContactDetails;
 use App\Services\EmailCodes;
+use App\Services\LiveUpdates;
 use App\Services\MobileApp;
 use App\Services\PasswordRecovery;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -67,7 +68,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One per request: a live page's controller sets the version the bell's composer then prints (LiveUpdates).
+        $this->app->scoped(LiveUpdates::class);
     }
 
     /**
@@ -142,11 +144,15 @@ class AppServiceProvider extends ServiceProvider
         // The notification bell in the top bar (admin and portals): the unread count and the newest few.
         View::composer('partials.notification-bell', function (ViewInstance $view) {
             $user = request()->user();
+            $live = app(LiveUpdates::class);
 
             $view->with([
                 'user' => $user,
                 'unreadCount' => $user->unreadNotifications()->count(),
                 'notifications' => $user->notifications()->limit(self::BELL_NOTIFICATIONS)->get(),
+                // The page polls (live-page.js): a live page asks its own URL, any other page only the bell.
+                'liveVersion' => $live->version($user),
+                'liveUrl' => $live->watching() ? null : route('notifications.live'),
             ]);
         });
 

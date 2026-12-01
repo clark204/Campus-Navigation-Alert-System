@@ -30,6 +30,9 @@ class WebCron
     /** queue:work --timeout: a bit less than QUEUE_MAX_SECONDS. */
     public const JOB_TIMEOUT_SECONDS = 18;
 
+    /** How much memory the queue worker may add to this process before it stops (megabytes). */
+    public const QUEUE_MEMORY_ROOM_MB = 96;
+
     /** set_time_limit for one call: the due tasks plus QUEUE_MAX_SECONDS, with room to spare. */
     public const TIME_LIMIT_SECONDS = 50;
 
@@ -131,6 +134,9 @@ class WebCron
                     '--max-time' => $seconds,
                     '--timeout' => max(1, min(self::JOB_TIMEOUT_SECONDS, $seconds - 2)),
                     '--tries' => 3,
+                    // The worker runs inside this process and stops once the whole process is past --memory (128 MB by
+                    // default), so it gets room above what the process already uses rather than a fixed total.
+                    '--memory' => self::queueMemoryMegabytes(),
                 ]);
             }
 
@@ -142,6 +148,12 @@ class WebCron
                 set_time_limit($timeLimit);
             }
         }
+    }
+
+    /** queue:work --memory for the in-process worker: what this process already uses plus QUEUE_MEMORY_ROOM_MB. */
+    public static function queueMemoryMegabytes(): int
+    {
+        return max(128, (int) ceil(memory_get_usage(true) / 1024 / 1024) + self::QUEUE_MEMORY_ROOM_MB);
     }
 
     private function token(): string

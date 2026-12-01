@@ -1,6 +1,6 @@
 {{-- One person in the Accounts list: the whole row opens their account page. Needs $account (User with
      program.college) and $joined (formats the join date). --}}
-<li>
+<li data-live-key="{{ $account->id }}">
     <a href="{{ route('admin.accounts.show', $account) }}"
         class="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3.5 transition hover:bg-bg-light hover:shadow-[inset_3px_0_0_var(--color-secondary)] focus-visible:bg-bg-light focus-visible:shadow-[inset_3px_0_0_var(--color-secondary)] focus-visible:outline-none md:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_7rem_auto]">
         @include('admin.account-avatar', ['account' => $account])

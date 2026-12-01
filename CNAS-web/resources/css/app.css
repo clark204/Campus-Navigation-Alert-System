@@ -261,6 +261,21 @@
     to { transform: scaleX(0); }
 }
 
+/* Live updates (resources/js/live-page.js): a row that just arrived glows gold, then fades back. Without motion it
+   keeps a plain tint for the same few seconds (the class is removed after HIGHLIGHT_MS). */
+@keyframes live-new {
+    from { background-color: color-mix(in srgb, var(--color-secondary) 35%, transparent); }
+    to { background-color: transparent; }
+}
+
+.live-new {
+    animation: live-new 4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-new { animation: none; background-color: color-mix(in srgb, var(--color-secondary) 20%, transparent); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
     .header-cta:hover, .header-cta:active, .header-button:active { transform: none; }
