@@ -131,7 +131,7 @@ class SystemStatus
             $name,
             false,
             $link === false
-                ? 'public/storage is missing, so building photos and 360° photos don’t load.'
+                ? 'public/storage is missing, so 360° photos don’t load.'
                 : 'public/storage is a folder of its own, not a link to storage/app/public, so new photos don’t show.',
             'Run “php artisan storage:link” (remove a public/storage folder first). If the host blocks symlink(), ask Repohive to allow it.',
         );

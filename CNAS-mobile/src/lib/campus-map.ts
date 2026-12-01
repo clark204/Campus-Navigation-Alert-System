@@ -7,7 +7,7 @@ import { readJson, writeJson } from './storage';
 import type { Alert } from './types';
 
 // GET /api/map (CNAS-web app/Services/CampusMap.php): what the app draws (building outlines and paths) plus what the
-// navigation engine needs (`nav`: the GeoJSON sections as the web's /navigate gets them, without building photos), plus
+// navigation engine needs (`nav`: the GeoJSON sections as the web's /navigate gets them), plus
 // the 360° photo points (`photos`) for street view.
 // Kept in AsyncStorage with its ETag, so the map shows offline and is only downloaded again when it changed (304).
 
@@ -111,7 +111,8 @@ function photosFrom(section: any): PhotoPoint[] {
   }));
 }
 
-// Building photos are left out: navigation doesn't use them, and they would only make the saved copy bigger.
+// Older servers also sent `photos` on buildings and rooms (removed 2026-12-01). Dropped here so the saved copy stays
+// small whichever server answers; newer servers don't send them.
 const collection = (section: any): FeatureCollection => ({
   type: 'FeatureCollection',
   features: (section?.features ?? []).map(({ type, geometry, properties: { photos, ...properties } }: any) => ({ type, geometry, properties })),

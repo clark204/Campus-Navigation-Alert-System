@@ -1,6 +1,5 @@
 // Hover previews for photo thumbnails: hovering (or focusing) an element with data-still shows a larger still of it
-// on the page, not inside the table, so a scrolling table box cannot clip it. Used by the 360° photos list, the
-// buildings list and the photo editors on the building and room pages.
+// on the page, not inside the table, so a scrolling table box cannot clip it. Used by the 360° photos list.
 import { previewPlacement } from './panorama-preview-position.js';
 
 export function initStillPreview(section) {

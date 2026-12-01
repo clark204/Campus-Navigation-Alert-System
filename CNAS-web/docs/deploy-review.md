@@ -79,7 +79,7 @@ Status: **Fixed** (with the date), **Open**, or **Accepted** (a decision, docume
 | 13 | Rate limits | Login is limited per login + IP only. | Open: add a per-IP cap (about 30 a minute). |
 | 14 | Map cache | Same before-commit pattern as #2 for `/api/map`. | **Fixed 2026-11-28** (`CampusMap::forgetPayload` uses `DB::afterCommit`). |
 | 15 | Push | `SendAlertPush` (browsers) sends every subscription in one job with 3 tries, so a retry re-sends to all. | Partly fixed: phone push is one job per 100 tokens since 2026-11-22. Browsers still one job. Run the worker with `--timeout=120`, `DB_QUEUE_RETRY_AFTER=180` (both in the checklist). |
-| 16 | Uploads | Normal photos have no pixel limit (360° photos do). | Open: `dimensions:max_width=8000,max_height=8000` on `StorePlacePhotosRequest`. Admin only. |
+| 16 | Uploads | Normal photos had no pixel limit (360° photos do). | **Gone 2026-12-01** (building and room photos were removed). |
 | 17 | Uploads | The public COR parser has no decode memory limit. | Open: `$config->setDecodeMemoryLimit(...)` in `CorExtractor`. Rate limited. |
 | 18 | Validation | Registration uses `email`, the rest `email:rfc,strict`. | Open. |
 | 19 | Content | Fallback contact details are a personal Gmail and `+63 900-000-000`. | Open: fill Contact details right after deploy (checklist 4.2). |
@@ -163,7 +163,6 @@ makes it acceptable changes.
 | 9 | maplibre-gl ≤ 6.4.0 has an XSS in `DOM.sanitize()`. | CNAS never calls it (no MapLibre popups, no `setHTML`), so it can't be triggered; it goes away with the planned maplibre-gl 6 upgrade, a breaking major that needs its own testing. |
 | 13 | Sign-in is limited per account + IP, not per IP alone. | Each account still gets 5 tries a minute; a per-IP cap would lock out the whole campus Wi-Fi at once. |
 | 15 | Browser push is one job, so a retry re-sends to every browser. | A rare partial failure means some browsers get the alert twice, never zero times; phone push is already batched. |
-| 16 | Normal photos have no pixel limit. | Only the admin uploads them; the worst case is that one upload fails. |
 | 17 | The public COR parser has no decode memory limit. | Uploads are 5 MB at most and rate limited per student and per IP; the worst case is a 500 for that one request. |
 | 18 | Registration takes `email`, not `email:rfc,strict`. | It only lets a few odd but deliverable addresses through, and the address must still receive the code. |
 | 19 | The footer shows fallback contact details until the admin saves real ones. | The admin fills them in during the smoke test (checklist 4.2), before anyone is told about the site. |

@@ -162,27 +162,20 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->prefix('admin')->name('ad
         Route::get('/export', 'export')->name('export');
         Route::post('/import', 'import')->name('import');
     });
-    // Buildings and rooms: their names and photos are edited here. Shapes, floors and positions come from the other app.
-    // Photos are nested under their place, so {photo} must belong to that building or room (scopeBindings).
-    Route::controller(BuildingController::class)->prefix('buildings')->name('buildings.')->scopeBindings()->group(function () {
+    // Buildings and rooms: their names are edited here. Shapes, floors and positions come from the other app.
+    Route::controller(BuildingController::class)->prefix('buildings')->name('buildings.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/{building}/edit', 'edit')->name('edit');
         // Its QR code (main entrance, or a door picked there), to print or save as a PNG.
         Route::get('/{building}/qr', [QrCodeController::class, 'building'])->name('qr');
         Route::put('/{building}', 'update')->name('update');
-        Route::post('/{building}/photos', 'storePhotos')->name('photos.store');
-        Route::patch('/{building}/photos/{photo}/move', 'movePhoto')->name('photos.move');
-        Route::delete('/{building}/photos/{photo}', 'destroyPhoto')->name('photos.destroy');
     });
-    Route::controller(RoomController::class)->prefix('rooms')->name('rooms.')->scopeBindings()->group(function () {
+    Route::controller(RoomController::class)->prefix('rooms')->name('rooms.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/{room}/edit', 'edit')->name('edit');
         // Its QR code (/navigate?from=<room>), to print or save as a PNG.
         Route::get('/{room}/qr', [QrCodeController::class, 'room'])->name('qr');
         Route::put('/{room}', 'update')->name('update');
-        Route::post('/{room}/photos', 'storePhotos')->name('photos.store');
-        Route::patch('/{room}/photos/{photo}/move', 'movePhoto')->name('photos.move');
-        Route::delete('/{room}/photos/{photo}', 'destroyPhoto')->name('photos.destroy');
     });
 
     // 360° photo points ({panorama} = pn3). The list holds the upload form's one-time key, so it is never shown from

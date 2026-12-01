@@ -138,9 +138,9 @@ What each one adds (none adds demo or test data, and each is safe to run again):
 ```
 php artisan storage:link
 ```
-If it fails ("symlink() has been disabled"), ask Repohive to allow it: building photos and 360° photos are served
+If it fails ("symlink() has been disabled"), ask Repohive to allow it: 360° photos are served
 from `public/storage`. The photos themselves are not in git: to keep the ones from your PC, upload your local
-`CNAS-web/storage/app/public/place-photos` and `…/panoramas` folders into the same place on the server (file manager).
+`CNAS-web/storage/app/public/panoramas` folder into the same place on the server (file manager).
 
 Sharper 360° photos (8192 HD copies, see docs/navigation.md "Sharp copies"): after `migrate`, run
 ```

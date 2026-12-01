@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Str;
 
 /**
@@ -82,15 +81,5 @@ class Building extends Model
     public function stairs(): HasMany
     {
         return $this->hasMany(Stair::class);
-    }
-
-    /**
-     * The photos of this place in order: the first is the cover.
-     *
-     * @return MorphMany<PlacePhoto, $this>
-     */
-    public function photos(): MorphMany
-    {
-        return $this->morphMany(PlacePhoto::class, 'place')->orderBy('position')->orderBy('id');
     }
 }

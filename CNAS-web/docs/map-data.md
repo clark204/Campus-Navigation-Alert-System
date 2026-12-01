@@ -9,9 +9,8 @@ Read this before touching buildings, paths, stairs, rooms, or the map export and
 - Names are edited here, on Admin > Buildings (name, landmark name) and Admin > Rooms (name). An import keeps the names and landmark names of codes already on the map. New codes take the file's names.
 - Name limits (2026-11-29): building and room names 60 characters (`Building::NAME_MAX`, `Room::NAME_MAX`), landmark names 40 (`Building::LANDMARK_MAX`, spoken inside a direction). The edit forms show a live "12/60" counter (`partials/char-counter`, `char-counter.js`). Names saved before the limits still show, cut with "…" and the full name in a `title` tooltip, and must be shortened before the next save. An import does not check these limits.
 - Paged lists: every server-paged list uses `resources/views/pagination/pages.blade.php` (set as the default in AppServiceProvider). Laravel's own Tailwind view is in vendor/, which Tailwind 4 doesn't scan, so its buttons came out as empty boxes. Buildings and Rooms page in JS (`table-search.js`) and draw the same buttons. `resources/views/vendor/pagination/tailwind` and `simple-tailwind` include the same view, so a list that asks for Laravel's view by name gets ours too (the live CSS is built without vendor/: docs/deploy-checklist.md 5a).
-- Photos: `place_photos` (morphs to a building or room; the first by position is the cover, up to 6 per place). A normal photo is JPEG, PNG or WebP up to 8 MB, turned upright from its EXIF orientation, with a web copy (long side 1600 px) and a thumbnail (480 px). A 360 photo follows the walkway 360° rules (`PanoramaImages`) and gets its copies at 4096 and 640 px. Copies are re-encoded by GD, so they carry no EXIF (no GPS). Deleting a photo deletes its files.
+- No building or room photos (removed 2026-12-01; the 360° photo points in navigation.md stay). The migration `drop_place_photos_table` drops the old `place_photos` table and deletes `storage/app/public/place-photos`. Old `campus.geojson` files that still carry `photos` import fine: the importer keeps only the properties it knows.
 - The Buildings and Rooms lists search as you type and show 10 per page. Every row is in the page, so the search and paging run in the browser (`table-search.js`) with no request. The building chips on Rooms are page links (`?building=`).
-- Photos are served in `/api/map` (each building and room feature has `photos`: kind, image, thumb, width, height). They are not in `campus.geojson` and not on /navigate yet.
 - 360° photos are not in `campus.geojson`; they have their own upload and import.
 - Route calculation stays on the client (the browser, and the mobile app with the same modules). The server only stores and serves the map.
 - Scope agreed with the instructor: focus on the IT department. Rooms have an `is_it` flag.
@@ -28,21 +27,20 @@ Read this before touching buildings, paths, stairs, rooms, or the map export and
 - `paths`: code, name, type (walkway, gate), floor (default 1), landmark_name, line (json)
 - `stairs`: code, name, building_id, floors, center lat/lng, outline (json)
 - `rooms`: code, name, building_id, floor, type (classroom, lab, office, cr), is_it, door, lat/lng
-- `place_photos`: kind (photo or panorama), image_path, thumb_path, width, height, position, place (morph to buildings or rooms)
 - `panoramas`: see navigation.md
 
 ## Where the code is
-- Models: `Building`, `Path`, `Stair`, `Room`, `PlacePhoto` (`photos()` on Building and Room, ordered by position)
+- Models: `Building`, `Path`, `Stair`, `Room`
 - Read side: `app/Services/CampusMap.php`, served by `GET /api/map` (`Api/MapController`, ETag cached). Front end loads it with `resources/js/map-data.js`.
 - Export and import: `app/Services/CampusMapFile.php` (campus.geojson, built from the same payload as the map), `Admin/CampusMapController` (routes `admin.map.*`), page `resources/views/admin/map-data-page.blade.php`
 - Import: `app/Services/CampusMapImporter.php`. `importCampus()` takes the sections that `CampusMapFile` splits the file into and keeps existing names; `import()` reads a folder (used by the seeder `CampusMapSeeder` and `php artisan map:import <folder>`, which keeps names unless `--overwrite`).
-- Names and photos: `Admin/BuildingController`, `Admin/RoomController` (routes `admin.buildings.*`, `admin.rooms.*`; photo routes are nested under the place), requests `UpdateBuildingRequest`, `UpdateRoomRequest`, `StorePlacePhotosRequest`, service `PlacePhotos` (add, move, EXIF), `PhotoCopies` (decode, scale, write; shared with `PanoramaImages`), views `admin/buildings-page`, `building-edit-page`, `rooms-page`, `room-edit-page` and the shared `admin/place-photos` partial, JS `place-photos.js` (file types and the 360° viewer).
+- Names: `Admin/BuildingController`, `Admin/RoomController` (routes `admin.buildings.*`, `admin.rooms.*`), requests `UpdateBuildingRequest`, `UpdateRoomRequest`, views `admin/buildings-page`, `building-edit-page`, `rooms-page`, `room-edit-page`.
 - campus.geojson is one FeatureCollection. Each feature has `properties.kind` (`building`, `path`, `room` or `stair`), so the import knows which section it belongs to. Buildings and paths carry `landmark_name`. Rooms are `entrances` in the map payload.
 - `MAX_FLOORS` (10) lives in `CampusMap`.
 - Map look: `resources/js/map-style.js`, `campus-map.js` (MapLibre GL)
 
 ## Tests
-`tests/Feature/Admin/CampusMapFileTest.php`, `BuildingTest.php`, `RoomTest.php`, `PlacePhotoTest.php`, `tests/Feature/CampusMapImporterTest.php`, `CampusMapModelsTest.php`, `MapApiTest.php`, `tests/js/map-data.test.js`, `tests/js/place-photos.test.js`
+`tests/Feature/Admin/CampusMapFileTest.php`, `BuildingTest.php`, `RoomTest.php`, `tests/Feature/CampusMapImporterTest.php`, `CampusMapModelsTest.php`, `MapApiTest.php`, `tests/js/map-data.test.js`
 
 ## Editing in JOSM
 JOSM saves `campus.geojson` differently from the export, and the import accepts both (`CampusMapFeatureReader`, `CampusMapCodes`):

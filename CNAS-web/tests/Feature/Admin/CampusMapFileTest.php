@@ -105,6 +105,25 @@ class CampusMapFileTest extends TestCase
         $this->assertSame(17, Building::count());
     }
 
+    public function test_an_old_file_with_photos_still_imports_and_the_photos_are_ignored(): void
+    {
+        $map = json_decode($this->exported(), true);
+        foreach ($map['features'] as $index => $feature) {
+            if (in_array($feature['properties']['kind'], ['building', 'room'], true)) {
+                $map['features'][$index]['properties']['photos'] = [
+                    ['kind' => 'photo', 'image' => '/storage/place-photos/b8.jpg', 'thumb' => '/storage/place-photos/b8-thumb.jpg', 'width' => 1600, 'height' => 1200],
+                ];
+            }
+        }
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.map.import'), ['file' => $this->upload(json_encode($map))])
+            ->assertRedirect(route('admin.map.index'))
+            ->assertSessionHas('status', 'Added 0, updated 0.');
+
+        $this->assertSame(17, Building::count());
+    }
+
     public function test_an_import_keeps_the_names_on_the_map_and_takes_the_other_details_from_the_file(): void
     {
         $map = json_decode($this->exported(), true);

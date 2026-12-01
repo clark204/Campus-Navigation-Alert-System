@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
 
@@ -119,15 +118,5 @@ class Room extends Model
     public function choiceLabel(): string
     {
         return $this->floor > 1 ? "{$this->name} · ".Number::ordinal($this->floor).' floor' : $this->name;
-    }
-
-    /**
-     * The photos of this place in order: the first is the cover.
-     *
-     * @return MorphMany<PlacePhoto, $this>
-     */
-    public function photos(): MorphMany
-    {
-        return $this->morphMany(PlacePhoto::class, 'place')->orderBy('position')->orderBy('id');
     }
 }

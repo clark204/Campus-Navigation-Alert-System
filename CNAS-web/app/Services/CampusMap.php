@@ -6,7 +6,6 @@ use App\Enums\BuildingType;
 use App\Models\Building;
 use App\Models\Panorama;
 use App\Models\Path;
-use App\Models\PlacePhoto;
 use App\Models\Room;
 use App\Models\Stair;
 use Illuminate\Database\Eloquent\Collection;
@@ -33,8 +32,8 @@ class CampusMap
     /** Mean earth radius in meters, for distances on campus. */
     private const EARTH_RADIUS_METERS = 6_371_000;
 
-    /** Cache key of the map payload served by GET /api/map. */
-    private const PAYLOAD_CACHE_KEY = 'campus_map.payload';
+    /** Cache key of the map payload served by GET /api/map. v2: buildings and rooms no longer carry photos. */
+    private const PAYLOAD_CACHE_KEY = 'campus_map.payload.v2';
 
     /**
      * Called whenever a building, path, stair, room or 360° photo changes (and after a map import), so the next request
@@ -42,7 +41,7 @@ class CampusMap
      */
     public static function forgetPayload(): void
     {
-        // After the commit, like Alert::forgetCurrent: photo and 360° photo changes are saved in transactions.
+        // After the commit, like Alert::forgetCurrent: 360° photo changes are saved in transactions.
         DB::afterCommit(fn () => Cache::forget(self::PAYLOAD_CACHE_KEY));
     }
 
@@ -198,7 +197,7 @@ class CampusMap
      */
     private function buildPayload(): array
     {
-        $buildings = $this->inCodeOrder(Building::query()->with('photos')->get());
+        $buildings = $this->inCodeOrder(Building::query()->get());
         $paths = $this->inCodeOrder(Path::query()->get());
         $buildingCodes = $buildings->pluck('code', 'id');
 
@@ -209,7 +208,6 @@ class CampusMap
                     'name' => $building->name,
                     'type' => $building->type->value,
                     'floors' => $building->floors,
-                    'photos' => $this->photos($building),
                 ],
                 'Polygon',
                 $building->outline,
@@ -219,7 +217,7 @@ class CampusMap
                 'LineString',
                 $path->line,
             ))),
-            'entrances' => $this->collection($this->inCodeOrder(Room::query()->with('photos')->get())->map(fn (Room $room) => $this->feature(
+            'entrances' => $this->collection($this->inCodeOrder(Room::query()->get())->map(fn (Room $room) => $this->feature(
                 [
                     'id' => $room->code,
                     'name' => $room->name,
@@ -228,7 +226,6 @@ class CampusMap
                     'type' => $room->type->value,
                     'is_it' => $room->is_it,
                     'door' => $room->door,
-                    'photos' => $this->photos($room),
                 ],
                 'Point',
                 [$room->longitude, $room->latitude],
@@ -268,25 +265,6 @@ class CampusMap
                 'paths' => $paths->whereNotNull('landmark_name')->pluck('landmark_name', 'code')->all(),
             ],
         ];
-    }
-
-    /**
-     * A place's photos in order, for the map: the first is the cover.
-     *
-     * @return list<array{kind: string, image: string, thumb: string, width: int, height: int}>
-     */
-    private function photos(Building|Room $place): array
-    {
-        return $place->photos
-            ->map(fn (PlacePhoto $photo) => [
-                'kind' => $photo->kind->value,
-                'image' => $photo->imageUrl(),
-                'thumb' => $photo->thumbUrl(),
-                'width' => $photo->width,
-                'height' => $photo->height,
-            ])
-            ->values()
-            ->all();
     }
 
     /**

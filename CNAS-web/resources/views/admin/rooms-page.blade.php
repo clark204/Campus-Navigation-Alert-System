@@ -9,7 +9,7 @@
         <header class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Rooms</h1>
-                <p class="mt-1 text-sm text-text-muted">Room names and photos. Codes, buildings, floors, types and positions come from the map file.</p>
+                <p class="mt-1 text-sm text-text-muted">Room names. Codes, buildings, floors, types and positions come from the map file.</p>
             </div>
             <p class="text-sm tabular-nums text-text-muted">{{ $total }} rooms in {{ $buildings->count() }} buildings</p>
         </header>
@@ -27,13 +27,12 @@
                 </div>
             </div>
 
-            <ul id="rooms-list" role="list" class="divide-y divide-border sm:grid sm:grid-cols-[4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_4.5rem_8.5rem_auto] sm:gap-x-5">
+            <ul id="rooms-list" role="list" class="divide-y divide-border sm:grid sm:grid-cols-[4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_4.5rem_auto] sm:gap-x-5">
                 <li class="hidden items-center gap-x-5 bg-bg-light px-5 py-2.5 text-xs font-medium text-text-muted sm:col-span-full sm:grid sm:grid-cols-subgrid" aria-hidden="true">
                     <span>Code</span>
                     <span>Room</span>
                     <span>Building</span>
                     <span>Floor</span>
-                    <span>Photos</span>
                     <span></span>
                 </li>
 
@@ -43,7 +42,7 @@
                         <div class="min-w-0 sm:hidden">
                             <p class="truncate font-semibold" title="{{ $room->name }}">{{ $room->name }}</p>
                             <p class="mt-0.5 truncate text-xs tabular-nums text-text-muted">
-                                {{ $room->code }} · {{ $room->building->name }} · {{ Number::ordinal($room->floor) }} floor · {{ $room->photos->count() }} of {{ $maxPhotos }} photos
+                                {{ $room->code }} · {{ $room->building->name }} · {{ Number::ordinal($room->floor) }} floor
                             </p>
                         </div>
 
@@ -59,10 +58,6 @@
                         <p class="hidden truncate text-sm text-text-muted sm:block">{{ $room->building->name }}</p>
 
                         <p class="hidden tabular-nums sm:block">{{ Number::ordinal($room->floor) }}</p>
-
-                        <div class="hidden sm:block">
-                            @include('admin.photo-meter', ['count' => $room->photos->count(), 'max' => $maxPhotos])
-                        </div>
 
                         <div class="flex items-center gap-2 justify-self-end">
                             {{-- Printable QR code that starts directions here (docs/navigation.md "QR codes"). --}}
