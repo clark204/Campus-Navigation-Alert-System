@@ -268,7 +268,7 @@ if (panoramaMapEditor) {
     import('./panorama-map-editor.js').then(({ initPanoramaMapEditor }) => initPanoramaMapEditor(panoramaMapEditor));
 }
 
-// Admin lists (buildings, rooms): search as you type and 10 rows per page, all in the page (table-search.js).
+// Admin lists (buildings, rooms, the assistant usage table): search as you type and 10 rows per page, all in the page (table-search.js).
 const searchableLists = document.querySelectorAll('[data-table-search-root]');
 if (searchableLists.length) {
     import('./table-search.js').then(({ initTableSearch }) => searchableLists.forEach(initTableSearch));

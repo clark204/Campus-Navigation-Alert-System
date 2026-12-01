@@ -48,7 +48,8 @@
     </dl>
 
     <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <div class="overflow-x-auto rounded-xl border border-border">
+        {{-- A week a page, in the browser (table-search.js), so the table never makes the page long. --}}
+        <div class="overflow-x-auto rounded-xl border border-border" data-table-search-root data-page-size="7">
             <table class="w-full min-w-[32rem] text-sm">
                 <caption class="sr-only">Ask TCC NAV use per day, the last {{ App\Services\Assistant\AssistantUsage::DAYS }} days</caption>
                 <thead class="bg-bg-light text-left text-xs text-text-muted">
@@ -62,7 +63,7 @@
                 </thead>
                 <tbody class="divide-y divide-border">
                     @foreach ($usage['days'] as $day)
-                        <tr @class(['text-text-muted' => $day['messages'] === 0])>
+                        <tr data-row @class(['text-text-muted' => $day['messages'] === 0])>
                             <th scope="row" class="px-4 py-2 text-left font-medium whitespace-nowrap">{{ $day['label'] }}</th>
                             <td class="px-4 py-2">
                                 <span class="flex items-center gap-2">
@@ -88,6 +89,7 @@
                     </tr>
                 </tfoot>
             </table>
+            <nav aria-label="Usage pages" data-pager hidden class="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3"></nav>
         </div>
 
         <div class="rounded-xl border border-border p-4">
