@@ -112,7 +112,7 @@ export default function ClassForm() {
       {notice ? <Notice tone="error">{notice}</Notice> : null}
 
       <Field label="Subject" value={form.subject} onChangeText={(text) => set('subject', text)} placeholder="IT 119" autoCapitalize="characters" maxLength={50} error={errors.subject} />
-      <Field label="Section (optional)" value={form.section} onChangeText={(text) => set('section', text)} placeholder="BSIT3B" autoCapitalize="characters" maxLength={30} error={errors.section} />
+      <Field label="Section (optional)" value={form.section} onChangeText={(text) => set('section', text)} placeholder="BSIT3B" autoCapitalize="characters" maxLength={60} error={errors.section} />
       <DayPicker value={form.day} onChange={(day) => set('day', day)} error={errors.day} />
       <View style={styles.times}>
         <TimePicker

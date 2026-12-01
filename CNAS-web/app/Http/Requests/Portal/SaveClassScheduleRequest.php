@@ -19,6 +19,9 @@ use Illuminate\Validation\Rule;
  */
 class SaveClassScheduleRequest extends FormRequest
 {
+    /** Longest section: a COR prints the major in it ("BSBA Human Resource Management3I"). */
+    public const SECTION_MAX = 60;
+
     public const CHOICE_TBA = 'TBA';
 
     public const CHOICE_ONLINE = 'Online';
@@ -52,7 +55,7 @@ class SaveClassScheduleRequest extends FormRequest
     {
         return [
             'subject' => ['required', 'string', 'max:50'],
-            'section' => ['nullable', 'string', 'max:30'],
+            'section' => ['nullable', 'string', 'max:'.self::SECTION_MAX],
             'day' => ['required', Rule::enum(Weekday::class)],
             'starts_at' => ['required', 'date_format:H:i'],
             'ends_at' => ['required', 'date_format:H:i', 'after:starts_at'],
@@ -71,7 +74,7 @@ class SaveClassScheduleRequest extends FormRequest
         return [
             'subject.required' => 'Enter the subject, for example IT 119.',
             'subject.max' => 'Keep the subject to 50 characters or fewer.',
-            'section.max' => 'Keep the section to 30 characters or fewer.',
+            'section.max' => 'Keep the section to '.self::SECTION_MAX.' characters or fewer.',
             'day.required' => 'Choose the day of the class.',
             'day.enum' => 'Choose the day of the class.',
             'starts_at.required' => 'Enter the time the class starts.',

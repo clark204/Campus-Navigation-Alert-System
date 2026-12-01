@@ -22,3 +22,11 @@
   - Date Enrolled is numeric: "01/07/2026" (MM/DD/YYYY)
   - Includes the registrar's name and a fuller Statement of Account
   Both layouts must parse: 9 subjects / 26 units here, program BSIT, college C01.
+- `sample-cor-bsba-smalot.txt`: a BSBA COR in the smalot format, for programs with a major (added 2026-12-01).
+  The section holds the program, the major and the year+section code glued together:
+  "PMC 302 BSBA Financial Management3I 3Mon/Wed 04:00-05:30 PM TBA", and the program line reads
+  "Program: BSBA Financial Management". Rooms have spaces: "BA Simulation", "8 - 201", "TBA".
+  The first three subjects (PMC 302, BAC 311, PMC 301) are rows from the real COR; the other six are
+  stand-ins in the same format so the totals match the real one (9 subjects / 27 units). The ID and name
+  are fake. Replace it with the real smalot text when you have it (fake ID and name) and update
+  `CorMeetingsTest::BSBA_MEETINGS`.

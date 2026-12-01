@@ -70,6 +70,17 @@ class CorExtractorTest extends TestCase
         return [
             'current layout (pdftotext)' => [CorFixture::CURRENT_LAYOUT, $current],
             'current layout (smalot, units glued to the day)' => [CorFixture::CURRENT_SMALOT, $current],
+            'program with a major (smalot)' => [CorFixture::BSBA_SMALOT, [
+                'student_id' => '20240003',
+                'name' => 'Ana Rose Villanueva M',
+                'program' => 'BSBA',
+                'program_code' => 'BSBA',
+                'academic_year' => '2026-2027',
+                'semester' => Semester::First,
+                'date_enrolled' => '2026-07-10',
+                'subjects' => 9,
+                'total_units' => 27.0,
+            ]],
             'older layout (smalot)' => [CorFixture::OLDER_SMALOT, [
                 'student_id' => '20230002',
                 'name' => 'Maria Clara Santos R',
@@ -81,6 +92,84 @@ class CorExtractorTest extends TestCase
                 'subjects' => 9,
                 'total_units' => 26.0,
             ]],
+        ];
+    }
+
+    public function test_a_program_with_a_major_keeps_the_major_apart_from_the_code(): void
+    {
+        $cor = (new CorExtractor)->parseText(CorFixture::text(CorFixture::BSBA_SMALOT));
+
+        $this->assertSame(['BSBA', 'Financial Management', 'BSBA'], [$cor->program, $cor->programMajor, $cor->programCode]);
+        $this->assertSame(
+            ['PMC 302', 'BAC 311', 'PMC 301', 'PMC 303', 'BAC 312', 'BAC 313', 'BAC 314', 'GEC 8', 'GEE 3'],
+            array_column($cor->subjects, 'course'),
+        );
+        // The section as printed, and its year and section code.
+        $this->assertSame(['BSBA Financial Management3I'], array_values(array_unique(array_column($cor->subjects, 'section'))));
+        $this->assertSame(['3I'], array_values(array_unique(array_column($cor->subjects, 'section_code'))));
+    }
+
+    public function test_a_program_without_a_major_has_none(): void
+    {
+        $this->assertNull((new CorExtractor)->parseText(CorFixture::text(CorFixture::CURRENT_SMALOT))->programMajor);
+        $this->assertNull((new CorExtractor)->parseText(CorFixture::text(CorFixture::CURRENT_LAYOUT))->programMajor);
+        // The older layout's year level is not a major.
+        $older = (new CorExtractor)->parseText(CorFixture::text(CorFixture::OLDER_SMALOT));
+        $this->assertSame(['BSIT', null], [$older->program, $older->programMajor]);
+        $this->assertSame(['BSIT 2B', '2B'], [$older->subjects[0]['section'], $older->subjects[0]['section_code']]);
+    }
+
+    /**
+     * The rows exactly as they look with the columns spaced out (the student's COR, pdftotext style).
+     */
+    public function test_spaced_rows_with_a_major_parse(): void
+    {
+        $text = "Tagoloan Community College\nStudent ID : 20240003   AY : 2026-2027 1st\nName : Ana Rose Villanueva M   Program : BSBA Financial Management\n"
+            ."       Course           Section     Unit          Day                   Time                         Room\n"
+            ."PMC 302   BSBA Financial Management3I   3   Mon/Wed   04:00-05:30 PM   TBA\n"
+            ."BAC 311   BSBA Financial Management3I   3   Mon/Wed   05:30-07:00 PM   BA Simulation\n"
+            ."PMC 301   BSBA Financial Management3I   3   Sat   10:00-01:00 PM   8 - 201\n"
+            ."Total Units : 9\n";
+
+        $cor = (new CorExtractor)->parseText($text);
+
+        $this->assertSame(['BSBA', 'Financial Management'], [$cor->program, $cor->programMajor]);
+        $this->assertSame([
+            'PMC 302 BSBA Financial Management3I mon 16:00-17:30 TBA',
+            'PMC 302 BSBA Financial Management3I wed 16:00-17:30 TBA',
+            'BAC 311 BSBA Financial Management3I mon 17:30-19:00 BA Simulation',
+            'BAC 311 BSBA Financial Management3I wed 17:30-19:00 BA Simulation',
+            'PMC 301 BSBA Financial Management3I sat 10:00-13:00 8 - 201',
+        ], array_map(fn (array $m) => "{$m['subject']} {$m['section']} {$m['day']} {$m['starts_at']}-{$m['ends_at']} {$m['room_text']}", $cor->meetings()));
+        $this->assertSame(9.0, array_sum(array_column($cor->subjects, 'units')));
+    }
+
+    /**
+     * @param  array{0: string, 1: string}  $expected  section, section code
+     */
+    #[DataProvider('sections')]
+    public function test_a_section_can_carry_a_major(string $row, array $expected): void
+    {
+        $text = "Tagoloan Community College\nProgram : BSBA\nCourse Section Unit Day\tTime\tRoom\n{$row}\nTotal Units : 3\n";
+        $subject = (new CorExtractor)->parseText($text)->subjects[0] ?? null;
+
+        $this->assertSame($expected, [$subject['section'] ?? null, $subject['section_code'] ?? null]);
+        $this->assertSame(3.0, $subject['units']);
+        $this->assertCount(1, $subject['meetings']);
+    }
+
+    /**
+     * @return array<string, array{string, array{0: string, 1: string}}>
+     */
+    public static function sections(): array
+    {
+        return [
+            'code glued to the major' => ['PMC 302 BSBA Financial Management3I 3Sat 04:00-05:30 PM TBA', ['BSBA Financial Management3I', '3I']],
+            'one-word major' => ['GEC 1 BSED English2A 3Tue 07:00-10:00 AM NEE 204', ['BSED English2A', '2A']],
+            'code after a space' => ['MM 101 BSBA Marketing Management 1B 3Fri 07:00-10:00 AM 8 - 205', ['BSBA Marketing Management 1B', '1B']],
+            'a joining word' => ['HRM 1 BSBA Human Resource and Development Management3A 3Sat 07:00-10:00 AM TBA', ['BSBA Human Resource and Development Management3A', '3A']],
+            'no major' => ['IT 120 BSIT3B 3Fri 07:00-10:00 AM Online', ['BSIT3B', '3B']],
+            'no major, older spacing' => ['IT 112 BSIT 2B 3 THU 04:00 PM 07:00 PM CompLab2', ['BSIT 2B', '2B']],
         ];
     }
 

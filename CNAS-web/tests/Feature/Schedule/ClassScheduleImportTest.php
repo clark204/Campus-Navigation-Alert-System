@@ -81,6 +81,22 @@ class ClassScheduleImportTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
+    public function test_a_cor_for_a_program_with_a_major_imports_with_its_full_section_and_rooms(): void
+    {
+        $student = User::factory()->create(['role' => UserRole::Student, 'program_code' => 'BSBA', 'school_id' => CorFixture::BSBA_STUDENT_ID]);
+
+        // A real PDF of the fixture, read by the same parser as registration (RegistrationService::acceptCor).
+        $this->import(CorFixture::upload(CorFixture::text(CorFixture::BSBA_SMALOT)), $student)
+            ->assertRedirect(route('student.schedule.index'))
+            ->assertSessionHas('status', '14 classes imported from your COR.');
+
+        $classes = $student->classSchedules()->get();
+        $this->assertSame(['BSBA Financial Management3I'], $classes->pluck('section')->unique()->values()->all());
+        $saturday = $classes->where('subject', 'PMC 301')->firstWhere('day', Weekday::Sat);
+        $this->assertSame(['10:00', '13:00', '8 - 201'], array_values($saturday->only(['starts_at', 'ends_at', 'room_text'])));
+        $this->assertSame('BA Simulation', $classes->where('subject', 'BAC 311')->first()->room_text);
+    }
+
     public function test_importing_again_replaces_only_the_cor_rows(): void
     {
         ClassSchedule::factory()->for($this->student)->fromCor()->create(['subject' => 'OLD 101']);

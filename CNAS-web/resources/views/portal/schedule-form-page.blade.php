@@ -49,7 +49,7 @@
                         <label for="section" class="mb-1.5 block text-xs font-semibold text-text-primary">
                             Section <span class="font-normal text-text-muted">(optional)</span>
                         </label>
-                        <input id="section" name="section" type="text" maxlength="30" autocomplete="off" placeholder="BSIT3B"
+                        <input id="section" name="section" type="text" maxlength="{{ \App\Http\Requests\Portal\SaveClassScheduleRequest::SECTION_MAX }}" autocomplete="off" placeholder="BSIT3B"
                             value="{{ old('section', $class?->section) }}" class="login-input text-base"
                             @error('section') aria-invalid="true" aria-describedby="section-error" @enderror>
                         @error('section') <p id="section-error" class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror

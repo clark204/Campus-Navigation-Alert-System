@@ -13,7 +13,8 @@ use Throwable;
  * Reads a TCC Certificate of Registration PDF into a ParsedCor.
  *
  * Handles both COR layouts seen so far (see tests/Fixtures/cor/README.md):
- * - current: "Course" header, section "BSIT3B", units sometimes glued to the day ("3Fri")
+ * - current: "Course" header, section "BSIT3B", units sometimes glued to the day ("3Fri"). Programs with a major
+ *   print it in the section and the program: "BSBA Financial Management3I", "Program : BSBA Financial Management".
  * - older: "Subject" header, section "BSIT 2B", extra schedule rows repeat the course
  *   without units, program "BSIT 2nd", AY "2025-2026 2nd Term", date "01/07/2026"
  *
@@ -33,10 +34,19 @@ class CorExtractor
     private const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
     /**
-     * A subject row: course ("IT 119", "IT Elec 2", "PATH FIT 4"), section ("BSIT3B" or "BSIT 2B"),
-     * then units, which may be glued to the day ("3Fri") and are absent on repeated schedule rows.
+     * A subject row: course ("IT 119", "IT Elec 2", "PATH FIT 4"), section, then units, which may be glued to the day
+     * ("3Fri") and are absent on repeated schedule rows. The section is a program code, then the major when the program
+     * has one (words, "and"/"of"/"in"/"&" allowed between them), then the year and section code, glued on or after a
+     * space: "BSIT3B", "BSIT 2B", "BSBA Financial Management3I", "BSBA Marketing Management 1B". `code` is that last
+     * part ("3I").
      */
-    private const SUBJECT_ROW = '/^(?<course>[A-Z][A-Za-z]*(?: [A-Za-z]+){0,2} \d{1,3}[A-Z]?) (?<section>[A-Z]{2,} ?\d{1,2}[A-Z]{0,2})(?: ?(?<units>\d{1,2}(?:\.\d{1,2})?)(?![\d.:]))?/';
+    private const SUBJECT_ROW = '/^(?<course>[A-Z][A-Za-z]*(?: [A-Za-z]+){0,2} \d{1,3}[A-Z]?) (?<section>[A-Z]{2,}(?: (?:[A-Z][A-Za-z&.\'-]*|and|of|in|&))*? ?(?<code>\d{1,2}[A-Z]{0,2}))(?: ?(?<units>\d{1,2}(?:\.\d{1,2})?)(?![\d.:]))?/';
+
+    /**
+     * "Program : BSBA Financial Management" (code, then the major's words) up to the subject table's header. The
+     * older layout's year level ("BSIT 2nd") is not a word, so it is left out.
+     */
+    private const PROGRAM = '/\bProgram\s*:\s*(?<code>[A-Za-z]+)(?<major>(?: (?!(?:Course|Subject) Section\b)(?:[A-Z][A-Za-z&.\'-]*|and|of|in|&))*)/';
 
     /**
      * A meeting anywhere on a line: days ("Thu", "Mon/Wed", "TTH", or glued to the units as in "3Fri"), start and
@@ -76,6 +86,7 @@ class CorExtractor
         $fullName = $this->name($first);
         [$firstName, $middleName, $lastName] = $this->splitName($fullName);
         $program = $this->program($first);
+        $major = preg_match(self::PROGRAM, $first, $programParts) === 1 ? trim($programParts['major']) : '';
         $semesterText = $this->match('/\bAY\s*:\s*\S+\s+(.{1,40}?)\s+Name\s*:/', $first);
         $totalUnits = $this->match('/\bTotal Units\s*:\s*(\d+(?:\.\d+)?)/', $first);
 
@@ -87,6 +98,7 @@ class CorExtractor
             middleName: $middleName,
             lastName: $lastName,
             program: $program,
+            programMajor: $major === '' ? null : $major,
             programCode: $this->knownProgramCode($program),
             academicYear: $this->match('/\bAY\s*:\s*(\S+)/', $first),
             semesterText: $semesterText,
@@ -144,9 +156,6 @@ class CorExtractor
     }
 
     /**
-     * The first word only: "BSIT 2nd" (older layout includes the year level) is BSIT.
-     */
-    /**
      * The program code when it is one of the programs in the database, otherwise null.
      */
     private function knownProgramCode(?string $program): ?string
@@ -154,11 +163,13 @@ class CorExtractor
         return $program !== null && Program::whereKey($program)->exists() ? $program : null;
     }
 
+    /**
+     * The program code only (the first word): "BSIT 2nd" (older layout, with the year level) is BSIT, and
+     * "BSBA Financial Management" is BSBA. The major is read separately (PROGRAM).
+     */
     private function program(string $copy): ?string
     {
-        $program = $this->match('/\bProgram\s*:\s*([A-Za-z]+)/', $copy);
-
-        return $program === null ? null : strtoupper($program);
+        return preg_match(self::PROGRAM, $copy, $parts) === 1 ? strtoupper($parts['code']) : null;
     }
 
     /**
@@ -187,7 +198,7 @@ class CorExtractor
      * its lines, so a line that has no subject to go to waits for the next subject row, and that
      * subject then takes as many lines after its row as it had before it.
      *
-     * @return list<array{course: string, section: string, units: float, meetings: list<array{day: string, starts_at: string, ends_at: string, room: string}>}>
+     * @return list<array{course: string, section: string, section_code: string, units: float, meetings: list<array{day: string, starts_at: string, ends_at: string, room: string}>}>
      */
     private function subjects(string $copy): array
     {
@@ -253,6 +264,7 @@ class CorExtractor
             $subjects[$current] = [
                 'course' => $row['course'],
                 'section' => $row['section'],
+                'section_code' => $row['code'],
                 'units' => (float) $row['units'],
                 'meetings' => [...$waiting, ...$meetings],
             ];

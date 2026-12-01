@@ -47,6 +47,11 @@ class CorValidatorTest extends TestCase
         $this->assertSame([], $this->failedChecks(CorFixture::text(CorFixture::CURRENT_SMALOT)));
     }
 
+    public function test_a_cor_for_a_program_with_a_major_passes(): void
+    {
+        $this->assertSame([], $this->failedChecks(CorFixture::text(CorFixture::BSBA_SMALOT)));
+    }
+
     public function test_the_older_layout_passes_for_its_own_term(): void
     {
         $this->assertSame([], $this->failedChecks(CorFixture::text(CorFixture::OLDER_SMALOT), $this->term('2025-2026', Semester::Second)));

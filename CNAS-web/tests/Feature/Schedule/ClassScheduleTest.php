@@ -205,6 +205,15 @@ class ClassScheduleTest extends TestCase
         $this->assertSame(0, ClassSchedule::count());
     }
 
+    public function test_a_section_with_a_major_fits_and_a_longer_one_does_not(): void
+    {
+        // As a COR prints it for a program with a major (CorExtractor::SUBJECT_ROW).
+        $this->addClass(['section' => 'BSBA Human Resource Management3I'])->assertSessionHasNoErrors();
+        $this->assertSame('BSBA Human Resource Management3I', ClassSchedule::sole()->section);
+
+        $this->addClass(['section' => str_repeat('A', 61)])->assertSessionHasErrors(['section' => 'Keep the section to 60 characters or fewer.']);
+    }
+
     public function test_the_edit_form_shows_the_class(): void
     {
         $class = ClassSchedule::factory()->for($this->student)->fromCor()->at(Weekday::Thu, '16:00', '19:00')->create(['subject' => 'IT 119']);

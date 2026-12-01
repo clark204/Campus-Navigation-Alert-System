@@ -16,10 +16,13 @@ final readonly class ParsedCor
 {
     /**
      * @param  string  $text  The first printed copy, with whitespace collapsed to single spaces.
+     * @param  ?string  $program  The program code as printed, e.g. "BSBA" (the major is apart).
+     * @param  ?string  $programMajor  The major after the code, e.g. "Financial Management"; null when there is none.
+     * @param  ?string  $programCode  $program when it is a program in the database (CorCheck::KnownProgram).
      * @param  ?string  $semesterText  The semester exactly as printed, e.g. "2nd Term".
      * @param  ?Semester  $semester  $semesterText normalised; null when it isn't recognised.
      * @param  ?string  $dateEnrolled  Y-m-d, or null when missing or not a real date.
-     * @param  list<array{course: string, section: string, units: float, meetings: list<array{day: string, starts_at: string, ends_at: string, room: string}>}>  $subjects  One entry per course. Meeting times are 24-hour "H:i"; day is an App\Enums\Weekday value.
+     * @param  list<array{course: string, section: string, section_code: string, units: float, meetings: list<array{day: string, starts_at: string, ends_at: string, room: string}>}>  $subjects  One entry per course. Meeting times are 24-hour "H:i"; day is an App\Enums\Weekday value.
      * @param  list<array{student_id: ?string, name: ?string, academic_year: ?string, program: ?string}>  $copies  Key fields of every printed copy, in order.
      */
     public function __construct(
@@ -30,6 +33,7 @@ final readonly class ParsedCor
         public ?string $middleName,
         public ?string $lastName,
         public ?string $program,
+        public ?string $programMajor,
         public ?string $programCode,
         public ?string $academicYear,
         public ?string $semesterText,
