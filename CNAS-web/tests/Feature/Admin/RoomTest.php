@@ -4,7 +4,6 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\UserRole;
 use App\Models\Building;
-use App\Models\PlacePhoto;
 use App\Models\Room;
 use App\Models\User;
 use Database\Seeders\CampusMapSeeder;
@@ -47,10 +46,8 @@ class RoomTest extends TestCase
         $this->actingAs($student)->put(route('admin.rooms.update', $this->room), ['name' => 'Hacked'])->assertForbidden();
     }
 
-    public function test_the_list_shows_each_room_with_its_building_floor_type_and_photo_count(): void
+    public function test_the_list_shows_each_room_with_its_building_floor_and_type(): void
     {
-        PlacePhoto::factory()->for($this->room, 'place')->create();
-
         $this->actingAs($this->admin())->get(route('admin.rooms.index', ['building' => $this->room->building->code]))
             ->assertOk()
             ->assertSee($this->room->name)

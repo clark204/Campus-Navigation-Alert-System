@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Arr;
 use InvalidArgumentException;
 
 /**
@@ -174,8 +173,7 @@ class CampusMapFile
     private function tagged(array $collection, string $kind, ?array $landmarks = null): array
     {
         return array_map(function (array $feature) use ($kind, $landmarks): array {
-            // Photos are not part of the file: they are managed on the building and room pages.
-            $properties = ['kind' => $kind] + Arr::except($feature['properties'], ['photos']);
+            $properties = ['kind' => $kind] + $feature['properties'];
             if ($landmarks !== null) {
                 $properties['landmark_name'] = $landmarks[$feature['properties']['id']] ?? null;
             }

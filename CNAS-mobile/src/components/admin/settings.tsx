@@ -45,7 +45,7 @@ export function SettingsTab() {
       <WebLinks
         links={[
           { title: 'Campus map data', detail: 'Import and export the map', icon: 'map', url: `${SITE_URL}/admin/map` },
-          { title: 'Buildings and rooms', detail: 'Names and photos', icon: 'home', url: `${SITE_URL}/admin/buildings` },
+          { title: 'Buildings and rooms', detail: 'Names and QR codes', icon: 'home', url: `${SITE_URL}/admin/buildings` },
           { title: '360° photos', detail: 'Photo points along the routes', icon: 'eye', url: `${SITE_URL}/admin/panoramas` },
           { title: 'QR codes', detail: 'Print a building’s or room’s code', icon: 'pin', url: `${SITE_URL}/admin/rooms` },
         ]}

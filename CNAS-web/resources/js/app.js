@@ -268,22 +268,10 @@ if (searchableLists.length) {
     import('./table-search.js').then(({ initTableSearch }) => searchableLists.forEach(initTableSearch));
 }
 
-// Admin lists with photo thumbnails (the buildings list): hovering a thumbnail shows a larger still.
-const stillLists = document.querySelectorAll('[data-still-list]');
-if (stillLists.length) {
-    import('./still-preview.js').then(({ initStillPreview }) => stillLists.forEach(initStillPreview));
-}
-
 // Admin alert forms (send and edit): the line under the level cards says what students get for the selection.
 const severityPickers = document.querySelectorAll('[data-severity-picker]');
 if (severityPickers.length) {
     import('./severity-picker.js').then(({ initSeverityPicker }) => severityPickers.forEach(initSeverityPicker));
-}
-
-// Admin building and room pages: the photo upload's file types and the 360° previews (the viewer loads when opened).
-const placePhotos = document.querySelector('[data-place-photos]');
-if (placePhotos) {
-    import('./place-photos.js').then(({ initPlacePhotos }) => initPlacePhotos(placePhotos));
 }
 
 // Admin "360° photos" list: "Upload photo" opens the upload form in a dialog (too-big check, errors, Uploading…).

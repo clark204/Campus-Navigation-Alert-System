@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Services\CampusMapImporter;
 use Database\Seeders\CampusMapSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
@@ -48,15 +47,26 @@ class MapApiTest extends TestCase
 
         foreach (['buildings' => 'buildings.geojson', 'paths' => 'paths.geojson', 'entrances' => 'entrances.geojson', 'stairs' => 'stairs.geojson'] as $key => $file) {
             $this->assertSame('FeatureCollection', $data[$key]['type']);
-            // Photos are not in the seed files; the photo tests cover them.
-            $features = collect($data[$key]['features'])
-                ->map(fn (array $feature) => [...$feature, 'properties' => Arr::except($feature['properties'], ['photos'])]);
-            $this->assertEquals($this->fileFeatures($file), $features->keyBy('properties.id')->all(), $file);
+            $this->assertEquals($this->fileFeatures($file), collect($data[$key]['features'])->keyBy('properties.id')->all(), $file);
         }
 
         $landmarks = File::json(database_path('data/maps/landmarks.json'));
         unset($landmarks['_readme']);
         $this->assertEquals($landmarks, $data['landmarks']);
+    }
+
+    public function test_buildings_and_rooms_carry_no_photo_fields(): void
+    {
+        $this->seed(CampusMapSeeder::class);
+
+        $data = $this->getJson(route('api.map'))->assertOk()->json('data');
+
+        foreach (['buildings', 'entrances'] as $key) {
+            $this->assertNotEmpty($data[$key]['features']);
+            foreach ($data[$key]['features'] as $feature) {
+                $this->assertArrayNotHasKey('photos', $feature['properties'], "{$key} {$feature['properties']['id']}");
+            }
+        }
     }
 
     public function test_features_are_listed_in_code_order(): void

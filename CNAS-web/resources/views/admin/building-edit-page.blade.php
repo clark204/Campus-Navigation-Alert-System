@@ -49,7 +49,5 @@
                 </div>
             </form>
         </section>
-
-        @include('admin.place-photos', ['place' => $building, 'routeBase' => 'admin.buildings', 'maxPhotos' => $maxPhotos])
     </div>
 @endsection

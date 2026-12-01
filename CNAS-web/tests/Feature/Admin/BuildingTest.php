@@ -4,7 +4,6 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\UserRole;
 use App\Models\Building;
-use App\Models\PlacePhoto;
 use App\Models\User;
 use Database\Seeders\CampusMapSeeder;
 use Illuminate\Database\Eloquent\Collection;
@@ -108,10 +107,6 @@ class BuildingTest extends TestCase
 
     public function test_the_list_holds_every_real_place_for_the_browser_to_search_and_page(): void
     {
-        PlacePhoto::factory()->for($this->library, 'place')->create([
-            'image_path' => 'place-photos/cover.jpg', 'thumb_path' => 'place-photos/cover-thumb.jpg',
-        ]);
-
         $this->actingAs($this->admin())->get(route('admin.buildings.index'))
             ->assertOk()
             ->assertViewHas('buildings', fn (Collection $buildings) => $buildings->count() === 16)
@@ -120,10 +115,6 @@ class BuildingTest extends TestCase
             ->assertSee('data-table-search', false)
             // Each row carries what the search matches: name, code, direction name and type.
             ->assertSee('data-search="library building b8 the library building"', false)
-            ->assertSee('src="/storage/place-photos/cover-thumb.jpg"', false)
-            // Hovering the cover shows the full photo, not the thumbnail.
-            ->assertSee('data-still="/storage/place-photos/cover.jpg"', false)
-            ->assertSee('data-still-list', false)
             ->assertSee(route('admin.buildings.edit', $this->library))
             // The campus outline is not a place.
             ->assertDontSee(route('admin.buildings.edit', Building::firstWhere('code', 'b0')));

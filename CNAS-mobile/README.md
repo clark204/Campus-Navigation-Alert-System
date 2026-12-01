@@ -114,7 +114,7 @@ Icons are built into the app, so a new icon only shows after a new development b
 
 ## Campus map
 
-`src/lib/campus-map.ts` loads `GET /api/map` and keeps the building outlines, paths and landmark names for drawing, and the buildings, paths, rooms (`entrances`), stairs and landmarks for navigation (`nav`, without photos).
+`src/lib/campus-map.ts` loads `GET /api/map` and keeps the building outlines, paths and landmark names for drawing, and the buildings, paths, rooms (`entrances`), stairs and landmarks for navigation (`nav`; a `photos` field from an older server is dropped).
 - **Cache:** saved in AsyncStorage (`cnas.map.v2`) with the response's ETag. The next load sends `If-None-Match`, so an unchanged map comes back as a 304 with no download. It is checked again at most every 5 minutes, and offline the saved copy is used.
 - **Drawing:** `components/campus-svg.tsx` draws it with react-native-svg, no tiles, in the web map's colors:
   - buildings brick red
