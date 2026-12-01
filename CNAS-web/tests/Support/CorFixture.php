@@ -22,6 +22,14 @@ final class CorFixture
     /** Older layout as smalot extracts it. AY 2025-2026 2nd Term, student 20230002, 9 subjects / 26 units. */
     public const OLDER_SMALOT = 'sample-cor-2025-2nd-term-smalot.txt';
 
+    /**
+     * A BSBA COR (program with a major): section "BSBA Financial Management3I", rooms with spaces. Student 20240003,
+     * AY 2026-2027 1st, 9 subjects / 27 units, 14 meetings.
+     */
+    public const BSBA_SMALOT = 'sample-cor-bsba-smalot.txt';
+
+    public const BSBA_STUDENT_ID = '20240003';
+
     public const STUDENT_ID = '20240001';
 
     private const HEADER = 'Tagoloan Community College';

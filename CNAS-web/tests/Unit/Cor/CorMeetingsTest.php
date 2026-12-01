@@ -56,6 +56,24 @@ class CorMeetingsTest extends TestCase
         'GEE 8 BSIT 2B wed 13:00-14:30 Online',
     ];
 
+    /** Rooms keep their spaces ("BA Simulation", "8 - 201"); "10:00-01:00 PM" is 10:00-13:00. */
+    private const BSBA_MEETINGS = [
+        'PMC 302 BSBA Financial Management3I mon 16:00-17:30 TBA',
+        'PMC 302 BSBA Financial Management3I wed 16:00-17:30 TBA',
+        'BAC 311 BSBA Financial Management3I mon 17:30-19:00 BA Simulation',
+        'BAC 311 BSBA Financial Management3I wed 17:30-19:00 BA Simulation',
+        'PMC 301 BSBA Financial Management3I sat 10:00-13:00 8 - 201',
+        'PMC 303 BSBA Financial Management3I tue 13:00-14:30 8 - 205',
+        'PMC 303 BSBA Financial Management3I thu 13:00-14:30 8 - 205',
+        'BAC 312 BSBA Financial Management3I fri 07:00-10:00 8 - 202',
+        'BAC 312 BSBA Financial Management3I wed 13:00-15:00 Online',
+        'BAC 313 BSBA Financial Management3I tue 08:30-10:00 NEE 204',
+        'BAC 313 BSBA Financial Management3I thu 08:30-10:00 NEE 204',
+        'BAC 314 BSBA Financial Management3I thu 16:00-19:00 BA Simulation',
+        'GEC 8 BSBA Financial Management3I sat 13:00-16:00 8 - 205',
+        'GEE 3 BSBA Financial Management3I fri 13:00-16:00 Online',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -86,6 +104,7 @@ class CorMeetingsTest extends TestCase
             'current layout (smalot): meetings on their own lines, or glued to the units' => [CorFixture::CURRENT_SMALOT, self::CURRENT_MEETINGS],
             'current layout (pdftotext): the subject row sits between its meeting lines' => [CorFixture::CURRENT_LAYOUT, self::CURRENT_MEETINGS],
             'older layout (smalot): repeated course rows, MW and TTH, two AM/PM' => [CorFixture::OLDER_SMALOT, self::OLDER_MEETINGS],
+            'program with a major (smalot): long section, rooms with spaces' => [CorFixture::BSBA_SMALOT, self::BSBA_MEETINGS],
         ];
     }
 
