@@ -12,12 +12,6 @@
 @section('aside.text', 'The administrator gave you a temporary password. Choose one only you know before you continue.')
 
 @section('card')
-    <span class="grid size-12 place-items-center rounded-2xl bg-secondary/15 text-secondary-hover" aria-hidden="true">
-        <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="4" y="10.5" width="16" height="10" rx="2" />
-            <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
-        </svg>
-    </span>
     <h2 class="mt-4 text-2xl font-semibold tracking-tight text-text-primary">Choose a new password</h2>
     <p class="mt-2 text-sm text-text-muted">You signed in with a temporary password from the administrator. Choose your own to continue.</p>
 

@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReplyConcernRequest;
 use App\Models\Concern;
+use App\Models\ConcernReply;
 use App\Services\ConcernInbox;
+use App\Services\LiveUpdates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
@@ -19,11 +22,18 @@ use Illuminate\View\View;
  */
 class ConcernController extends Controller
 {
-    public function __construct(private ConcernInbox $inbox) {}
+    public function __construct(private ConcernInbox $inbox, private LiveUpdates $live) {}
 
-    public function index(Request $request): View
+    /**
+     * Live (LiveUpdates): new concerns, replies and status changes from anyone, and this admin's unread (the bell).
+     */
+    public function index(Request $request): View|Response
     {
         $showResolved = $request->query('status') === 'resolved';
+        $unchanged = $this->live->watch($request, [...LiveUpdates::table(Concern::query()), ...LiveUpdates::table(ConcernReply::query(), 'id')]);
+        if ($unchanged) {
+            return $unchanged;
+        }
 
         return view('admin.concerns-page', [
             'concerns' => $this->inbox->folder($showResolved)->paginate(ConcernInbox::PER_PAGE)->withQueryString(),
@@ -42,10 +52,17 @@ class ConcernController extends Controller
         return response()->json(['count' => $this->inbox->openCount()])->header('Cache-Control', 'no-store');
     }
 
-    public function show(Request $request, Concern $concern): View
+    /**
+     * Live (LiveUpdates): replies from other admins and status changes show without a reload; the reply box is kept.
+     */
+    public function show(Request $request, Concern $concern): View|Response
     {
-        $concern->load(['user', 'replies.author']);
         $this->inbox->markOpened($request->user(), $concern);
+        $unchanged = $this->live->watch($request, [...LiveUpdates::table(Concern::query()->whereKey($concern->id)), ...LiveUpdates::table($concern->replies(), 'id')]);
+        if ($unchanged) {
+            return $unchanged;
+        }
+        $concern->load(['user', 'replies.author']);
 
         return view('admin.concern-page', [
             'concern' => $concern,

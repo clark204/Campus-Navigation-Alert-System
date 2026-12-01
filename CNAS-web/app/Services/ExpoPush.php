@@ -6,11 +6,13 @@ use App\Enums\AlertResolution;
 use App\Enums\AlertSeverity;
 use App\Jobs\CheckExpoPushReceipts;
 use App\Models\Alert;
+use App\Models\ConcernReply;
 use App\Models\DevicePushToken;
 use App\Models\SafetyCheck;
 use App\Notifications\AlertPushNotification;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -45,6 +47,9 @@ class ExpoPush
 
     /** Reports for admins (a new concern, "I need help"): default sound, high importance. */
     public const CHANNEL_ADMIN = 'admin_reports';
+
+    /** The administrator's replies to someone's concern: default sound (app 1.0.7 and later have it). */
+    public const CHANNEL_MESSAGES = 'messages';
 
     /** When Expo recommends checking receipts. */
     public const RECEIPT_DELAY_MINUTES = 15;
@@ -108,6 +113,28 @@ class ExpoPush
             'sound' => 'chime.wav',
             'tag' => "cnas-help-update-{$check->id}",
             'collapseId' => "cnas-help-update-{$check->id}",
+            'ttl' => self::TIME_TO_LIVE,
+        ];
+    }
+
+    /**
+     * "The administrator replied to your message" for the sender's phone, with the start of the reply (the bell's
+     * wording, ConcernReplied). Opens Help & contact at that message. One per concern on the phone (tag).
+     *
+     * @return array<string, mixed>
+     */
+    public function concernReplyMessage(string $to, ConcernReply $reply): array
+    {
+        return [
+            'to' => $to,
+            'title' => 'The administrator replied to your message',
+            'body' => Str::limit($reply->message, 140),
+            'data' => ['screen' => 'help', 'concern_id' => $reply->concern_id],
+            'priority' => 'high',
+            'channelId' => self::CHANNEL_MESSAGES,
+            'sound' => 'default',
+            'tag' => "cnas-concern-reply-{$reply->concern_id}",
+            'collapseId' => "cnas-concern-reply-{$reply->concern_id}",
             'ttl' => self::TIME_TO_LIVE,
         ];
     }

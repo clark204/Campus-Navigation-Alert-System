@@ -2,7 +2,8 @@
      the subject, the sender's message, the administrator's replies in order, and the reply box at the bottom ("Mark as
      resolved" ticked by default; errors in the bag reply{id}). The reply is emailed to the concern's email and, when the
      sender has an account, shows in their portal (bell and Help & contact). Opening it marks it read. $backUrl: the
-     folder it is in. Times are campus time. --}}
+     folder it is in. Times are campus time. Live (LiveUpdates): the toolbar and the thread update on their own (another
+     admin's reply, resolving); the reply box is never swapped, so a reply being written is kept. --}}
 @extends('layout.admin-layout')
 
 @php
@@ -22,7 +23,7 @@
 @section('content.admin')
     <div class="flex flex-col gap-4">
         {{-- Toolbar --}}
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="concern-toolbar" data-live-region class="flex flex-wrap items-center justify-between gap-2">
             <a href="{{ $backUrl }}" class="{{ $iconButton }} -ml-3 text-text-primary hover:bg-black/5">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
                 Back to {{ $concern->isResolved() ? 'Resolved' : 'Open' }}
@@ -49,7 +50,7 @@
             </div>
         </div>
 
-        <article aria-labelledby="concern-subject" class="overflow-hidden rounded-2xl border border-border bg-surface">
+        <article id="concern-thread" data-live-region data-live-toast="new reply|new replies" aria-labelledby="concern-subject" class="overflow-hidden rounded-2xl border border-border bg-surface">
             {{-- Subject --}}
             <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-4 sm:px-6">
                 <h1 id="concern-subject" class="text-xl font-semibold tracking-tight text-text-primary sm:text-2xl">{{ $concern->topic->label() }}</h1>
@@ -88,7 +89,7 @@
                 {{-- Replies --}}
                 @foreach ($concern->replies as $reply)
                     @php($byMe = $reply->author?->is(auth()->user()))
-                    <li class="flex gap-3 bg-bg-light/50 px-5 py-5 sm:gap-4 sm:px-6">
+                    <li data-live-key="{{ $reply->id }}" class="flex gap-3 bg-bg-light/50 px-5 py-5 sm:gap-4 sm:px-6">
                         @include('admin.concern-avatar', ['user' => $reply->author, 'email' => 'A', 'size' => 'md', 'admin' => true])
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">

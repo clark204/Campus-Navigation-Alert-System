@@ -72,7 +72,7 @@ All screenshots use made-up demo people and data.
   status.
 - Web only:
   - campus map import and export (`campus.geojson`, edited in a GIS app)
-  - building and room names and photos
+  - building and room names
   - 360° photos
   - printable QR codes for rooms and buildings
   - search across the admin console

@@ -2,12 +2,15 @@
 
 use App\Http\Controllers\CronController;
 use App\Http\Controllers\PanoramaDataController;
+use App\Http\Middleware\StartSessionUnlessPolling;
+use App\Http\Middleware\ThrottleLivePolls;
 use App\Http\Middleware\TrackLastSeen;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -34,6 +37,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // "Active now" on the admin dashboard: signed-in web and app requests update users.last_seen_at.
         $middleware->web(append: [TrackLastSeen::class]);
+
+        // Live pages poll every 15 s (App\Services\LiveUpdates): a poll never saves the session or sends its cookie,
+        // so an open tab doesn't keep a session alive, and polls have their own rate limit.
+        $middleware->web(append: [ThrottleLivePolls::class], replace: [StartSession::class => StartSessionUnlessPolling::class]);
         $middleware->api(append: [TrackLastSeen::class]);
 
         // Signed-in users who open a guest page (landing, login, register, forgot password) go to their role's home,

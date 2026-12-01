@@ -9,15 +9,21 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicTerm;
 use App\Models\Alert;
 use App\Models\Building;
+use App\Models\Concern;
+use App\Models\DevicePushToken;
 use App\Models\LoginActivity;
 use App\Models\Path;
 use App\Models\Room;
+use App\Models\SafetyCheck;
 use App\Models\Stair;
 use App\Models\User;
 use App\Services\AdminAnalytics;
+use App\Services\LiveUpdates;
 use App\Services\SystemStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -30,8 +36,28 @@ class DashboardController extends Controller
 
     private const RECENT_SIGN_UPS = 5;
 
-    public function __invoke(Request $request, AdminAnalytics $analytics, SystemStatus $status): View
+    /**
+     * Live (LiveUpdates): the numbers and lists follow accounts, sign-ins, concerns, alerts and their answers, push
+     * reach, places and who is online. The campus map card is not watched (it only changes with a map import).
+     */
+    public function __invoke(Request $request, AdminAnalytics $analytics, SystemStatus $status, LiveUpdates $live): View|Response
     {
+        $unchanged = $live->watch($request, [
+            ...LiveUpdates::table(User::query()),
+            LiveUpdates::aggregate(User::query()->online(), 'count(*)'),
+            LiveUpdates::aggregate(LoginActivity::query(), 'max(id)'),
+            ...LiveUpdates::table(Concern::query()),
+            ...LiveUpdates::table(Alert::query()),
+            ...LiveUpdates::table(SafetyCheck::query(), 'responded_at'),
+            LiveUpdates::aggregate(DevicePushToken::query(), 'count(*)'),
+            LiveUpdates::aggregate(DB::table('push_subscriptions'), 'count(*)'),
+            ...LiveUpdates::table(DB::table('recent_places'), 'used_at'),
+            ...LiveUpdates::table(DB::table('saved_places'), 'id'),
+        ]);
+        if ($unchanged) {
+            return $unchanged;
+        }
+
         // Filters for "User activity". Unknown roles are ignored rather than rejected: it's only a filter.
         $role = UserRole::tryFrom((string) $request->query('role'));
         $search = Str::limit(trim((string) $request->query('q')), 100, '');

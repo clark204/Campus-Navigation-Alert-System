@@ -125,7 +125,8 @@
         </div>
 
         {{-- Headline tiles. Each change is against the period before, in words as well as the arrow. --}}
-        <section aria-label="Headline numbers" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {{-- Live (LiveUpdates): the numbers, charts and lists below update on their own; the filters are kept. --}}
+        <section id="dash-headline" data-live-region aria-label="Headline numbers" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div class="{{ $card }} p-5">
                 <h2 class="{{ $tileLabel }}">Accounts</h2>
                 <p class="mt-2 flex items-baseline gap-2">
@@ -196,7 +197,7 @@
         <div class="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             {{-- Sign-ins per day: stacked columns (website below, app on top), a 2px gap between the parts. Hover or
                  focus a day for its numbers; the table below has them all. --}}
-            <section aria-labelledby="sign-ins-heading" class="{{ $card }} p-5" data-chart="sign-ins">
+            <section id="dash-sign-ins" data-live-region aria-labelledby="sign-ins-heading" class="{{ $card }} p-5" data-chart="sign-ins">
                 <div class="flex flex-wrap items-baseline justify-between gap-3">
                     <h2 id="sign-ins-heading" class="font-semibold">Sign-ins, last 14 days</h2>
                     <ul class="flex gap-4 text-xs text-text-muted" aria-label="Legend">
@@ -251,7 +252,7 @@
             </section>
 
             {{-- Accounts by role and students by college: ranked bars, one hue, the value at the tip. --}}
-            <section aria-labelledby="accounts-heading" class="{{ $card }} p-5">
+            <section id="dash-accounts" data-live-region aria-labelledby="accounts-heading" class="{{ $card }} p-5">
                 <h2 id="accounts-heading" class="font-semibold">Accounts</h2>
                 <ul class="mt-4 flex flex-col gap-3">
                     @foreach ($roleRows as $row)
@@ -287,7 +288,7 @@
 
         <div class="grid gap-6 lg:grid-cols-3">
             {{-- Concerns of the last 30 days by topic. --}}
-            <section aria-labelledby="topics-heading" class="{{ $card }} p-5">
+            <section id="dash-topics" data-live-region aria-labelledby="topics-heading" class="{{ $card }} p-5">
                 <div class="flex items-baseline justify-between gap-3">
                     <h2 id="topics-heading" class="font-semibold">Concerns by topic</h2>
                     <p class="text-xs text-text-muted">Last 30 days</p>
@@ -312,7 +313,7 @@
             </section>
 
             {{-- How many answered the last emergency (I'm safe or I need help), out of every account except admins. --}}
-            <section aria-labelledby="readiness-heading" class="{{ $card }} p-5">
+            <section id="dash-readiness" data-live-region aria-labelledby="readiness-heading" class="{{ $card }} p-5">
                 <div class="flex items-baseline justify-between gap-3">
                     <h2 id="readiness-heading" class="font-semibold">Last emergency</h2>
                     <a href="{{ route('admin.alerts.index') }}" class="text-xs font-semibold text-primary underline decoration-secondary/60 underline-offset-4 hover:decoration-primary">Alerts</a>
@@ -341,7 +342,7 @@
             </section>
 
             {{-- The rooms people start directions to, and save. --}}
-            <section aria-labelledby="places-heading" class="{{ $card }} p-5">
+            <section id="dash-places" data-live-region aria-labelledby="places-heading" class="{{ $card }} p-5">
                 <h2 id="places-heading" class="font-semibold">Where people go</h2>
                 @if ($places['started'] === [])
                     <p class="mt-4 text-sm text-text-muted">No one has started directions to a room yet.</p>
@@ -394,7 +395,7 @@
                 </dl>
             </section>
 
-            <section aria-labelledby="signups-heading" class="{{ $card }} p-5">
+            <section id="dash-signups" data-live-region data-live-toast="new account|new accounts" aria-labelledby="signups-heading" class="{{ $card }} p-5">
                 <div class="flex items-baseline justify-between gap-4">
                     <h2 id="signups-heading" class="font-semibold">Recent sign-ups</h2>
                     <a href="{{ route('admin.accounts.index') }}" class="text-sm font-semibold text-primary underline decoration-secondary/60 underline-offset-4 transition hover:decoration-primary">
@@ -407,7 +408,7 @@
                 @else
                     <ul class="mt-2 divide-y divide-border">
                         @foreach ($recentSignUps as $newAccount)
-                            <li class="flex items-center justify-between gap-3 py-2.5">
+                            <li data-live-key="{{ $newAccount->id }}" class="flex items-center justify-between gap-3 py-2.5">
                                 <div class="min-w-0">
                                     <p class="truncate text-sm font-semibold" title="{{ $newAccount->full_name }}">{{ $newAccount->full_name }}</p>
                                     <p class="truncate text-xs text-text-muted tabular-nums">
@@ -459,7 +460,7 @@
                 </form>
             </div>
 
-            <div class="flex flex-col divide-y divide-border border-t border-border">
+            <div id="dash-activity" data-live-region class="flex flex-col divide-y divide-border border-t border-border">
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
                     <h3 class="text-sm font-semibold">Active now</h3>
 
@@ -512,7 +513,7 @@
                                 </thead>
                                 <tbody class="divide-y divide-border">
                                     @foreach ($signIns as $signIn)
-                                        <tr class="transition hover:bg-bg-light/60">
+                                        <tr data-live-key="{{ $signIn->id }}" class="transition hover:bg-bg-light/60">
                                             <td class="px-5 py-3">
                                                 <p class="font-semibold whitespace-nowrap">{{ $signIn->user->full_name }}</p>
                                                 <p class="text-xs text-text-muted tabular-nums">{{ $signIn->user->school_id ?? $signIn->user->email }}</p>

@@ -1,11 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EmergencyContacts } from '@/components/emergency-contacts';
 import { Icon } from '@/components/icon';
 import { BackLink, Body, Button, Field, Notice, Screen, Title } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { useLiveRefresh } from '@/lib/live-refresh';
 import { bellStore } from '@/lib/portal-data';
 import type { Concern, ConcernTopic } from '@/lib/types';
 import { useToast } from '@/lib/toasts';
@@ -60,9 +61,9 @@ export default function Help() {
     fetchConcerns();
   };
 
-  useEffect(() => {
-    fetchConcerns();
-  }, [fetchConcerns]);
+  // Live: the administrator's replies and the status show on their own (on focus, every 15 s while open and in the
+  // foreground, and when the app comes back). The message being written is its own state, so it is kept.
+  const live = useLiveRefresh(fetchConcerns);
 
   const send = async () => {
     setSending(true);
@@ -83,7 +84,7 @@ export default function Help() {
   };
 
   return (
-    <Screen onRefresh={load} refreshing={loading && loaded !== null}>
+    <Screen onRefresh={live.refresh} refreshing={live.refreshing}>
       <BackLink label="Home" />
       <Title>Help & contact</Title>
       <Body muted>A problem with your account, your schedule or the campus map? Tell the TCC NAV administrator here.</Body>

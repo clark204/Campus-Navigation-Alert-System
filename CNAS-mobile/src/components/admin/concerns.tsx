@@ -1,17 +1,15 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useReportArrivals } from '@/lib/admin-reports';
+import { useLiveRefresh } from '@/lib/live-refresh';
 import { campusDateTime, concernsStore, type ConcernConversation, type ConcernPage, type ConcernRow } from '@/lib/admin';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useToast } from '@/lib/toasts';
 import { colors, fonts, radius, space, type } from '@/theme';
 import { Chips } from '../alert-admin/parts';
 import { BackLink, Body, Button, Checkbox, Field, Notice, Screen, Title } from '../ui';
-
-/** How often the open list asks again (the web's badge waits 30 s). */
-const LIVE_MS = 15 * 1000;
 
 /**
  * Admin > Concerns, the app's inbox (GET /api/admin/concerns, the web's ConcernInbox): Open and Resolved, newest first,
@@ -39,13 +37,11 @@ export function ConcernsTab() {
     [],
   );
 
-  // Every 15 s while open, and at once when a report push arrives (admin-reports.ts).
-  useFocusEffect(
-    useCallback(() => {
-      load(status);
-      const timer = setInterval(() => load(status), LIVE_MS);
-      return () => clearInterval(timer);
-    }, [load, status]),
+  // On focus, every 15 s while open and in the foreground (not while older pages are loaded below), and at once when a
+  // report push arrives (admin-reports.ts).
+  const live = useLiveRefresh(
+    useCallback(() => load(status), [load, status]),
+    { skipTicks: useCallback(() => extra.length > 0, [extra.length]) },
   );
   useReportArrivals(useCallback(() => load(status), [load, status]));
 
@@ -65,7 +61,7 @@ export function ConcernsTab() {
   };
 
   return (
-    <Screen onRefresh={() => load(status)} refreshing={false}>
+    <Screen onRefresh={live.refresh} refreshing={live.refreshing}>
       <Title>Concerns</Title>
       <Chips
         label="Folder"
@@ -73,6 +69,7 @@ export function ConcernsTab() {
         onChange={(folder) => {
           setStatus(folder);
           setPage(null);
+          load(folder);
         }}
         options={[
           { value: 'open', label: `Open${page ? ` ${page.meta.open_count}` : ''}` },
@@ -133,17 +130,21 @@ export function ConcernScreen() {
   const toast = useToast();
   const [busy, setBusy] = useState<'reply' | 'status' | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      // Opening it marks it read for this admin, so the badge goes down.
-      api<{ data: ConcernConversation }>(`/admin/concerns/${id}`).then(
-        (result) => {
-          setConcern(result.data);
-          concernsStore.load(true);
-        },
-        (failure) => setError(errorMessage(failure)),
-      );
-    }, [id]),
+  // Opening it marks it read for this admin, so the badge goes down. Live like the list: another admin's reply or
+  // "Resolved" shows without leaving; the reply being written is kept (its own state).
+  const live = useLiveRefresh(
+    useCallback(
+      () =>
+        api<{ data: ConcernConversation }>(`/admin/concerns/${id}`).then(
+          (result) => {
+            setConcern(result.data);
+            setError(null);
+            concernsStore.load(true);
+          },
+          (failure) => setError(errorMessage(failure)),
+        ),
+      [id],
+    ),
   );
 
   const send = async () => {
@@ -180,7 +181,7 @@ export function ConcernScreen() {
   };
 
   return (
-    <Screen>
+    <Screen onRefresh={live.refresh} refreshing={live.refreshing}>
       <BackLink label="Concerns" />
       {error && <Notice tone="error">{error}</Notice>}
       {!concern && !error && <ActivityIndicator color={colors.primary} />}

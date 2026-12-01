@@ -196,6 +196,12 @@ if (helpWorkspace) {
 }
 
 // Sidebar badges kept up to date (the admin's open concerns), every 30 s while the page is open.
+// Signed-in pages update on their own: the bell everywhere, and the live pages' regions (live-page.js, LiveUpdates).
+const livePoll = document.querySelector('[data-live-poll]');
+if (livePoll) {
+    import('./live-page.js').then(({ initLivePage }) => initLivePage(livePoll));
+}
+
 const liveBadges = [...document.querySelectorAll('[data-live-badge]')];
 if (liveBadges.length) {
     import('./admin-badges.js').then(({ initLiveBadges }) => initLiveBadges(liveBadges));

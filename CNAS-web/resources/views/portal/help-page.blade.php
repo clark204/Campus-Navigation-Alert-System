@@ -119,7 +119,8 @@
                 @endif
             </aside>
 
-            <section aria-labelledby="messages-heading" class="rounded-2xl border border-border bg-surface lg:col-start-1">
+            {{-- Live (LiveUpdates): the administrator's replies and the status show without a reload. --}}
+            <section id="your-messages" data-live-region data-live-toast="new reply|new replies" aria-labelledby="messages-heading" class="rounded-2xl border border-border bg-surface lg:col-start-1">
                 <div class="px-5 pt-5 sm:px-6">
                     <h2 id="messages-heading" class="font-semibold">Your messages</h2>
                     <p class="mt-0.5 text-sm text-text-muted">The last {{ \App\Http\Controllers\Portal\HelpController::RECENT_CONCERNS }} you sent. The administrator’s replies show here and are emailed to you.</p>
@@ -147,7 +148,7 @@
                                     Sent <time datetime="{{ $concern->created_at->toIso8601String() }}">{{ $campusDate($concern->created_at) }}</time>
                                 </p>
                                 @foreach ($concern->replies as $reply)
-                                    <div class="mt-2 rounded-xl border-l-4 border-secondary bg-bg-light px-4 py-3">
+                                    <div data-live-key="{{ $reply->id }}" class="mt-2 rounded-xl border-l-4 border-secondary bg-bg-light px-4 py-3">
                                         <p class="text-xs font-semibold text-primary">
                                             The administrator replied
                                             <span class="font-normal text-text-muted">· <time datetime="{{ $reply->created_at->toIso8601String() }}">{{ $campusDate($reply->created_at) }}</time></span>

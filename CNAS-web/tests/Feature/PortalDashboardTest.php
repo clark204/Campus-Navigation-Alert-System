@@ -177,11 +177,12 @@ class PortalDashboardTest extends TestCase
             ->assertSeeInOrder([$staff->full_name, 'Staff']);
     }
 
-    public function test_the_sidebar_signs_the_user_out(): void
+    public function test_the_account_menu_signs_the_user_out(): void
     {
+        // Sign out moved from the sidebar to the account menu (partials/account-menu).
         $this->actingAs(User::factory()->create(['role' => UserRole::Student]))
             ->get(route('student.dashboard'))
-            ->assertSee('<form method="POST" action="'.route('logout').'">', false)
+            ->assertSee('<form method="POST" action="'.route('logout').'"', false)
             ->assertSee('Sign out');
     }
 }

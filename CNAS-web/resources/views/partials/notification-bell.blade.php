@@ -3,14 +3,17 @@
      $unreadCount and $notifications (the newest few) come from a view composer (AppServiceProvider). Each
      notification's data has title, body and url; opening one (NotificationController@open) marks it read.
      Admins get "New message from …" (App\Notifications\ConcernReceived); students and faculty get "The administrator
-     replied …" (ConcernReplied). $class: extra classes (e.g. ml-auto). --}}
+     replied …" (ConcernReplied). $class: extra classes (e.g. ml-auto).
+     Live (live-page.js): data-live-poll carries the version the page was rendered with and, on a page that isn't live
+     itself, the bell's own poll URL ($liveUrl). The summary and the panel are swapped when the bell changes. --}}
 @php
     $badge = $unreadCount > 9 ? '9+' : (string) $unreadCount;
     $isAdmin = $user->isAdmin();
     $allUrl = $isAdmin ? route('admin.concerns.index') : route($user->role->portal()->value.'.help');
 @endphp
-<details data-notification-menu class="group/bell relative {{ $class ?? '' }}">
-    <summary aria-label="Notifications{{ $unreadCount ? ", {$unreadCount} unread" : '' }}"
+<details data-notification-menu data-live-poll data-live-version="{{ $liveVersion }}" @if ($liveUrl) data-live-url="{{ $liveUrl }}" @endif
+    class="group/bell relative {{ $class ?? '' }}">
+    <summary id="bell-summary" data-live-region aria-label="Notifications{{ $unreadCount ? ", {$unreadCount} unread" : '' }}"
         class="relative flex size-10 cursor-pointer list-none items-center justify-center rounded-xl text-text-muted transition select-none hover:bg-bg-light hover:text-primary focus-visible:ring-4 focus-visible:ring-secondary/40 focus-visible:outline-none group-open/bell:bg-bg-light group-open/bell:text-primary [&::-webkit-details-marker]:hidden">
         <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2.2 2.2 0 0 0 4 0" />
@@ -20,7 +23,8 @@
         @endif
     </summary>
 
-    <div class="absolute right-0 z-30 mt-2 w-[24rem] overflow-hidden rounded-xl border border-border bg-surface shadow-lg max-sm:fixed max-sm:inset-x-4 max-sm:top-16 max-sm:w-auto">
+    <div id="bell-panel" data-live-region data-live-toast="new notification|new notifications"
+        class="absolute right-0 z-30 mt-2 w-[24rem] overflow-hidden rounded-xl border border-border bg-surface shadow-lg max-sm:fixed max-sm:inset-x-4 max-sm:top-16 max-sm:w-auto">
         <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <p class="font-semibold">Notifications</p>
             @if ($unreadCount)
@@ -47,7 +51,7 @@
             <ul class="max-h-[min(26rem,65svh)] divide-y divide-border overflow-y-auto">
                 @foreach ($notifications as $notification)
                     @php($unread = $notification->read_at === null)
-                    <li>
+                    <li data-live-key="{{ $notification->id }}">
                         <a href="{{ route('notifications.open', $notification->id) }}" data-menu-link
                             @class(['flex gap-3 px-4 py-3 transition hover:bg-bg-light', 'bg-secondary/10' => $unread])>
                             <span @class([

@@ -276,6 +276,8 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class, EnsureEmailIsVerified
     // The notification bell in the top bar (admin and portals, partials/notification-bell).
     Route::controller(NotificationController::class)->prefix('notifications')->name('notifications.')->group(function () {
         Route::post('/read', 'readAll')->name('read-all');
+        // The bell for pages that aren't live themselves (LiveUpdates; polls are limited by ThrottleLivePolls).
+        Route::get('/live', 'live')->name('live');
         Route::get('/{notification}', 'open')->name('open');
     });
 });

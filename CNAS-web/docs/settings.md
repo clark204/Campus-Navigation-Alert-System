@@ -52,6 +52,7 @@ Read this before touching /admin/settings, the footer contact details, emergency
 ## Reports for admins (built 2026-11-23)
 - A new concern (`ConcernController::store`, web, app and footer) and every "I need help" (`NeedHelpController`) queue `SendAdminReportPush` with an `AdminReport` (title, body, `data.screen` = `concern` + `concern_id` or `safety` + `alert_id`, a tag). It pushes only to `device_push_tokens` linked to admin accounts, on the Android channel `admin_reports` (high importance, the phone's default sound: the app leaves `sound` out, since Android reads "default" as a missing file), through `ExpoPush::deliver()` (shared with the alert push: dead tokens deleted, receipts checked 15 minutes later). The bell and email notifications are unchanged.
 - App: the `admin_reports` channel (`push.ts`; it deletes the older `admin` channel, made with a broken sound), `lib/admin-reports.ts` (a report arriving refreshes the Concerns badge, the open Concerns list and the live view at once; tapping opens the concern or "Who is safe"). The Concerns list and the live view also ask every 15 s while open.
+- The sender of a concern gets a push when the admin replies (`SendConcernReplyPush`, channel `messages`; portal.md "Live updates").
 - Web: the sidebar's open-concerns badge refreshes every 30 s (`resources/js/admin-badges.js`, `GET /admin/concerns/count`, `ConcernInbox::openCount()` cached 15 s).
 - No staff alert requests (decided 2026-11-23: trusted staff send directly), and users can't reply on a concern, so those aren't reports.
 

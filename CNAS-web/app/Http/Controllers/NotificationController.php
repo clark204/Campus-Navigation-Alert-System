@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\LiveUpdates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * The notification bell in the top bar (partials/notification-bell), for the admin and the portals. Notifications are
@@ -11,6 +13,16 @@ use Illuminate\Http\Request;
  */
 class NotificationController extends Controller
 {
+    /**
+     * The bell alone, for pages that aren't live themselves (live-page.js polls it every 15 s): 304 while it hasn't
+     * changed, otherwise the bell's HTML, whose [data-live-region] parts the page swaps in.
+     */
+    public function live(Request $request, LiveUpdates $live): Response
+    {
+        return $live->bell($request)
+            ?? response()->view('partials.notification-bell')->header('Cache-Control', 'no-store, private');
+    }
+
     /**
      * Open one: mark it read and go where it points. Only the user's own notifications (404 otherwise).
      */
