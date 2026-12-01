@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { campusDateTime, generatePassword, type AccountDetails, type AccountOptions, type AccountPage, type AccountRow, type Role } from '@/lib/admin';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { counter, NAME_MAX } from '@/lib/limits';
+import { useLiveRefresh } from '@/lib/live-refresh';
 import { useToast } from '@/lib/toasts';
 import { colors, fonts, radius, space, type } from '@/theme';
 import { Chips } from '../alert-admin/parts';
@@ -60,13 +61,21 @@ export function AccountsTab() {
     );
   }, [url]);
 
-  // Typing waits a moment before asking the server (like the web's live search).
-  useFocusEffect(
-    useCallback(() => {
-      const timer = setTimeout(load, 300);
-      return () => clearTimeout(timer);
-    }, [load]),
-  );
+  // Live: on focus, every 15 s while open and in the foreground (not while older pages are loaded below), and when the
+  // app comes back. New sign-ups and changes show without pulling.
+  const live = useLiveRefresh(load, { skipTicks: useCallback(() => (meta?.current_page ?? 1) > 1, [meta?.current_page]) });
+
+  // Typing waits a moment before asking the server (like the web's live search). Not on the first render: the live
+  // refresh above has just asked.
+  const searched = useRef(false);
+  useEffect(() => {
+    if (!searched.current) {
+      searched.current = true;
+      return;
+    }
+    const timer = setTimeout(load, 300);
+    return () => clearTimeout(timer);
+  }, [load]);
 
   const more = async () => {
     if (!meta) return;
@@ -85,7 +94,7 @@ export function AccountsTab() {
   const count = (value: Role | '') => (value ? (meta?.counts[value] ?? 0) : Object.values(meta?.counts ?? {}).reduce((a, b) => a + (b ?? 0), 0));
 
   return (
-    <Screen onRefresh={load} refreshing={false}>
+    <Screen onRefresh={live.refresh} refreshing={live.refreshing}>
       <View style={styles.titleRow}>
         <View style={styles.flex}>
           <Title>Accounts</Title>

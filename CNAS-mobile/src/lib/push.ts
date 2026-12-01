@@ -90,6 +90,16 @@ const CHANNELS: Channel[] = [
     },
   },
   {
+    // The administrator's replies to a concern (ExpoPush::CHANNEL_MESSAGES): default sound, like admin_reports.
+    id: 'messages',
+    options: {
+      name: 'Replies to your messages',
+      description: 'When the administrator replies to something you sent from Help & contact.',
+      importance: AndroidImportance.HIGH,
+      lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
+    },
+  },
+  {
     id: 'warning',
     options: {
       name: 'Warnings and updates',

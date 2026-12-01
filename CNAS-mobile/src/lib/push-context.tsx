@@ -18,6 +18,7 @@ import {
   type Permission,
 } from './push';
 import { openReport, reportArrived, reportOf } from './admin-reports';
+import { openReply, replyArrived, replyConcernOf } from './reply-push';
 import { useSession } from './session';
 
 // In the foreground the app's own takeover, toasts and red pill show the alert (and sound the alarm), so an alert push
@@ -97,6 +98,8 @@ export function PushProvider({ children }: { children: ReactNode }) {
       if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
       const report = reportOf(response.notification);
       if (report) openReport(report);
+      const replied = replyConcernOf(response.notification);
+      if (replied !== null) openReply(replied);
       const alertId = alertIdOf(response.notification);
       if (alertId !== null) showAlert(alertId);
       Notifications.clearLastNotificationResponseAsync().catch(() => {});
@@ -106,6 +109,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
     const received = Notifications.addNotificationReceivedListener((notification) => {
       if (alertIdOf(notification) !== null) check();
       if (reportOf(notification)) reportArrived();
+      if (replyConcernOf(notification) !== null) replyArrived();
     });
     const tapped = Notifications.addNotificationResponseReceivedListener(open);
     return () => {

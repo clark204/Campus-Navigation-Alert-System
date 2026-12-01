@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { tab, tabScreenLayout, useTabBarOptions } from '@/components/tab-options';
+import { useOpenReplies } from '@/lib/reply-push';
 import { useSession } from '@/lib/session';
 
 /**
@@ -9,6 +10,8 @@ import { useSession } from '@/lib/session';
  */
 export default function PortalLayout() {
   const { user } = useSession();
+  // A tapped "The administrator replied" push opens Help & contact (lib/reply-push.ts).
+  useOpenReplies();
   return (
     <Tabs screenOptions={useTabBarOptions()} screenLayout={tabScreenLayout}>
       <Tabs.Screen name="index" options={tab('Home', 'home')} />

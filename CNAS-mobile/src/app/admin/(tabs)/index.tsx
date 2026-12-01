@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { LoadState, MenuList } from '@/components/portal-parts';
 import { PushCard } from '@/components/push-card';
 import { Screen } from '@/components/ui';
 import { alertsStore, concernsStore, dashboardStore } from '@/lib/admin';
+import { useLiveRefresh } from '@/lib/live-refresh';
 import { useResource } from '@/lib/portal-data';
 import { useSession } from '@/lib/session';
 import { colors, fonts, space, type } from '@/theme';
@@ -27,19 +28,17 @@ export default function AdminDashboard() {
   const concerns = useResource(concernsStore);
   const dashboard = useResource(dashboardStore);
   useLiveAlerts();
-  useFocusEffect(
-    useCallback(() => {
-      dashboardStore.load();
-    }, []),
-  );
+  // The numbers and the concerns badge: on focus, every 15 s while open and in the foreground, and when the app comes
+  // back (the active alert has its own, faster live view: useLiveAlerts).
+  const live = useLiveRefresh(useCallback(() => Promise.all([dashboardStore.load(true), concernsStore.load(true)]), []));
   if (!user) return null;
 
   const stats = dashboard.data;
   const unread = concerns.data?.meta.unread_count ?? 0;
-  const refresh = () => Promise.all([alertsStore.load(true), concernsStore.load(true), dashboardStore.load(true)]);
+  const refresh = () => Promise.all([alertsStore.load(true), live.refresh()]);
 
   return (
-    <Screen onRefresh={refresh} refreshing={false}>
+    <Screen onRefresh={refresh} refreshing={live.refreshing}>
       <View style={styles.top}>
         <View style={styles.header}>
           <Text style={styles.hello}>Hi, {user.first_name?.trim() || 'Admin'}</Text>
