@@ -24,7 +24,8 @@ use Illuminate\View\View;
  */
 class AlertController extends Controller
 {
-    private const HISTORY_PER_PAGE = 25;
+    /** Short pages, so History never makes the page long (the same 10 as the other admin tables). */
+    public const HISTORY_PER_PAGE = 10;
 
     private const CAMPUS_TIMEZONE = 'Asia/Manila';
 

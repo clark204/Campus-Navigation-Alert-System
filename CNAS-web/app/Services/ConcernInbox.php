@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Mail;
  */
 class ConcernInbox
 {
-    public const PER_PAGE = 20;
+    public const PER_PAGE = 10;
 
     public const REPLY_MAX = 5000;
 

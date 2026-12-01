@@ -7,6 +7,7 @@ use App\Enums\AlertResolution;
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
 use App\Enums\UserRole;
+use App\Http\Controllers\Admin\AlertController;
 use App\Models\Alert;
 use App\Models\SafetyCheck;
 use App\Models\User;
@@ -125,9 +126,9 @@ class AlertsPresentationTest extends TestCase
         Queue::fake();
         Http::preventStrayRequests();
         $admin = User::factory()->create(['role' => UserRole::Admin]);
-        Alert::factory()->count(25)->resolved()->create(['created_by' => $admin->id, 'sent_at' => now()]);
+        Alert::factory()->count(AlertController::HISTORY_PER_PAGE)->resolved()->create(['created_by' => $admin->id, 'sent_at' => now()]);
         // Resolved a day ago too: with resolved_at = now() it could be the newest resolved alert (the clock ticks while
-        // the 25 are made) and show in the alert banner on page 1.
+        // the page's worth are made) and show in the alert banner on page 1.
         Alert::factory()->resolved()->create(['created_by' => $admin->id, 'title' => 'Older archived advisory', 'sent_at' => now()->subDay(), 'resolved_at' => now()->subDay()]);
 
         $this->actingAs($admin)->get(route('admin.alerts.index'))
@@ -159,7 +160,7 @@ class AlertsPresentationTest extends TestCase
         // Nonsense is ignored rather than failing.
         $index(['type' => 'meteor', 'month' => '2026-13', 'kind' => 'maybe'])->assertSee('October flood')->assertSee('Gas leak near canteen');
 
-        Alert::factory()->count(25)->resolved()->create(['created_by' => $admin->id, 'type' => AlertType::Flood, 'sent_at' => now()]);
+        Alert::factory()->count(AlertController::HISTORY_PER_PAGE)->resolved()->create(['created_by' => $admin->id, 'type' => AlertType::Flood, 'sent_at' => now()]);
         $index(['type' => 'flood'])->assertSee('type=flood&amp;page=2', false);
     }
 }
