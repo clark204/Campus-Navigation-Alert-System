@@ -7,17 +7,30 @@
 //   app → page  { type: 'open', id, yaw, arrows, next }  start the viewer (again after 'failed')
 //               { type: 'show', id, yaw, arrows, next }  move to a photo, with the route's arrows
 //               { type: 'route', arrows, next }          a new route (reroute): redraw the arrow on the photo in view
+//               { type: 'prefetch', ids }                download these photos (the route's) into the photo cache;
+//                                                         the app's hidden page does this as soon as there is a route
+//               { type: 'saveAll' }                      "Save street view photos for offline": every photo
+//               { type: 'forgetSaved' }                  remove the kept photos
+//               { type: 'cacheStatus' }                  how many are kept (answered with 'cache')
 //   page → app  { type: 'ready' } (sent by the page), { type: 'shown', id }, { type: 'node', id }, { type: 'failed' },
 //               { type: 'view', yaw, fov }  where the photo looks (compass bearing and horizontal field of view, in
 //                                           degrees), at most once a frame while it moves: the app turns the cone on
 //                                           its map with panoramas.js viewCone
+//               { type: 'saving', done, total }               saveAll's progress
+//               { type: 'cache', saved, total, offline, available }  photos kept on this phone, whether all were
+//                                           saved for offline, and whether this WebView can keep photos at all
 // `arrows` maps photo id → the route arrow's bearing ({} off a route); `next` maps photo id → the next photo on the
-// route, the only one loaded ahead (phones on mobile data).
+// route. On a route the viewer downloads the way ahead itself (panorama-viewer.js nextFor) and preloads only the next
+// photo; off a route it preloads the photos the arrows lead to, as phone copies.
 import { buildGraph } from './navigation/graph.js';
 import { panoramasFrom, tourNodes } from './panoramas.js';
+import { sharedPhotoCache } from './photo-cache.js';
 import { walkLinks } from './photo-links.js';
+import { createOfflineSaver, createPrefetcher } from './photo-prefetch.js';
+import { isPhone, isSlowConnection } from './photo-sharpen.js';
 
-const MESSAGES = new Set(['open', 'show', 'route']);
+const MESSAGES = new Set(['open', 'show', 'route', 'prefetch', 'saveAll', 'forgetSaved', 'cacheStatus']);
+const CACHE_MESSAGES = new Set(['prefetch', 'saveAll', 'forgetSaved', 'cacheStatus']);
 
 /**
  * The viewer's photos from /api/map's data: the phone copies (the web copy while there is none), with the arrows
@@ -57,8 +70,14 @@ export const viewMessage = (yaw, fov) => ({ type: 'view', yaw: tenth(((yaw % 360
 
 const isMessage = (message) => message !== null && typeof message === 'object' && MESSAGES.has(message.type);
 
-// `load` is panorama-viewer.js loadViewer; `post(message)` sends to the app; `nodes()` resolves to viewerNodes.
-export function createPhotoViewerBridge({ container, load, post, nodes }) {
+// A phone on Data Saver or 2G downloads nothing ahead.
+const slowPhone = () => isPhone(globalThis.navigator) && isSlowConnection(globalThis.navigator?.connection);
+
+// `load` is panorama-viewer.js loadViewer; `post(message)` sends to the app; `nodes()` resolves to viewerNodes;
+// `cache` is photo-cache.js's.
+export function createPhotoViewerBridge({ container, load, post, nodes, cache = sharedPhotoCache(), slow = slowPhone }) {
+    const prefetcher = createPrefetcher({ cache });
+    const saver = createOfflineSaver({ cache });
     let known = null;
     let route = { arrows: {}, next: {} };
     let viewer = null;
@@ -94,8 +113,9 @@ export function createPhotoViewerBridge({ container, load, post, nodes }) {
             onView: ({ yaw: viewYaw, fov }) => post(viewMessage(viewYaw, fov)),
             onError: fail,
             arrowFor: (nodeId) => route.arrows[nodeId] ?? null,
+            nextFor: (nodeId) => route.next[nodeId] ?? null,
             navbar: false,
-            preload: (node, link) => route.next[node.id] === link.nodeId,
+            preload: (node, link) => !Object.keys(route.next).length || route.next[node.id] === link.nodeId,
         });
         loading = started;
         try {
@@ -116,10 +136,30 @@ export function createPhotoViewerBridge({ container, load, post, nodes }) {
         }
     };
 
+    const cacheStatus = async (list) => post({ type: 'cache', ...(await saver.status(list.map((node) => node.panorama))) });
+
+    // The photo cache, with or without a viewer (the app's hidden page only does this).
+    const cacheMessage = async (message, list, ids) => {
+        if (message.type === 'prefetch') {
+            const wanted = Array.isArray(message.ids) ? message.ids.filter((id) => ids.has(id)) : [];
+            const byId = new Map(list.map((node) => [node.id, node]));
+            if (!wanted.length || slow()) prefetcher.stop();
+            else prefetcher.run(wanted.map((id) => byId.get(id).panorama));
+            return;
+        }
+        if (message.type === 'saveAll') {
+            const urls = list.map((node) => node.panorama);
+            await saver.save(urls, (done, total) => post({ type: 'saving', done, total }));
+        } else if (message.type === 'forgetSaved') {
+            await saver.forget();
+        }
+        await cacheStatus(list);
+    };
+
     return {
         async receive(message) {
             if (!isMessage(message)) return;
-            if (message.type !== 'open' && !viewer && !loading) return;
+            if (!CACHE_MESSAGES.has(message.type) && message.type !== 'open' && !viewer && !loading) return;
             let list;
             let ids;
             try {
@@ -127,6 +167,10 @@ export function createPhotoViewerBridge({ container, load, post, nodes }) {
             } catch (error) {
                 console.error('360° photos failed to load', error);
                 fail();
+                return;
+            }
+            if (CACHE_MESSAGES.has(message.type)) {
+                await cacheMessage(message, list, ids);
                 return;
             }
             if (message.type === 'route') {

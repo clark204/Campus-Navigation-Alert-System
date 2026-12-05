@@ -2,8 +2,9 @@
 // the website: the 4096 web copy), which looks soft, as each view shows only a slice of the 360°. Once a photo is in
 // view, the sharpest copy the device can show is downloaded and swapped in without moving the view: the 8192 HD copy
 // (`node.data.hd`, when the original was that big) where the GPU takes 8192 px textures and the phone has the memory,
-// else the 4096 web copy (`node.data.full`, the app only). Only the photo in view: the next spot is preloaded as its
-// first copy only. A failed or slow download keeps the first copy, with no error.
+// else the 4096 web copy (`node.data.full`, the app only). A photo whose sharp copy is already kept on the device
+// (photo-cache.js; on a route the next spots' sharp copies are downloaded ahead, photo-prefetch.js) opens from it
+// with no swap. A failed or slow download keeps the first copy, with no error.
 // No DOM here, so it can be tested in Node (panorama-viewer.js gives it the real download and texture).
 
 // A slow link gives up after this long; the phone copy stays.

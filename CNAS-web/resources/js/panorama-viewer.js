@@ -18,6 +18,8 @@ import {
     sharpCopy,
     zoomLevelFor,
 } from './photo-sharpen.js';
+import { keptUrls, savedOffline, sharedPhotoCache } from './photo-cache.js';
+import { createPrefetcher, routeAhead, routeDownloads } from './photo-prefetch.js';
 import { routeTwin } from './photo-links.js';
 import '../css/street-view.css';
 
@@ -86,10 +88,23 @@ const START_MIN_FOV = 30;
 // photo ahead, or a function (node, link) => boolean picks which. `onError` is told when a photo after the first can't
 // be downloaded (the first one rejects instead). `onView({ yaw, fov })` hears where the photo is looking (the compass
 // bearing in the middle of the screen, and the horizontal field of view, both in degrees) at most once a frame, for
-// the cone on the street view map (panoramas.js viewCone).
+// the cone on the street view map (panoramas.js viewCone). `nextFor(photoId)` is the next photo on the route (or null):
+// the photos ahead are downloaded into this device's photo cache (photo-prefetch.js) while the person looks around.
 export async function loadViewer(
     container,
-    { nodes, startId, yaw, onNode, onError = () => {}, onView = () => {}, arrowFor = () => null, navbar = ['zoom', 'caption', 'fullscreen'], preload = true },
+    {
+        nodes,
+        startId,
+        yaw,
+        onNode,
+        onError = () => {},
+        onView = () => {},
+        arrowFor = () => null,
+        nextFor = () => null,
+        navbar = ['zoom', 'caption', 'fullscreen'],
+        preload = true,
+        cache = sharedPhotoCache(),
+    },
 ) {
     const [{ Viewer, SYSTEM }, { VirtualTourPlugin }, { MarkersPlugin }] = await Promise.all([
         import('@photo-sphere-viewer/core'),
@@ -102,7 +117,11 @@ export async function loadViewer(
     // ?debug=1&copy=hd or &copy=web: every photo opens as that one copy, with no swap, to compare copies cleanly.
     const search = globalThis.location?.search ?? '';
     const forced = nodes.some((node) => debugCopyUrl(search, node));
+    // Photos replaced, hidden or deleted since they were kept are dropped from this device.
+    cache.prune(keptUrls(nodes));
     if (forced) nodes = nodes.map((node) => ({ ...node, panorama: debugCopyUrl(search, node) ?? node.panorama }));
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const byPanorama = new Map(nodes.map((node) => [node.panorama, node]));
     const viewer = new Viewer({
         container,
         defaultYaw: yaw * RADIANS,
@@ -136,12 +155,50 @@ export async function loadViewer(
             ],
         ],
     });
-    // Every photo file the viewer downloads itself (the first copy, the next spots it preloads) comes back as an
-    // image/jpeg Blob: the web copy is sent as plain bytes from /panorama-data (asJpeg). The viewer decodes it from an
-    // object URL it revokes once the image is decoded. Patched here, before the tour's first download starts (that
-    // waits a promise turn after the constructor).
-    const loadFile = viewer.textureLoader.loadFile.bind(viewer.textureLoader);
-    viewer.textureLoader.loadFile = (...args) => loadFile(...args).then(asJpeg);
+    // Which copy is sharpest on this device (photo-sharpen.js hdDecision): HD on desktops whenever the GPU takes
+    // 8192 px textures; on phones too unless on Data Saver/2G or after an HD crash; else the web copy after the app's
+    // phone copy.
+    const phone = isPhone(navigator);
+    const slowLink = () => phone && isSlowConnection(navigator.connection);
+    const isHd = (node, url) => Boolean(url) && url === node?.data?.hd;
+    const decide = () => hdDecision({ maxTexture: SYSTEM.maxTextureWidth, phone, slow: slowLink(), guard: phone ? guard() : null });
+    const sharpFor = (node) => sharpCopy(node, decide().hd);
+
+    // Every photo file the viewer downloads itself (the photo being opened, the next spots it preloads) goes through
+    // this device's photo cache (photo-cache.js) and comes back as an image/jpeg Blob: the web copy is sent as plain
+    // bytes from /panorama-data (asJpeg). A photo being opened whose sharp copy is already kept opens from that one
+    // (no soft copy first, no second download); preloads stay on the first copy, so a phone never decodes two HD
+    // photos at once. Patched here, before the tour's first download starts (that waits a promise turn after the
+    // constructor); `panorama-load` is told the photo being opened just before its download.
+    let opening = null;
+    // Photo id → the sharp copy it opened from, so it isn't swapped in again.
+    const openedSharp = new Map();
+    viewer.addEventListener('panorama-load', ({ panorama }) => {
+        opening = typeof panorama === 'string' ? panorama : null;
+    });
+    const psvLoadFile = viewer.textureLoader.loadFile.bind(viewer.textureLoader);
+    viewer.textureLoader.loadFile = async (url, onProgress, cacheKey) => {
+        const node = byPanorama.get(url);
+        if (node && url === opening) {
+            openedSharp.delete(node.id);
+            const sharp = forced ? null : sharpFor(node);
+            const keptSharp = sharp && sharp !== url ? await cache.match(sharp) : null;
+            if (keptSharp) {
+                openedSharp.set(node.id, sharp);
+                if (phone && isHd(node, sharp)) guard().trying();
+                onProgress?.(100);
+                return keptSharp;
+            }
+        }
+        const kept = await cache.match(url);
+        if (kept) {
+            onProgress?.(100);
+            return kept;
+        }
+        const blob = asJpeg(await psvLoadFile(url, onProgress, cacheKey));
+        cache.store(url, blob);
+        return blob;
+    };
     const tour = viewer.getPlugin(VirtualTourPlugin);
     const markers = viewer.getPlugin(MarkersPlugin);
     // The route arrow on the photo in view (the tour clears markers when it changes photo).
@@ -168,18 +225,21 @@ export async function loadViewer(
         textureWidth = widthOf(data);
         fitZoom();
         const url = typeof data?.panorama === 'string' ? data.panorama : '';
+        const node = byPanorama.get(url);
+        const sharp = node ? openedSharp.get(node.id) : null;
+        if (sharp) {
+            showDebug({ url: sharp, ...shownSize(), decision: null, status: 'opened from the sharper copy kept on this device' });
+            // Drawn twice without the page dying: this device can show HD photos.
+            if (phone && isHd(node, sharp)) requestAnimationFrame(() => requestAnimationFrame(() => guard().done()));
+            return;
+        }
         showDebug({ url, ...shownSize(), decision: null, status: forced ? 'copy= forced: no swap' : 'first copy' });
     });
     viewer.addEventListener('size-updated', fitZoom);
 
-    // Once a photo is in view, the sharpest copy this device can show is swapped in (photo-sharpen.js hdDecision): HD on
-    // desktops whenever the GPU takes 8192 px textures; on phones too unless on Data Saver/2G or after an HD crash;
-    // else the web copy after the app's phone copy. The texture is made without setPanorama, so a failed download
-    // shows no error, and swapped in place, so yaw, pitch and zoom stay. The next photo starting to load (an arrow,
-    // Next spot) stops the download.
-    const phone = isPhone(navigator);
-    const slowLink = () => phone && isSlowConnection(navigator.connection);
-    const isHd = (node, url) => Boolean(url) && url === node?.data?.hd;
+    // Once a photo is in view, the sharpest copy this device can show (sharpFor) is swapped in, unless it opened from
+    // that copy. The texture is made without setPanorama, so a failed download shows no error, and swapped in place, so
+    // yaw, pitch and zoom stay. The next photo starting to load (an arrow, Next spot) stops the download.
     const badge = createDebugBadge(viewer.container);
     const debug = { url: '', width: 0, height: 0, maxTexture: SYSTEM.maxTextureWidth, decision: null, status: '' };
     const showDebug = (change) => {
@@ -189,16 +249,17 @@ export async function loadViewer(
     let wanted = null;
     const sharpener = createSharpener({
         pick: (node) => {
-            const decision = hdDecision({ maxTexture: SYSTEM.maxTextureWidth, phone, slow: slowLink(), guard: phone ? guard() : null });
+            const decision = decide();
             wanted = sharpCopy(node, decision.hd);
+            if (wanted && openedSharp.get(node.id) === wanted) {
+                wanted = null;
+                showDebug({ decision, status: 'opened from the sharper copy kept on this device' });
+                return null;
+            }
             showDebug({ decision, status: wanted ? 'loading the sharper copy…' : 'no sharper copy for this photo' });
             return wanted;
         },
-        download: (url, signal) =>
-            fetch(url, { signal }).then((response) => {
-                if (!response.ok) throw new Error(`The full photo answered ${response.status}.`);
-                return response.blob().then(asJpeg);
-            }),
+        download: (url, signal) => cache.fetchPhoto(url, { signal }),
         toTexture: async (blob, node, copy) => {
             if (phone && isHd(node, copy)) guard().trying();
             const url = URL.createObjectURL(blob);
@@ -245,6 +306,19 @@ export async function loadViewer(
     viewer.addEventListener('position-updated', tellView);
     viewer.addEventListener('zoom-updated', tellView);
     viewer.addEventListener('size-updated', tellView);
+    // The way ahead (photo-prefetch.js): on a route, the sharp copies of the next spots, then the first copies of the
+    // rest; with "Save for offline", every photo's first copy too. Started once the photo in view has its sharp copy,
+    // so that one always gets the connection first. Nothing on Data Saver or 2G.
+    const prefetcher = createPrefetcher({ cache });
+    const followRoute = (id) => {
+        if (forced || slowLink()) {
+            prefetcher.stop();
+            return;
+        }
+        const ahead = routeDownloads(routeAhead(id, nextFor), byId, sharpFor);
+        const offline = savedOffline() ? nodes.map((node) => node.panorama) : [];
+        prefetcher.run([...new Set([...ahead, ...offline])]);
+    };
     let currentId = startId;
     tour.addEventListener('node-changed', ({ node }) => {
         currentId = node.id;
@@ -257,7 +331,10 @@ export async function loadViewer(
             .then((swapped) => {
                 if (!swapped && wanted && debug.status !== 'kept the first copy') showDebug({ status: 'kept the first copy: the sharper one failed, was too slow, or you moved on' });
             })
-            .catch((error) => console.error('The full 360° photo could not be swapped in', error));
+            .catch((error) => console.error('The full 360° photo could not be swapped in', error))
+            .finally(() => {
+                if (currentId === node.id) followRoute(node.id);
+            });
     });
     // A first photo that can't be downloaded never makes the viewer ready: fail instead of loading forever.
     try {
@@ -267,6 +344,7 @@ export async function loadViewer(
         });
     } catch (error) {
         sharpener.cancel();
+        prefetcher.stop();
         viewer.destroy();
         throw error;
     }
@@ -281,11 +359,15 @@ export async function loadViewer(
             placeArrow(id);
             viewer.rotate({ yaw: nextYaw * RADIANS, pitch: arrowFor(id) === null ? PITCH : ROUTE_PITCH });
         },
-        // The route changed (a reroute): the arrow on the photo in view follows it.
-        refreshArrow: () => placeArrow(currentId),
+        // The route changed (a reroute): the arrow on the photo in view and the photos downloaded ahead follow it.
+        refreshArrow: () => {
+            placeArrow(currentId);
+            followRoute(currentId);
+        },
         destroy: () => {
             cancelAnimationFrame(viewFrame);
             sharpener.cancel();
+            prefetcher.stop();
             viewer.destroy();
         },
     };

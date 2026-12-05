@@ -148,12 +148,14 @@
             </div>
         </section>
 
-        {{-- 4. Navigation: spoken directions on this browser (localStorage, partials/voice-directions) --}}
+        {{-- 4. Navigation: spoken directions and street view photos saved on this browser (partials/voice-directions,
+             partials/street-view-offline) --}}
         <section id="navigation" role="tabpanel" aria-labelledby="tab-navigation" @if ($activeTab !== 'navigation') hidden @endif>
             <div class="flex flex-col gap-6">
                 @include('partials.voice-directions', ['variant' => 'card'])
+                @include('partials.street-view-offline')
                 <noscript>
-                    <p class="rounded-2xl border border-border bg-surface p-5 text-sm text-text-muted">Turn on JavaScript to use voice directions on this device.</p>
+                    <p class="rounded-2xl border border-border bg-surface p-5 text-sm text-text-muted">Turn on JavaScript to use voice directions and save street view photos on this device.</p>
                 </noscript>
             </div>
         </section>
