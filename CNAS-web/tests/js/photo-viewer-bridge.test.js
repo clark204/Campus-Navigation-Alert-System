@@ -62,10 +62,29 @@ function fakeLoad({ failShow = false } = {}) {
     return { load, calls, shows, refreshed: () => refreshed };
 }
 
-function bridgeWith(fake, data = DATA) {
+// A photo cache in memory: `kept` holds what is on the device, `fetched` every download.
+function memoryCache(kept = []) {
+    const files = new Set(kept);
+    const fetched = [];
+    return {
+        files,
+        fetched,
+        has: async (url) => files.has(url),
+        fetchPhoto: async (url) => {
+            fetched.push(url);
+            files.add(url);
+            return url;
+        },
+        count: async (urls) => urls.filter((url) => files.has(url)).length,
+        clear: async () => files.clear(),
+        available: () => true,
+    };
+}
+
+function bridgeWith(fake, data = DATA, { cache = memoryCache(), slow = () => false } = {}) {
     const posted = [];
-    const bridge = createPhotoViewerBridge({ container: 'box', load: fake.load, post: (message) => posted.push(message), nodes: async () => viewerNodes(data) });
-    return { bridge, posted };
+    const bridge = createPhotoViewerBridge({ container: 'box', load: fake.load, post: (message) => posted.push(message), nodes: async () => viewerNodes(data), cache, slow });
+    return { bridge, posted, cache };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -206,7 +225,8 @@ describe('photo viewer bridge (the page the app shows)', () => {
         await bridge.receive({ type: 'route', arrows: {}, next: {} });
         const { options } = fake.calls[0];
         assert.equal(options.arrowFor('pn5'), null);
-        assert.equal(options.preload({ id: 'pn5' }, { nodeId: 'pn6' }), false);
+        assert.equal(options.nextFor('pn5'), null);
+        assert.equal(options.preload({ id: 'pn5' }, { nodeId: 'pn6' }), true);
         assert.equal(fake.refreshed(), 1);
         assert.deepEqual(fake.shows, []);
     });
@@ -221,17 +241,22 @@ describe('photo viewer bridge (the page the app shows)', () => {
         assert.deepEqual(posted.at(-1), { type: 'node', id: 'pn6' });
     });
 
-    test('only the next photo on the route is preloaded, and nothing off a route', async () => {
+    test('on a route only the next photo is preloaded and the viewer follows the route ahead; off a route every arrow is', async () => {
         const fake = fakeLoad();
         const { bridge } = bridgeWith(fake);
-        const { opening } = await opened(fake, bridge, { type: 'open', id: 'pn5', yaw: 0, arrows: { pn5: 10 }, next: { pn5: 'pn6' } });
-        const { preload } = fake.calls[0].options;
+        const { opening } = await opened(fake, bridge, { type: 'open', id: 'pn5', yaw: 0, arrows: { pn5: 10 }, next: { pn5: 'pn6', pn6: 'pn7' } });
+        const { preload, nextFor } = fake.calls[0].options;
         assert.equal(preload({ id: 'pn5' }, { nodeId: 'pn6' }), true);
         assert.equal(preload({ id: 'pn5' }, { nodeId: 'pn7' }), false);
+        assert.equal(nextFor('pn5'), 'pn6');
+        assert.equal(nextFor('pn6'), 'pn7');
+        assert.equal(nextFor('pn7'), null);
         fake.calls[0].resolve();
         await opening;
         await bridge.receive({ type: 'show', id: 'pn5', yaw: 0, arrows: {} });
-        assert.equal(preload({ id: 'pn5' }, { nodeId: 'pn6' }), false);
+        assert.equal(preload({ id: 'pn5' }, { nodeId: 'pn6' }), true);
+        assert.equal(preload({ id: 'pn5' }, { nodeId: 'pn7' }), true);
+        assert.equal(nextFor('pn5'), null);
     });
 
     test('a viewer that fails to load says so, and the next open tries again', async () => {
@@ -278,5 +303,50 @@ describe('photo viewer bridge (the page the app shows)', () => {
         }
         assert.equal(fake.calls.length, 0);
         assert.deepEqual(posted, []);
+    });
+});
+
+describe('the photo cache through the app page (no viewer needed)', () => {
+    const phone = (id) => `/storage/panoramas/${id}-phone.jpg`;
+
+    test('prefetch downloads the known photos it is given, as phone copies, in order', async () => {
+        const fake = fakeLoad();
+        const { bridge, cache } = bridgeWith(fake);
+        await bridge.receive({ type: 'prefetch', ids: ['pn7', 'zz', 'pn5'] });
+        await settle();
+        await settle();
+        assert.deepEqual(cache.fetched, [phone('pn7'), phone('pn5')]);
+        assert.equal(fake.calls.length, 0);
+    });
+
+    test('prefetch downloads nothing on Data Saver or 2G', async () => {
+        const { bridge, cache } = bridgeWith(fakeLoad(), DATA, { slow: () => true });
+        await bridge.receive({ type: 'prefetch', ids: ['pn5', 'pn6'] });
+        await settle();
+        assert.deepEqual(cache.fetched, []);
+    });
+
+    test('cacheStatus says how many photos are kept', async () => {
+        const { bridge, posted } = bridgeWith(fakeLoad(), DATA, { cache: memoryCache([phone('pn6')]) });
+        await bridge.receive({ type: 'cacheStatus' });
+        assert.deepEqual(posted.at(-1), { type: 'cache', saved: 1, total: 3, offline: false, available: true });
+    });
+
+    test('saveAll downloads the missing photos with progress, then forgetSaved removes them', async () => {
+        const { bridge, posted, cache } = bridgeWith(fakeLoad(), DATA, { cache: memoryCache([phone('pn6')]) });
+        await bridge.receive({ type: 'saveAll' });
+        assert.deepEqual(cache.fetched, [phone('pn5'), phone('pn7')]);
+        assert.deepEqual(
+            posted.filter((message) => message.type === 'saving'),
+            [
+                { type: 'saving', done: 1, total: 3 },
+                { type: 'saving', done: 2, total: 3 },
+                { type: 'saving', done: 3, total: 3 },
+            ],
+        );
+        assert.equal(posted.at(-1).saved, 3);
+        await bridge.receive({ type: 'forgetSaved' });
+        assert.equal(posted.at(-1).saved, 0);
+        assert.equal(posted.at(-1).offline, false);
     });
 });

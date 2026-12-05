@@ -9,6 +9,8 @@ import { createRouteGuide, type RouteGuide, type RouteSpot } from '@/lib/street-
 import { colors, fonts, radius, space } from '@/theme';
 
 import { Icon } from '../icon';
+import { PhotoCachePage } from './photo-cache-page';
+import type { CacheCommand } from './photo-sphere-shared';
 import type { PhotoGuide } from './photo-viewer';
 import { STREET_VIEW_BLUE } from './street-view-layer';
 
@@ -114,3 +116,24 @@ const styles = StyleSheet.create({
   seeTitle: { fontFamily: fonts.semibold, fontSize: 15, color: STREET_VIEW_BLUE },
   seeName: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
 });
+
+// A key that changes with the list of photos (a new route, a reroute), so each list is sent once.
+function listKey(ids: string[]) {
+  let hash = 0;
+  for (const char of ids.join(',')) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return hash;
+}
+
+/**
+ * Downloads the route's photos into this phone's photo cache as soon as there is a route, so "See the way" and "See
+ * this spot" open at once: the website's photo page, hidden (photo-cache-page.tsx), which skips photos already kept
+ * and downloads nothing on Data Saver. Shown only while the viewer is closed: the viewer downloads the way ahead itself.
+ */
+export function RoutePhotoDownload({ spots }: { spots: RouteSpot[] }) {
+  const ids = spots.map((spot) => spot.id);
+  const key = listKey(ids);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const command = useMemo<CacheCommand | null>(() => (ids.length ? { key, type: 'prefetch', ids } : null), [key]);
+  if (!command) return null;
+  return <PhotoCachePage command={command} />;
+}

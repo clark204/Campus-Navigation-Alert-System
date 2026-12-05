@@ -19,6 +19,7 @@
     },
     "dependencies": {
         "@photo-sphere-viewer/core": "^5.15.1",
+        "@photo-sphere-viewer/gyroscope-plugin": "^5.15.1",
         "@photo-sphere-viewer/markers-plugin": "^5.15.1",
         "@photo-sphere-viewer/virtual-tour-plugin": "^5.15.1",
         "@turf/along": "^7.4.0",

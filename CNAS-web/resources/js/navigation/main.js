@@ -4,6 +4,9 @@ import { loadMapData } from '../map-data.js';
 import { COLORS } from '../map-style.js';
 import { addPanoramas } from '../panorama-map.js';
 import { sharedPhoto } from '../panoramas.js';
+import { sharedPhotoCache } from '../photo-cache.js';
+import { createPrefetcher } from '../photo-prefetch.js';
+import { isPhone, isSlowConnection } from '../photo-sharpen.js';
 import {
     addEvacuationTargets,
     blockedEdges,
@@ -521,7 +524,19 @@ async function init(root) {
         const text = id === offeredId && session ? session.tracker.next.text : spot.text;
         return { bearing: spot.bearing, text, caption: spot.caption, nextId: routePhotos.nextAfter(id)?.id ?? null };
     };
-    const openRoutePhoto = (id, offered = false) => photos.open(id, { guide: routeGuide(offered ? id : null) });
+    // The route's photos are downloaded into this device's photo cache as soon as there is a route (photo-prefetch.js),
+    // so street view opens at once along it. Once a route photo is open, the viewer downloads the way ahead itself
+    // (sharp copies first), so this one stops. Nothing on Data Saver or 2G.
+    const routePrefetch = createPrefetcher({ cache: sharedPhotoCache() });
+    const prefetchRoutePhotos = () => {
+        const urls = routePhotos.spots.map((spot) => spot.point.image).filter(Boolean);
+        if (!urls.length || (isPhone(navigator) && isSlowConnection(navigator.connection))) routePrefetch.stop();
+        else routePrefetch.run(urls);
+    };
+    const openRoutePhoto = (id, offered = false) => {
+        routePrefetch.stop();
+        return photos.open(id, { guide: routeGuide(offered ? id : null) });
+    };
 
     const routePhotoRow = $('[data-route-photos]');
     const renderRoutePhotoRow = () => {
@@ -556,6 +571,7 @@ async function init(root) {
         const destinationName = plan?.to.name;
         routePhotos.setRoute(route, maneuvers, destinationName);
         debugPhotos?.setRoute(route, maneuvers, destinationName);
+        prefetchRoutePhotos();
         renderRoutePhotoRow();
         renderDebug();
     };

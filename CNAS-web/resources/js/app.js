@@ -256,6 +256,11 @@ const voiceDirections = document.querySelector('[data-voice-directions]');
 if (voiceDirections) {
     import('./voice-directions.js').then(({ initVoiceDirections }) => initVoiceDirections(voiceDirections));
 }
+// Portal Settings → Navigation: "Street view photos", saved on this browser for offline.
+const photoOffline = document.querySelector('[data-photo-offline]');
+if (photoOffline) {
+    import('./photo-offline.js').then(({ initPhotoOffline }) => initPhotoOffline(photoOffline));
+}
 
 const pushSubscribersLive = document.querySelector('[data-push-subscribers-live]');
 if (pushSubscribersLive) {

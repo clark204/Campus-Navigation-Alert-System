@@ -178,7 +178,7 @@ export function tourNodes(points, links = new Map()) {
 
 // The viewer around one tour: open(id) shows the overlay and starts the viewer at that photo, turned to `yaw` (a
 // compass bearing); moving between photos happens inside the viewer; close() hides the overlay and frees the viewer
-// (it holds a large image on the GPU). `load(container, { nodes, startId, yaw, onNode, onView, arrowFor })` starts the
+// (it holds a large image on the GPU). `load(container, { nodes, startId, yaw, onNode, onView, arrowFor, nextFor })` starts the
 // viewer library and resolves to { show(id, yaw), destroy(), zoomIn?(), zoomOut?() }. `ui` is the overlay:
 // { container, show(point, guide), hide(), fail(), view?({ yaw, fov }) } — view hears where the photo looks.
 // retry() opens the photo again after a failed load.
@@ -223,10 +223,12 @@ export function createViewerSession({ points, links = new Map(), load, ui }) {
                 showUi(nodeId);
             };
             const arrowFor = (nodeId) => guideFor(nodeId)?.bearing ?? null;
+            // The photos ahead on the route are downloaded while this one is looked at (panorama-viewer.js).
+            const nextFor = (nodeId) => guideFor(nodeId)?.nextId ?? null;
             const onView = (view) => {
                 if (current === loading) ui.view?.(view);
             };
-            const started = (opening ??= load(ui.container, { nodes, startId: id, yaw: facing, onNode, onView, arrowFor }));
+            const started = (opening ??= load(ui.container, { nodes, startId: id, yaw: facing, onNode, onView, arrowFor, nextFor }));
             try {
                 const loaded = await started;
                 if (opening !== started) return false; // closed while loading

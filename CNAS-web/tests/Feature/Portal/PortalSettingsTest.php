@@ -75,6 +75,16 @@ class PortalSettingsTest extends TestCase
             ->assertSee($heading);
     }
 
+    public function test_the_navigation_tab_can_save_street_view_photos_on_this_device(): void
+    {
+        $this->actingAs($this->student())
+            ->get(route('student.settings', ['tab' => 'navigation']))
+            ->assertSee('Street view photos')
+            ->assertSee('data-photo-offline data-map-url="'.route('api.map').'"', false)
+            ->assertSee('data-photo-offline-save', false)
+            ->assertSee('data-photo-offline-remove', false);
+    }
+
     public function test_the_alerts_tab_has_the_on_and_off_control_for_this_device(): void
     {
         $this->actingAs($this->student())
