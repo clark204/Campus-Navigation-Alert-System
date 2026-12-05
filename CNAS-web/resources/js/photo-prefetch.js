@@ -100,6 +100,8 @@ export function createPrefetcher({ cache }) {
             });
         },
         stop: () => replace(),
+        /** Stops the list (someone tapped to another photo), but keeps the download under way if it is one of `keep`. */
+        pause: (keep = []) => replace(keep),
     };
 }
 

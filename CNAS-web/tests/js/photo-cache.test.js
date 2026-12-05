@@ -119,6 +119,37 @@ describe('the photo cache (photo-cache.js)', () => {
         assert.equal(await cache.has('/panorama-data/p5.jpg'), false);
     });
 
+    test('two asking for the same photo at once share one download', async () => {
+        const { cache, server } = setup();
+        const [one, two] = await Promise.all([cache.fetchPhoto('/a.jpg'), cache.fetchPhoto('/a.jpg')]);
+        assert.equal(server.requests.length, 1);
+        assert.equal(await one.text(), await two.text());
+        assert.equal(cache.pending('/a.jpg'), null, 'forgotten once kept');
+    });
+
+    test("a download made elsewhere (the viewer's own) is joined while it runs, and kept", async () => {
+        const { cache, server } = setup();
+        let finish;
+        const viewerDownload = new Promise((resolve) => (finish = resolve));
+        const kept = cache.track('/a.jpg', viewerDownload);
+        assert.equal(cache.pending('https://cnas.test/a.jpg'), kept, 'found by absolute URL too');
+        const joined = cache.fetchPhoto('/a.jpg');
+        finish(new Blob(['viewer bytes'], { type: 'image/jpeg' }));
+        assert.equal(await (await joined).text(), 'viewer bytes');
+        assert.equal(server.requests.length, 0);
+        assert.equal(await (await cache.match('/a.jpg')).text(), 'viewer bytes');
+    });
+
+    test('a joined download that fails is started again, and a failed one is forgotten', async () => {
+        const { cache, server } = setup();
+        const failed = cache.track('/a.jpg', Promise.reject(new Error('aborted by its owner')));
+        const joined = cache.fetchPhoto('/a.jpg');
+        await assert.rejects(failed);
+        assert.equal(await (await joined).text(), 'bytes of /a.jpg');
+        assert.equal(server.requests.length, 1);
+        assert.equal(cache.pending('/a.jpg'), null);
+    });
+
     test('asks the browser once to keep the photos under storage pressure', async () => {
         let asked = 0;
         const { cache } = setup({ storage: { persist: async () => asked++ } });

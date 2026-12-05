@@ -115,6 +115,10 @@ export function createPhotoViewerBridge({ container, load, post, nodes, cache = 
             arrowFor: (nodeId) => route.arrows[nodeId] ?? null,
             nextFor: (nodeId) => route.next[nodeId] ?? null,
             navbar: false,
+            // The app draws its own "Loading photo…" for the first photo, and its Next spot and expand buttons sit
+            // over the photo's bottom edge (above Android's navigation bar when full screen): keep clear of them.
+            firstLoadIndicator: false,
+            controlsBottom: '4.5rem',
             preload: (node, link) => !Object.keys(route.next).length || route.next[node.id] === link.nodeId,
         });
         loading = started;

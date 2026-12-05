@@ -47,6 +47,11 @@ export function createPhotoCache({
         }
     };
 
+    // Downloads under way, by absolute URL: someone asking for a photo that is already coming (the prefetcher and the
+    // viewer, the viewer's preload and the photo being opened) joins that download instead of starting a second one.
+    const inflight = new Map();
+    const pending = (url) => inflight.get(key(url)) ?? null;
+
     const keepHdUnderCap = async (cache) => {
         const hd = (await cache.keys()).filter((request) => isHd(request.url));
         for (const request of hd.slice(0, Math.max(0, hd.length - MAX_HD))) await cache.delete(request);
@@ -71,17 +76,49 @@ export function createPhotoCache({
         },
         /** Whether the photo is on this device (without reading it). */
         has: async (url) => (await cached(url)) !== null,
-        /** Keeps a photo downloaded some other way (the viewer's own download). */
+        /** Keeps a photo downloaded some other way. */
         store,
-        /** The photo from this device, else downloaded (and kept). Rejects when the download fails or is aborted. */
+        /** The download of `url` under way (a Promise of its Blob), or null. */
+        pending,
+        /**
+         * Keeps a photo being downloaded some other way (the viewer's own download, `download` is a Promise of its
+         * Blob): whoever asks for it meanwhile joins it. Resolves to the Blob once it is kept.
+         */
+        track(url, download) {
+            const id = key(url);
+            const kept = Promise.resolve(download).then(async (blob) => {
+                await store(url, blob);
+                return blob;
+            });
+            inflight.set(id, kept);
+            const forget = () => {
+                if (inflight.get(id) === kept) inflight.delete(id);
+            };
+            kept.then(forget, forget);
+            return kept;
+        },
+        /**
+         * The photo from this device, else the download already under way, else downloaded (and kept). Rejects when
+         * the download fails or `signal` aborts it. A joined download that someone else aborted is started again.
+         */
         async fetchPhoto(url, { signal } = {}) {
             const hit = await this.match(url);
             if (hit) return hit;
-            const response = await fetcher(url, { signal });
-            if (!response.ok) throw new Error(`The photo answered ${response.status}.`);
-            const blob = asJpeg(await response.blob());
-            await store(url, blob);
-            return blob;
+            const joined = pending(url);
+            if (joined) {
+                try {
+                    return await joined;
+                } catch (error) {
+                    if (signal?.aborted) throw error;
+                }
+            }
+            return this.track(
+                url,
+                fetcher(url, { signal }).then(async (response) => {
+                    if (!response.ok) throw new Error(`The photo answered ${response.status}.`);
+                    return asJpeg(await response.blob());
+                }),
+            );
         },
         /** How many of `urls` are on this device. */
         async count(urls) {

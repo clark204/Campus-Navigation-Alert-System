@@ -123,6 +123,33 @@ describe('the prefetcher (one download at a time)', () => {
         );
     });
 
+    test('pause (a tap to another photo) keeps the download when it is that photo, and drops the rest', async () => {
+        const { cache, downloads, finish, settle } = slowCache();
+        const prefetcher = createPrefetcher({ cache });
+        const done = prefetcher.run(['/b.jpg', '/c.jpg']);
+        await settle();
+        prefetcher.pause(['/b.jpg']);
+        assert.equal(await done, false);
+        assert.equal(downloads[0].aborted, false);
+        await finish('/b.jpg');
+        await settle();
+        assert.deepEqual(
+            downloads.map((d) => d.url),
+            ['/b.jpg'],
+            'c is not started',
+        );
+    });
+
+    test('pause aborts a download the tap does not need', async () => {
+        const { cache, downloads, settle } = slowCache();
+        const prefetcher = createPrefetcher({ cache });
+        prefetcher.run(['/b.jpg']);
+        await settle();
+        prefetcher.pause(['/x.jpg']);
+        await settle();
+        assert.equal(downloads[0].aborted, true);
+    });
+
     test('stop aborts the download and the list', async () => {
         const { cache, downloads, settle } = slowCache();
         const prefetcher = createPrefetcher({ cache });
