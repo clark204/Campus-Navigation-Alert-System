@@ -80,33 +80,45 @@
     "file": "assets/panorama-replace-CtFzFV6c.js",
     "name": "panorama-replace"
   },
-  "_panorama-viewer-CwSCeIoe.js": {
-    "file": "assets/panorama-viewer-CwSCeIoe.js",
+  "_panorama-viewer-BElrBKMp.css": {
+    "file": "assets/panorama-viewer-BElrBKMp.css",
+    "src": "_panorama-viewer-BElrBKMp.css"
+  },
+  "_panorama-viewer-RbnQm3-1.js": {
+    "file": "assets/panorama-viewer-RbnQm3-1.js",
     "name": "panorama-viewer",
     "imports": [
       "_preload-helper-Cwmi1B0x.js",
       "_map-style-DX-9WkrO.js",
-      "_photo-links-ByBUKtWD.js"
+      "_panoramas-DcwH5i3-.js",
+      "_photo-links-DmNOG67x.js",
+      "_photo-prefetch-BD1QAAMA.js"
     ],
     "dynamicImports": [
       "node_modules/@photo-sphere-viewer/core/index.module.js",
       "node_modules/@photo-sphere-viewer/virtual-tour-plugin/index.module.js",
-      "node_modules/@photo-sphere-viewer/markers-plugin/index.module.js"
+      "node_modules/@photo-sphere-viewer/markers-plugin/index.module.js",
+      "node_modules/@photo-sphere-viewer/gyroscope-plugin/index.module.js"
     ],
     "css": [
-      "assets/panorama-viewer-DchvfrW3.css"
+      "assets/panorama-viewer-BElrBKMp.css"
     ]
   },
-  "_panorama-viewer-DchvfrW3.css": {
-    "file": "assets/panorama-viewer-DchvfrW3.css",
-    "src": "_panorama-viewer-DchvfrW3.css"
+  "_panoramas-DcwH5i3-.js": {
+    "file": "assets/panoramas-DcwH5i3-.js",
+    "name": "panoramas"
   },
-  "_photo-links-ByBUKtWD.js": {
-    "file": "assets/photo-links-ByBUKtWD.js",
+  "_photo-links-DmNOG67x.js": {
+    "file": "assets/photo-links-DmNOG67x.js",
     "name": "photo-links",
     "imports": [
-      "_graph-X9NtR0h5.js"
+      "_graph-X9NtR0h5.js",
+      "_panoramas-DcwH5i3-.js"
     ]
+  },
+  "_photo-prefetch-BD1QAAMA.js": {
+    "file": "assets/photo-prefetch-BD1QAAMA.js",
+    "name": "photo-prefetch"
   },
   "_preload-helper-Cwmi1B0x.js": {
     "file": "assets/preload-helper-Cwmi1B0x.js",
@@ -131,17 +143,26 @@
     "src": "node_modules/@photo-sphere-viewer/core/index.css"
   },
   "node_modules/@photo-sphere-viewer/core/index.module.js": {
-    "file": "assets/index.module-ttyLA2Eg.js",
+    "file": "assets/index.module-wAP8aLIs.js",
     "name": "index.module",
     "src": "node_modules/@photo-sphere-viewer/core/index.module.js",
     "isDynamicEntry": true
+  },
+  "node_modules/@photo-sphere-viewer/gyroscope-plugin/index.module.js": {
+    "file": "assets/index.module-CAeY61V2.js",
+    "name": "index.module",
+    "src": "node_modules/@photo-sphere-viewer/gyroscope-plugin/index.module.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "node_modules/@photo-sphere-viewer/core/index.module.js"
+    ]
   },
   "node_modules/@photo-sphere-viewer/markers-plugin/index.css": {
     "file": "assets/markers-plugin-bcyvfz32.css",
     "src": "node_modules/@photo-sphere-viewer/markers-plugin/index.css"
   },
   "node_modules/@photo-sphere-viewer/markers-plugin/index.module.js": {
-    "file": "assets/index.module-BO_g068Z.js",
+    "file": "assets/index.module-tNJ1RQJw.js",
     "name": "index.module",
     "src": "node_modules/@photo-sphere-viewer/markers-plugin/index.module.js",
     "isDynamicEntry": true,
@@ -154,7 +175,7 @@
     "src": "node_modules/@photo-sphere-viewer/virtual-tour-plugin/index.css"
   },
   "node_modules/@photo-sphere-viewer/virtual-tour-plugin/index.module.js": {
-    "file": "assets/index.module-C6NmpkU1.js",
+    "file": "assets/index.module-C5e_nBmd.js",
     "name": "index.module",
     "src": "node_modules/@photo-sphere-viewer/virtual-tour-plugin/index.module.js",
     "isDynamicEntry": true,
@@ -172,7 +193,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-n33Nxmzg.css",
+    "file": "assets/app-D1gWvd7W.css",
     "name": "app",
     "names": [
       "app.css"
@@ -259,7 +280,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-ZBU1oI0I.js",
+    "file": "assets/app-Bgk4NsfB.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -284,6 +305,7 @@
       "resources/js/settings-tabs.js",
       "resources/js/qr-print.js",
       "_voice-directions-BsqUx2uX.js",
+      "resources/js/photo-offline.js",
       "resources/js/push-subscribers-live.js",
       "resources/js/panorama-map-editor.js",
       "resources/js/table-search.js",
@@ -351,7 +373,7 @@
     ]
   },
   "resources/js/navigation/main.js": {
-    "file": "assets/main-BVIagKb0.js",
+    "file": "assets/main-BjzwKby6.js",
     "name": "main",
     "src": "resources/js/navigation/main.js",
     "isEntry": true,
@@ -362,8 +384,10 @@
       "_constants-Dy1vTNv4.js",
       "_map-style-DX-9WkrO.js",
       "_graph-X9NtR0h5.js",
-      "_photo-links-ByBUKtWD.js",
-      "_panorama-viewer-CwSCeIoe.js",
+      "_panoramas-DcwH5i3-.js",
+      "_photo-links-DmNOG67x.js",
+      "_photo-prefetch-BD1QAAMA.js",
+      "_panorama-viewer-RbnQm3-1.js",
       "_router-DvREFtkd.js",
       "_evacuation-bB-fs7SF.js",
       "_voice-directions-BsqUx2uX.js"
@@ -373,7 +397,7 @@
     ]
   },
   "resources/js/panorama-map-editor.js": {
-    "file": "assets/panorama-map-editor-LBDkKU6E.js",
+    "file": "assets/panorama-map-editor-DKjImS_s.js",
     "name": "panorama-map-editor",
     "src": "resources/js/panorama-map-editor.js",
     "isDynamicEntry": true,
@@ -383,7 +407,8 @@
       "_map-data-Cg9VBJqy.js",
       "_map-style-DX-9WkrO.js",
       "_graph-X9NtR0h5.js",
-      "_photo-links-ByBUKtWD.js",
+      "_panoramas-DcwH5i3-.js",
+      "_photo-links-DmNOG67x.js",
       "_panorama-replace-CtFzFV6c.js"
     ],
     "dynamicImports": [
@@ -391,15 +416,16 @@
     ]
   },
   "resources/js/panoramas-list.js": {
-    "file": "assets/panoramas-list-B-trnS-y.js",
+    "file": "assets/panoramas-list-BemZFSNX.js",
     "name": "panoramas-list",
     "src": "resources/js/panoramas-list.js",
     "isDynamicEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
       "_graph-X9NtR0h5.js",
-      "_photo-links-ByBUKtWD.js",
-      "_panorama-viewer-CwSCeIoe.js"
+      "_panoramas-DcwH5i3-.js",
+      "_photo-links-DmNOG67x.js",
+      "_panorama-viewer-RbnQm3-1.js"
     ]
   },
   "resources/js/panoramas-replace.js": {
@@ -417,16 +443,29 @@
     "src": "resources/js/panoramas-upload.js",
     "isDynamicEntry": true
   },
+  "resources/js/photo-offline.js": {
+    "file": "assets/photo-offline-DT1FqY86.js",
+    "name": "photo-offline",
+    "src": "resources/js/photo-offline.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_map-data-Cg9VBJqy.js",
+      "_panoramas-DcwH5i3-.js",
+      "_photo-prefetch-BD1QAAMA.js"
+    ]
+  },
   "resources/js/photo-viewer-embed.js": {
-    "file": "assets/photo-viewer-embed-CjqUsrt2.js",
+    "file": "assets/photo-viewer-embed-DQO4rRx2.js",
     "name": "photo-viewer-embed",
     "src": "resources/js/photo-viewer-embed.js",
     "isEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
       "_graph-X9NtR0h5.js",
-      "_photo-links-ByBUKtWD.js",
-      "_panorama-viewer-CwSCeIoe.js"
+      "_panoramas-DcwH5i3-.js",
+      "_photo-links-DmNOG67x.js",
+      "_photo-prefetch-BD1QAAMA.js",
+      "_panorama-viewer-RbnQm3-1.js"
     ]
   },
   "resources/js/push-subscribers-live.js": {
