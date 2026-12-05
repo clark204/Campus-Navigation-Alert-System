@@ -10,6 +10,7 @@ import { GoogleAccountCard } from './google-account-card';
 import { Icon } from './icon';
 import { MenuList } from './portal-parts';
 import { PushCard } from './push-card';
+import { OfflinePhotosCard } from './street-view/offline-photos-card';
 import { TccLogo } from './tcc-logo';
 import { BackLink, Detail, Screen, Title } from './ui';
 import { WebLinks } from './web-links';
@@ -69,6 +70,8 @@ export function AccountScreen({ backLabel }: { backLabel?: string } = {}) {
 
       <Text style={type.heading}>Directions</Text>
       <VoiceDirectionsCard />
+      {/* Students and faculty: admins manage the photos on the website. */}
+      {!isAdmin(user) && <OfflinePhotosCard />}
 
       <Text style={type.heading}>Sign-in</Text>
       <MenuList

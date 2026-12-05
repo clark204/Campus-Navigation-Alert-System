@@ -12,7 +12,9 @@ export type SphereMessage =
   | { type: 'shown'; id: string }
   | { type: 'node'; id: string }
   | { type: 'failed' }
-  | { type: 'view'; yaw: number; fov: number };
+  | { type: 'view'; yaw: number; fov: number }
+  | { type: 'saving'; done: number; total: number }
+  | { type: 'cache'; saved: number; total: number; offline: boolean; available: boolean };
 
 /** The route on the photos: photo id → the route arrow's bearing, and → the next photo (the only one loaded ahead). */
 export type SphereRoute = { arrows: Record<string, number>; next: Record<string, string> };
@@ -51,3 +53,19 @@ export const sphereCommand = (request: SphereRequest) => ({
 });
 
 export const routeCommand = (route: SphereRoute) => ({ type: 'route', arrows: route.arrows, next: route.next });
+
+/**
+ * What the hidden photo page (photo-cache-page.tsx) is asked to do with the photo cache on this phone: download these
+ * photos (the route's, as soon as there is a route), save every photo for offline, remove the saved ones, or say how
+ * many are kept. Each new `key` is sent once.
+ */
+export type CacheCommand =
+  | { key: number; type: 'prefetch'; ids: string[] }
+  | { key: number; type: 'saveAll' | 'forgetSaved' | 'cacheStatus' };
+
+export type CachePageProps = { command: CacheCommand | null; onMessage?: (message: SphereMessage) => void };
+
+/** The message the page gets for a command (the key stays in the app). */
+export function cacheCommandMessage(command: CacheCommand) {
+  return command.type === 'prefetch' ? { type: command.type, ids: command.ids } : { type: command.type };
+}

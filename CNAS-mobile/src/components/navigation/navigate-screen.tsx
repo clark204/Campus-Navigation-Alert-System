@@ -18,7 +18,7 @@ import { colors, fonts, space, type } from '@/theme';
 import { usePillSpace } from '../alert-overlays';
 import { Icon } from '../icon';
 import { PhotoViewer, type ViewerRoute } from '../street-view/photo-viewer';
-import { RoutePhotoRow, SeeSpotButton, useRouteGuide, viewerGuide } from '../street-view/route-photos';
+import { RoutePhotoDownload, RoutePhotoRow, SeeSpotButton, useRouteGuide, viewerGuide } from '../street-view/route-photos';
 import { useMapFrame, ZoomableMap, type CameraTarget } from '../zoomable-map';
 import { AheadHighlight, DestinationPin, EdgeArrow, RouteLayer, SAFE_COLOR, StartDot, UserDot } from './map-layers';
 import { CollapsibleSheet, sheetSummary, visibleSheetHeight } from './collapsible-sheet';
@@ -634,6 +634,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
         onScan={scan}
       />
 
+      {!photo && <RoutePhotoDownload spots={routePhotos.spots} />}
       <PhotoViewer open={photo ? { id: photo.id, yaw: photo.yaw } : null} map={map} guide={photoGuide} route={viewerRoute} onClose={() => setPhoto(null)} />
     </>
   );
