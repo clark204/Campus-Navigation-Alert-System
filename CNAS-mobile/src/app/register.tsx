@@ -5,7 +5,9 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { BackLink, Body, Button, Checkbox, Detail, Field, Notice, Screen, Title } from '@/components/ui';
+import { openWebsite } from '@/components/web-links';
 import { api, ApiError, errorMessage, filePart } from '@/lib/api';
+import { PRIVACY_URL } from '@/lib/config';
 import { counter, NAME_MAX } from '@/lib/limits';
 import { useSession } from '@/lib/session';
 import type { CorDraft } from '@/lib/types';
@@ -128,6 +130,13 @@ function CorStep({ restartMessage, onUploaded }: { restartMessage: string | null
           don&apos;t store your questions or the answers: the last few are kept, encrypted, for up to 2 hours so it can
           follow the conversation, and &quot;Clear&quot; removes them. We only count how it is used (the kind of question,
           never the words) for 90 days.
+        </Text>
+        <Text style={styles.privacyText}>
+          This is the short version.{' '}
+          <Text style={styles.privacyLink} onPress={() => openWebsite(PRIVACY_URL)} accessibilityRole="link">
+            Read the full privacy notice
+          </Text>
+          .
         </Text>
       </View>
 
@@ -300,6 +309,7 @@ const styles = StyleSheet.create({
   step: { fontFamily: fonts.semibold, fontSize: 15, color: colors.secondary },
   privacy: { backgroundColor: '#F3ECEA', borderRadius: radius.md, padding: space.md, gap: space.sm },
   privacyText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: colors.text },
+  privacyLink: { fontFamily: fonts.semibold, color: colors.primary, textDecorationLine: 'underline' },
   file: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 4 },
   fileName: { flex: 1 },
   error: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.error },

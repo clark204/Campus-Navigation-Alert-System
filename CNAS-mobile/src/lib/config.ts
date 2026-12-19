@@ -5,3 +5,6 @@ const fromEnv = process.env.EXPO_PUBLIC_API_URL;
 export const SITE_URL = (fromEnv && fromEnv.trim() !== '' ? fromEnv.trim() : 'https://tcc-mapsafe.online').replace(/\/+$/, '');
 
 export const API_URL = `${SITE_URL}/api`;
+
+/** The full privacy notice (CNAS-web pages/privacy-page). */
+export const PRIVACY_URL = `${SITE_URL}/privacy`;
