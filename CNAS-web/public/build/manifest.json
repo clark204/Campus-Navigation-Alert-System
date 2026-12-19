@@ -214,7 +214,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-BmDPm4FW.css",
+    "file": "assets/app-BS16Feys.css",
     "name": "app",
     "names": [
       "app.css"
@@ -310,7 +310,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CsS9EwN7.js",
+    "file": "assets/app-B3rgHToa.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -372,7 +372,7 @@
     ]
   },
   "resources/js/campus-walk/index.js": {
-    "file": "assets/campus-walk-Csk_GU9J.js",
+    "file": "assets/campus-walk-OUiKAqd7.js",
     "name": "campus-walk",
     "src": "resources/js/campus-walk/index.js",
     "isDynamicEntry": true,
