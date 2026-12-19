@@ -1,4 +1,4 @@
-// The moving background of the sign in page (partials/campus-walk): a student walks on the campus map from room to room,
+// The moving background of sign in and registration (partials/campus-walk): a student walks on the campus map from room to room,
 // stops halfway, reads "Continue walking" and goes on. The campus, rooms and paths come from GET /api/map, as on
 // /navigate. If the map can't load, the plain maroon background stays.
 import { loadMapData } from '../map-data.js';
@@ -13,6 +13,7 @@ const SPEED = 0.82; // student heights per second
 const STRIDE = 0.8; // student heights per full step
 const BRAKE = 0.35; // seconds to speed up or slow down
 const CAMERA_SECONDS = 0.6;
+const MIN_MAP_HEIGHT = 240;
 const FIRST_ROOM = 'ComLab 4';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -98,16 +99,20 @@ function start(root, campus) {
     function measurePlace() {
         const s = section.getBoundingClientRect();
         const c = card.getBoundingClientRect();
-        height = student.offsetHeight;
         if (WIDE.matches) {
             const top = words.getBoundingClientRect().bottom - s.top + 16;
-            const place = { x: 28, y: top, w: c.left - s.left - 60, h: s.height - top - 28 };
+            // On a long page the map stays on the first screen.
+            const bottom = Math.min(s.height, innerHeight - section.offsetTop);
+            const place = { x: 28, y: top, w: c.left - s.left - 60, h: Math.max(bottom - top - 28, MIN_MAP_HEIGHT) };
             const k = Math.min(place.w / box.w, place.h / box.h);
             view = { k, follow: false, x: place.x + (place.w - box.w * k) / 2, y: place.y + (place.h - box.h * k) / 2, width: c.left - s.left };
         } else {
             view = { k: 3.4, follow: true, x: view?.x, y: view?.y, width: s.width, foot: c.top - s.top - 30 };
         }
         $('map').style.width = `${box.w * view.k}px`;
+        // Beside a wide card the map is small, so the student is too.
+        student.style.setProperty('--size', String(view.follow ? 1 : clamp(view.k / 3.2, 0.6, 1)));
+        height = student.offsetHeight;
     }
 
     const spot = (p) => [(p[0] - box.x) * view.k, (p[1] - box.y) * view.k];
