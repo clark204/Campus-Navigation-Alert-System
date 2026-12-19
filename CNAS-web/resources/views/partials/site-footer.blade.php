@@ -72,7 +72,7 @@
             <p>© {{ date('Y') }} Tagoloan Community College. All rights reserved.</p>
             <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
                 @include('partials.app-download-link', ['class' => 'font-semibold text-secondary hover:text-white'])
-                <a href="#" class="hover:text-white">Privacy & transparency</a>
+                <a href="{{ route('privacy') }}" class="hover:text-white">Privacy</a>
                 <a href="#top" aria-label="Back to top"
                     class="flex size-10 items-center justify-center rounded-full border border-secondary/50 bg-primary text-lg text-white hover:bg-primary-hover">↑</a>
             </div>

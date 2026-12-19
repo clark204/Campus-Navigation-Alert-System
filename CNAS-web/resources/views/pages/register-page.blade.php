@@ -62,6 +62,10 @@
                     “Clear” removes them. We only count how it is used (the kind of question, never the words) for
                     {{ App\Models\AssistantLog::RETENTION_DAYS }} days.
                 </p>
+                <p class="mt-1">
+                    This is the short version.
+                    <a href="{{ route('privacy') }}" target="_blank" class="font-semibold text-primary underline underline-offset-2">Read the full privacy notice<span class="sr-only"> (opens in a new tab)</span></a>.
+                </p>
             </div>
 
             <div>

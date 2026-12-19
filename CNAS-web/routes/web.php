@@ -317,6 +317,10 @@ Route::middleware(['guest', SetCacheHeaders::using('no_store;private')])->group(
     Route::view('/password/no-email', 'pages.no-email-access-page')->name('password.no-email');
 });
 
+// The privacy notice (RA 10173): open to everyone, signed in or not, verified or not. Its URL is on Google's consent
+// screen (docs/registration.md), so don't rename it. no-store: the header and the footer form depend on the session.
+Route::view('/privacy', 'pages.privacy-page')->middleware(SetCacheHeaders::using('no_store;private'))->name('privacy');
+
 // Google sends both "Continue with Google" and Settings → Link Google back here (one redirect URI in Google Cloud), so
 // guests and signed-in users both reach it; GoogleController tells them apart.
 Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->middleware('throttle:google-login')->name('google.callback');
