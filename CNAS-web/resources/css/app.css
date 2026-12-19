@@ -340,3 +340,21 @@
 @media (prefers-reduced-motion: reduce) {
     .assistant-dot { animation: none; opacity: 0.8; }
 }
+
+/* The privacy notice (pages/privacy-page): long reading text, so its type is set here once instead of on every tag. */
+@layer components {
+    .privacy-notice > section { scroll-margin-top: 2rem; }
+    .privacy-notice > section + section { @apply mt-14 border-t border-border pt-14; }
+    .privacy-notice h2 { @apply text-2xl font-semibold tracking-tight text-primary sm:text-3xl; }
+    .privacy-notice h3 { @apply mt-8 text-base font-semibold text-text-primary; }
+    .privacy-notice section > :is(p, ul) { @apply mt-3 max-w-[68ch] text-base leading-7 text-text-primary/85; }
+    .privacy-notice section > ul { @apply list-disc space-y-2 pl-5 marker:text-secondary; }
+    .privacy-notice :is(p, section > ul) a { @apply font-semibold text-primary underline underline-offset-4; }
+}
+/* The retention bars grow to their length once, on load. */
+@media (prefers-reduced-motion: no-preference) {
+    .privacy-bar { animation: privacy-bar 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+}
+@keyframes privacy-bar {
+    from { width: 0; }
+}

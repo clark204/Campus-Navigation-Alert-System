@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { PRIVACY_URL } from '@/lib/config';
 import { voice } from '@/lib/navigation/voice';
 import { ROLE_LABELS, fullName, initials, isAdmin, webArea } from '@/lib/roles';
 import { useSession } from '@/lib/session';
@@ -89,6 +90,9 @@ export function AccountScreen({ backLabel }: { backLabel?: string } = {}) {
           <WebLinks links={[{ title: 'Admin console', detail: 'Alerts, accounts, map data and settings', icon: 'shield', url: webArea(user) }]} />
         </>
       )}
+
+      <Text style={type.heading}>Privacy</Text>
+      <WebLinks links={[{ title: 'Privacy notice', detail: 'What we keep, for how long, and your rights', icon: 'file', url: PRIVACY_URL }]} />
 
       <SignOutButton />
 
