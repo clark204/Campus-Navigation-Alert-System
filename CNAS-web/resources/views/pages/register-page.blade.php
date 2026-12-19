@@ -35,44 +35,13 @@
                 @enderror
             </div>
 
-            <div class="rounded-xl border border-border bg-primary/5 px-4 py-3 text-xs leading-5 text-text-muted">
-                <p class="font-semibold text-text-primary">Data privacy notice</p>
-                <p class="mt-1">
-                    Under the Data Privacy Act of 2012 (RA 10173), your COR is used only to verify that you are enrolled at
-                    Tagoloan Community College for this term. The file is deleted as soon as it has been read. We keep only
-                    your student ID, name, college and email.
-                </p>
-                <p class="mt-1">
-                    Your COR also lists your classes. On the next step you choose whether to save them (subject, section,
-                    day, time and room) as your class schedule. Only you can see your schedule, and you can change or
-                    delete it at any time.
-                </p>
-                <p class="mt-1">
-                    Each time you sign in, we record the time, your IP address and your device (for example "Chrome on
-                    Android") for security. These records are kept for {{ App\Models\LoginActivity::RETENTION_DAYS }} days.
-                </p>
-                <p class="mt-1">
-                    If you use Sign in with Google, we receive your Google account ID, name and email from Google, only to
-                    sign you in. We keep only the account ID, to recognise your Google account next time.
-                </p>
-                <p class="mt-1">
-                    If you use Ask TCC NAV, the assistant in the portal, your question is sent to an AI service to answer
-                    it. We don’t store your questions or the answers: the last few are kept, encrypted, for up to
-                    {{ intdiv(config('assistant.history_minutes', 120), 60) }} hours so it can follow the conversation, and
-                    “Clear” removes them. We only count how it is used (the kind of question, never the words) for
-                    {{ App\Models\AssistantLog::RETENTION_DAYS }} days.
-                </p>
-                <p class="mt-1">
-                    This is the short version.
-                    <a href="{{ route('privacy') }}" target="_blank" class="font-semibold text-primary underline underline-offset-2">Read the full privacy notice<span class="sr-only"> (opens in a new tab)</span></a>.
-                </p>
-            </div>
-
+            {{-- Ticking the box or clicking the link opens the notice below, and "I agree" ticks the box (resources/js/privacy-notice.js).
+                 Without JavaScript the link goes to the full notice and the box is ticked by hand. --}}
             <div>
                 <label class="flex items-start gap-2.5 text-xs text-text-muted">
                     <input type="checkbox" name="consent" value="1" @checked(old('consent')) class="mt-0.5 size-4 rounded accent-primary"
                         @error('consent') aria-invalid="true" aria-describedby="consent-error" @enderror>
-                    I have read the data privacy notice and agree to my COR being used to verify my enrollment.
+                    <span>I have read the <a href="{{ route('privacy') }}" target="_blank" data-privacy-open class="font-semibold text-primary underline underline-offset-2">data privacy notice</a> and agree to my COR being used to verify my enrollment.</span>
                 </label>
                 @error('consent') <p id="consent-error" class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
             </div>
@@ -82,5 +51,46 @@
                 Upload and continue <span aria-hidden="true">→</span>
             </button>
         </form>
+
+        {{-- Same look as the "Get the TCC NAV app" dialog (app-download in app.css). The words scroll, the buttons stay. --}}
+        <dialog data-privacy-notice aria-labelledby="privacy-notice-title" closedby="any"
+            class="app-download app-download--modal max-w-xl overscroll-contain text-text-primary backdrop:overflow-hidden backdrop:overscroll-contain">
+            <div class="px-5 pt-5 pb-4 text-sm leading-6 text-text-muted sm:px-7 sm:pt-7">
+                <h2 id="privacy-notice-title" tabindex="-1" autofocus class="mb-3 text-lg font-semibold tracking-tight text-primary focus:outline-none">Data privacy notice</h2>
+                <p>
+                    Under the Data Privacy Act of 2012 (RA 10173), your COR is used only to verify that you are enrolled at
+                    Tagoloan Community College for this term. The file is deleted as soon as it has been read. We keep only
+                    your student ID, name, college and email.
+                </p>
+                <p class="mt-3">
+                    Your COR also lists your classes. On the next step you choose whether to save them (subject, section,
+                    day, time and room) as your class schedule. Only you can see your schedule, and you can change or
+                    delete it at any time.
+                </p>
+                <p class="mt-3">
+                    Each time you sign in, we record the time, your IP address and your device (for example "Chrome on
+                    Android") for security. These records are kept for {{ App\Models\LoginActivity::RETENTION_DAYS }} days.
+                </p>
+                <p class="mt-3">
+                    If you use Sign in with Google, we receive your Google account ID, name and email from Google, only to
+                    sign you in. We keep only the account ID, to recognise your Google account next time.
+                </p>
+                <p class="mt-3">
+                    If you use Ask TCC NAV, the assistant in the portal, your question is sent to an AI service to answer
+                    it. We don’t store your questions or the answers: the last few are kept, encrypted, for up to
+                    {{ intdiv(config('assistant.history_minutes', 120), 60) }} hours so it can follow the conversation, and
+                    “Clear” removes them. We only count how it is used (the kind of question, never the words) for
+                    {{ App\Models\AssistantLog::RETENTION_DAYS }} days.
+                </p>
+                <p class="mt-3">
+                    This is the short version.
+                    <a href="{{ route('privacy') }}" target="_blank" class="font-semibold text-primary underline underline-offset-2">Read the full privacy notice<span class="sr-only"> (opens in a new tab)</span></a>.
+                </p>
+            </div>
+            <form method="dialog" class="sticky bottom-0 grid grid-cols-[auto_1fr] gap-2 border-t border-border bg-surface px-5 py-4 sm:px-7">
+                <button value="close" class="min-h-11 rounded-xl px-4 text-sm font-semibold text-text-muted transition hover:bg-bg-light hover:text-primary">Close</button>
+                <button value="agree" class="min-h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-[inset_0_-3px_0_var(--color-secondary)] transition hover:bg-primary-hover">I agree</button>
+            </form>
+        </dialog>
     @endif
 @endsection
