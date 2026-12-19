@@ -15,9 +15,9 @@
       "_router-DvREFtkd.js"
     ]
   },
-  "_fonts-C9MNnjVw.css": {
-    "file": "assets/fonts-C9MNnjVw.css",
-    "src": "_fonts-C9MNnjVw.css"
+  "_fonts-bovGYhe3.css": {
+    "file": "assets/fonts-bovGYhe3.css",
+    "src": "_fonts-bovGYhe3.css"
   },
   "_graph-X9NtR0h5.js": {
     "file": "assets/graph-X9NtR0h5.js",
@@ -31,6 +31,13 @@
     "name": "incident",
     "imports": [
       "_evacuation-bB-fs7SF.js"
+    ]
+  },
+  "_instructions-CVecs8Ak.js": {
+    "file": "assets/instructions-CVecs8Ak.js",
+    "name": "instructions",
+    "imports": [
+      "_graph-X9NtR0h5.js"
     ]
   },
   "_instrument-sans-400-normal-D1W7dsQl.woff": {
@@ -75,6 +82,10 @@
     "css": [
       "assets/maplibre-gl-B2k4QVOw.css"
     ]
+  },
+  "_overpass-variable-normal-qAR8M_co.woff2": {
+    "file": "assets/overpass-variable-normal-qAR8M_co.woff2",
+    "src": "_overpass-variable-normal-qAR8M_co.woff2"
   },
   "_panorama-replace-CtFzFV6c.js": {
     "file": "assets/panorama-replace-CtFzFV6c.js",
@@ -193,12 +204,21 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-Bw3QG3uA.css",
+    "file": "assets/app-aO_UE2s-.css",
     "name": "app",
     "names": [
       "app.css"
     ],
     "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/css/landing.css": {
+    "file": "assets/landing-B-ptlKNW.css",
+    "name": "landing",
+    "names": [
+      "landing.css"
+    ],
+    "src": "resources/css/landing.css",
     "isEntry": true
   },
   "resources/js/accounts.js": {
@@ -352,6 +372,19 @@
     "src": "resources/js/email-change.js",
     "isDynamicEntry": true
   },
+  "resources/js/landing/index.js": {
+    "file": "assets/index-6dTP0ycX.js",
+    "name": "index",
+    "src": "resources/js/landing/index.js",
+    "isEntry": true,
+    "imports": [
+      "_map-data-Cg9VBJqy.js",
+      "_graph-X9NtR0h5.js",
+      "_instructions-CVecs8Ak.js",
+      "_router-DvREFtkd.js",
+      "_evacuation-bB-fs7SF.js"
+    ]
+  },
   "resources/js/live-page.js": {
     "file": "assets/live-page--d1RTGta.js",
     "name": "live-page",
@@ -373,7 +406,7 @@
     ]
   },
   "resources/js/navigation/main.js": {
-    "file": "assets/main-BjzwKby6.js",
+    "file": "assets/main-_0vSkONO.js",
     "name": "main",
     "src": "resources/js/navigation/main.js",
     "isEntry": true,
@@ -384,6 +417,7 @@
       "_constants-Dy1vTNv4.js",
       "_map-style-DX-9WkrO.js",
       "_graph-X9NtR0h5.js",
+      "_instructions-CVecs8Ak.js",
       "_panoramas-DcwH5i3-.js",
       "_photo-links-DmNOG67x.js",
       "_photo-prefetch-BD1QAAMA.js",
