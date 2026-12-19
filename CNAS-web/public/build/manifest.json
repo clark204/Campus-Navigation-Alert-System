@@ -1,4 +1,14 @@
 {
+  "_campus-data-D96cIxnX.js": {
+    "file": "assets/campus-data-D96cIxnX.js",
+    "name": "campus-data",
+    "imports": [
+      "_graph-X9NtR0h5.js",
+      "_instructions-CVecs8Ak.js",
+      "_router-DvREFtkd.js",
+      "_evacuation-bB-fs7SF.js"
+    ]
+  },
   "_constants-Dy1vTNv4.js": {
     "file": "assets/constants-Dy1vTNv4.js",
     "name": "constants"
@@ -204,7 +214,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-811mCDGw.css",
+    "file": "assets/app-BcnAUx4g.css",
     "name": "app",
     "names": [
       "app.css"
@@ -300,7 +310,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-e4TVJ8O0.js",
+    "file": "assets/app-CsS9EwN7.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -333,7 +343,8 @@
       "resources/js/panoramas-upload.js",
       "resources/js/panoramas-replace.js",
       "resources/js/panoramas-list.js",
-      "resources/js/campus-map.js"
+      "resources/js/campus-map.js",
+      "resources/js/campus-walk/index.js"
     ]
   },
   "resources/js/assistant.js": {
@@ -360,6 +371,16 @@
       "_map-style-DX-9WkrO.js"
     ]
   },
+  "resources/js/campus-walk/index.js": {
+    "file": "assets/campus-walk-Csk_GU9J.js",
+    "name": "campus-walk",
+    "src": "resources/js/campus-walk/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_map-data-Cg9VBJqy.js",
+      "_campus-data-D96cIxnX.js"
+    ]
+  },
   "resources/js/char-counter.js": {
     "file": "assets/char-counter-Nn5anqq6.js",
     "name": "char-counter",
@@ -373,16 +394,13 @@
     "isDynamicEntry": true
   },
   "resources/js/landing/index.js": {
-    "file": "assets/index-6dTP0ycX.js",
+    "file": "assets/index-C8WLAlBN.js",
     "name": "index",
     "src": "resources/js/landing/index.js",
     "isEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
-      "_graph-X9NtR0h5.js",
-      "_instructions-CVecs8Ak.js",
-      "_router-DvREFtkd.js",
-      "_evacuation-bB-fs7SF.js"
+      "_campus-data-D96cIxnX.js"
     ]
   },
   "resources/js/live-page.js": {
