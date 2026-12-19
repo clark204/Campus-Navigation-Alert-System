@@ -13,9 +13,7 @@
 @section('content.index')
     {{-- Fills the viewport below the h-18 (4.5rem) header. --}}
     <section class="relative isolate flex min-h-[calc(100svh-4.5rem)] flex-col overflow-hidden">
-        <img src="{{ asset('images/background.png') }}" alt="" fetchpriority="high"
-            class="absolute inset-0 -z-20 h-full w-full object-cover object-center">
-        <div class="absolute inset-0 -z-10 bg-linear-to-r from-primary-hover/95 via-primary/90 to-primary-hover/80"></div>
+        @include('partials.campus-walk')
 
         <div class="mx-auto w-full max-w-7xl px-5 pt-6 sm:px-8 lg:px-12">
             @include('partials.breadcrumbs', ['items' => [
@@ -24,20 +22,20 @@
             ]])
         </div>
 
-        <div class="mx-auto grid w-full max-w-7xl flex-1 items-center gap-10 px-5 py-10 sm:px-8 sm:py-12 lg:grid-cols-[1fr_minmax(0,28rem)] lg:gap-16 lg:px-12 lg:py-14">
-            <div class="h-full py-24 max-w-xl text-white max-lg:hidden">
+        <div class="mx-auto grid w-full max-w-7xl flex-1 items-center gap-10 px-5 pt-40 pb-10 sm:px-8 sm:pb-12 lg:grid-cols-[1fr_minmax(0,28rem)] lg:gap-16 lg:px-12 lg:py-14">
+            <div data-walk-words class="max-w-xl self-start text-white max-lg:hidden">
                 <p class="mb-6 flex items-center gap-3 text-[10px] font-semibold tracking-[.22em] text-[#ead59c]">
                     <span class="h-px w-9 bg-secondary"></span> ONE ACCOUNT. EVERY CORNER OF CAMPUS.
                 </p>
                 <h1 class="text-5xl leading-[1.07] font-semibold tracking-[-.045em] lg:text-6xl">
                     Welcome back<br><span class="text-[#dfbc59]">to TCC.</span>
                 </h1>
-                <p class="mt-6 mb-9 max-w-md text-base leading-7 text-white/75">
+                <p class="mt-6 max-w-md text-base leading-7 text-white/75">
                     Sign in to manage your campus experience.
                 </p>
             </div>
 
-            <div class="w-full rounded-3xl bg-surface p-7 shadow-2xl sm:p-9 max-lg:mx-auto max-lg:max-w-md">
+            <div data-walk-card class="w-full rounded-3xl bg-surface p-7 shadow-2xl sm:p-9 max-lg:mx-auto max-lg:max-w-md">
                 <p class="text-[10px] font-bold tracking-[.2em] text-secondary-hover">TCC NAV ACCOUNT</p>
                 <h2 class="mt-2 text-2xl font-semibold tracking-tight text-text-primary">Sign in</h2>
                 <p class="mt-2 text-sm text-text-muted">Use your school ID number or email address.</p>

@@ -80,6 +80,12 @@ export function campusFrom(data) {
         return routes.get(place.id);
     };
 
+    // The walk from a room or the gate to a room, as points; null without one.
+    const walkBetween = (from, to) => {
+        const route = findRoute(graph, from.nodeId, to.nodeId);
+        return route && pointsOf(route);
+    };
+
     // An example way out, from a room to the evacuation area; null without an area or a way there.
     const wayOutFrom = (place) => {
         const area = features.find((f) => f.properties.type === 'evacuation');
@@ -95,9 +101,10 @@ export function campusFrom(data) {
         walkways: data.paths.features
             .filter((f) => (f.properties.floor ?? 1) === 1)
             .map((f) => ({ type: f.properties.type, line: f.geometry.coordinates.map(toMeters) })),
-        gate: { name: gate.name, at: toMeters(graph.nodes.get(gate.nodeId).coord) },
+        gate: { name: gate.name, nodeId: gate.nodeId, at: toMeters(graph.nodes.get(gate.nodeId).coord) },
         places,
         routeTo,
+        walkBetween,
         wayOutFrom,
     };
 }

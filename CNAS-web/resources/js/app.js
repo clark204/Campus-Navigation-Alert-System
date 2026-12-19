@@ -310,6 +310,12 @@ if (document.querySelector('[data-campus-map]')) {
     import('./campus-map.js');
 }
 
+// Sign in: the student walking on the campus map in the background.
+const campusWalk = document.querySelector('[data-campus-walk]');
+if (campusWalk) {
+    import('./campus-walk/index.js').then(({ initCampusWalk }) => initCampusWalk(campusWalk));
+}
+
 // Registration: the data privacy notice opens in a pop-up.
 const privacyNotice = document.querySelector('[data-privacy-notice]');
 if (privacyNotice?.showModal) setUpPrivacyNotice(privacyNotice, document.querySelector('form:has([name="consent"])'));
