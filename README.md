@@ -45,7 +45,12 @@ All screenshots use made-up demo people and data.
 - Voice directions (off by default).
 - Saved and recent places for signed-in users.
 - During an emergency, "Show route to safety" goes around the danger zone.
-- Web only: 360° photos along the route.
+- 360° street view, like Google Maps: photos along the walkways and the route, a mini-map with a view cone, and
+  "Next spot" while walking.
+  - A "Loading photo…" indicator with progress when you move to the next spot.
+  - Photos are kept on the device and the route's photos are downloaded ahead. Signed-in users can save them all for
+    offline.
+  - On phones with a gyroscope, a button lets you look around by moving the phone (off until you turn it on).
 
 **Emergency alerts** (web and app)
 
@@ -190,7 +195,7 @@ Open pages that miss the push still show the alert, because they check `/api/ale
 | Web build | Vite with laravel-vite-plugin | 8.3 / 3.2 |
 | Web maps | MapLibre GL JS | 5.24 |
 | Geometry | Turf.js modules | 7.4 |
-| 360° photos | Photo Sphere Viewer | 5.15 |
+| 360° photos | Photo Sphere Viewer (virtual tour, markers, gyroscope plugins) | 5.15 |
 | Mobile | Expo SDK | 58 |
 | Mobile UI | React Native / React | 0.88 / 19.3 |
 | Mobile routing | Expo Router | 58 |
