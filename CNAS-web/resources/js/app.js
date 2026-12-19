@@ -310,7 +310,7 @@ if (document.querySelector('[data-campus-map]')) {
     import('./campus-map.js');
 }
 
-// Sign in: the student walking on the campus map in the background.
+// Sign in and registration: the student walking on the campus map in the background.
 const campusWalk = document.querySelector('[data-campus-walk]');
 if (campusWalk) {
     import('./campus-walk/index.js').then(({ initCampusWalk }) => initCampusWalk(campusWalk));

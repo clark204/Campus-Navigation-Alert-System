@@ -1,4 +1,4 @@
-// The rules of the walk on the sign in page, without the drawing (index.js): where the student goes, stops and what the
+// The rules of the walk behind sign in and registration, without the drawing (index.js): where the student goes, stops and what the
 // message says. Lengths are in meters.
 import { distanceText } from '../landing/campus-data.js';
 
