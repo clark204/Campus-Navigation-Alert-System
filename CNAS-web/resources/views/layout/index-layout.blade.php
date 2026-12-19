@@ -12,7 +12,7 @@
     @stack('styles.index')
 </head>
 
-<body id="top" class="bg-bg-light font-sans text-text-primary antialiased">
+<body id="top" class="bg-bg-light font-sans text-text-primary antialiased @yield('body.class')">
     <a href="#main-content"
         class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-4">Skip to content</a>
 
