@@ -1,3 +1,5 @@
+import { setUpPrivacyNotice } from './privacy-notice.js';
+
 // Show/hide toggle for password inputs (login and register pages).
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
     const input = document.getElementById(button.getAttribute('aria-controls'));
@@ -307,3 +309,7 @@ if (panoramasList) {
 if (document.querySelector('[data-campus-map]')) {
     import('./campus-map.js');
 }
+
+// Registration: the data privacy notice opens in a pop-up.
+const privacyNotice = document.querySelector('[data-privacy-notice]');
+if (privacyNotice?.showModal) setUpPrivacyNotice(privacyNotice, document.querySelector('form:has([name="consent"])'));
