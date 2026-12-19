@@ -35,6 +35,9 @@ Read this before touching alerts, push notifications, or the "I'm safe" check.
 - The forms: `admin/alert-wording-fields` (counters, "Under More details") with `admin/alert-phone-preview` (the takeover for an emergency, the toast otherwise), run by `resources/js/alert-wording.js`. App: `components/alert-admin/wording.tsx` (`WordingFields`, `PhonePreview`, on the send form's confirm step and Edit alert); `GET /api/alerts/form` sends `limits`.
 - Push: the title is the kind plus the alert's title ("EMERGENCY · FIRE: Fire on campus"), the body the location and "What to do now" (`AlertPushNotification::title()`, `kind()`, `body()`; shared with the phone push).
 
+## Never wider than the screen
+- Anything in the banner that can't shrink or wrap widens the whole page on a phone, and the takeover with it, so its text and buttons get cut off (this happened to guests until 2026-12-20). The route button and the answers wrap (`flex-wrap` in `partials/alert-banner`), and `partials/alert-safe-button` may shrink. After adding text there, check an emergency as a guest at 320 and 360 px.
+
 ## Nothing moves when an alert arrives (built 2026-11-23)
 - Web: a banner that was on the page at first render keeps its place; one a poll brings in later gets `data-floating` (fixed over the top, short lines only) so the page under it never jumps (`alerts/index.js`, `partials/alert-banner`).
 - App: no banner any more. Warnings, advisories and the end of an alert are toasts (`components/alert-toasts.tsx`, `lib/toasts.tsx`, `components/toast-host.tsx`), once per alert version; tapping one opens the Alerts screen. After the takeover is dismissed, a red pill under the status bar ("EMERGENCY · FIRE ›", `EmergencyPill` in `components/alert-overlays.tsx`) floats over every screen until the alert ends and reopens the takeover without the alarm. Navigation moves its instruction card and search row below the pill (`usePillSpace`). Toasts hide (and close) while the takeover is open.

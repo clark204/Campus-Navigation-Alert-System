@@ -59,7 +59,9 @@
         </div>
 
         @if (! ($compactBanner ?? false) || $canMarkSafe)
-            <div class="flex w-full gap-2 sm:w-auto group-data-[state=clear]/alert:hidden">
+            {{-- flex-wrap: on a phone the answers go under the route button when they don't fit beside it. Wider than the
+                 screen, they would stretch the whole page, and the takeover with it. --}}
+            <div class="flex w-full flex-wrap gap-2 sm:w-auto group-data-[state=clear]/alert:hidden">
                 @unless ($compactBanner ?? false)
                     <a href="{{ route('navigate', ['evacuate' => 1]) }}" data-route-to-safety @unless ($showsRoute) hidden @endunless
                         class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold whitespace-nowrap text-alarm transition hover:bg-red-50 sm:flex-none">

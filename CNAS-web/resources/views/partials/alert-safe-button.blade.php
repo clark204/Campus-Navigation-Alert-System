@@ -7,7 +7,7 @@
      campus is refused (SafetyAnswerer); the reason shows in data-mark-safe-status.
      $showsAnswers: an active emergency now; otherwise hidden until a poll brings one. --}}
 @use('App\Http\Requests\NeedHelpRequest')
-<div data-safety-answers @unless ($showsAnswers ?? false) hidden @endunless @class(['flex flex-col gap-2', 'shrink-0' => $size === 'small'])>
+<div data-safety-answers @unless ($showsAnswers ?? false) hidden @endunless @class(['flex flex-col gap-2', 'min-w-0 grow sm:grow-0' => $size === 'small'])>
     <form method="POST" action="{{ $alert ? route('alerts.safe', $alert) : '#' }}" data-mark-safe-form @if ($isGuest ?? false) data-guest @endif class="flex">
         @csrf
         <button type="submit" data-mark-safe @if ($markedSafe) data-marked disabled @endif
@@ -26,7 +26,7 @@
     </form>
     @if ($isGuest ?? false)
         <p data-mark-safe-status role="status" class="text-xs text-white/90 empty:hidden"></p>
-        <p @class(['text-white/80', 'text-xs' => $size === 'small', 'text-sm text-center' => $size === 'large'])>No account needed. Your location is only used to check you're on campus.</p>
+        <p @class(['text-white/80', 'text-xs sm:max-w-56' => $size === 'small', 'text-sm text-center' => $size === 'large'])>No account needed. Your location is only used to check you're on campus.</p>
     @endif
 
     <details data-need-help @if ($askedForHelp ?? false) data-requested @endif class="group/help">
