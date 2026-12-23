@@ -294,9 +294,10 @@ if (panoramasList) {
     import('./panoramas-list.js').then(({ initPanoramasList }) => initPanoramasList(panoramasList));
 }
 
-// Load the map bundle only on pages that show a campus map.
-if (document.querySelector('[data-campus-map]')) {
-    import('./campus-map.js');
+// Admin > Overview: the two-week road with the walking student, and where people go on the campus map.
+const signInRoad = document.querySelector('[data-sign-in-road]');
+if (signInRoad) {
+    import('./overview.js').then(({ initOverview }) => initOverview(signInRoad, document.querySelector('[data-people-go]')));
 }
 
 // Sign in and registration: the student walking on the campus map in the background.

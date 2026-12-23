@@ -37,7 +37,7 @@ Read this before touching buildings, paths, stairs, rooms, or the map export and
 - Names: `Admin/BuildingController`, `Admin/RoomController` (routes `admin.buildings.*`, `admin.rooms.*`), requests `UpdateBuildingRequest`, `UpdateRoomRequest`, views `admin/buildings-page`, `building-edit-page`, `rooms-page`, `room-edit-page`.
 - campus.geojson is one FeatureCollection. Each feature has `properties.kind` (`building`, `path`, `room` or `stair`), so the import knows which section it belongs to. Buildings and paths carry `landmark_name`. Rooms are `entrances` in the map payload.
 - `MAX_FLOORS` (10) lives in `CampusMap`.
-- Map look: `resources/js/map-style.js`, `campus-map.js` (MapLibre GL). The landing page draws the campus itself: landing.md
+- Map look: `resources/js/map-style.js` (MapLibre GL). The landing page, sign in and the small maps draw the campus themselves: landing.md, `resources/js/campus-walk/draw.js`
 
 ## Tests
 `tests/Feature/Admin/CampusMapFileTest.php`, `BuildingTest.php`, `RoomTest.php`, `tests/Feature/CampusMapImporterTest.php`, `CampusMapModelsTest.php`, `MapApiTest.php`, `tests/js/map-data.test.js`

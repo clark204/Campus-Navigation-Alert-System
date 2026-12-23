@@ -13,6 +13,7 @@ use App\Models\LoginActivity;
 use App\Models\SafetyCheck;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use NotificationChannels\WebPush\PushSubscription;
 
@@ -53,9 +54,10 @@ class AdminAnalytics
     }
 
     /**
-     * Total, by role, and new this week against last week (weeks start on Monday, campus time).
+     * Total, by role, new this week against last week (weeks start on Monday, campus time), and new per campus day of the
+     * sign-ins chart (only the days that have any).
      *
-     * @return array{total: int, by_role: array<string, int>, this_week: int, last_week: int}
+     * @return array{total: int, by_role: array<string, int>, this_week: int, last_week: int, new_by_day: array<string, int>}
      */
     private function accounts(CarbonImmutable $today): array
     {
@@ -68,6 +70,12 @@ class AdminAnalytics
             'by_role' => collect(UserRole::cases())->mapWithKeys(fn (UserRole $role) => [$role->value => (int) ($byRole[$role->value] ?? 0)])->all(),
             'this_week' => $created($week, $today->addDay()),
             'last_week' => $created($week->subWeek(), $week),
+            'new_by_day' => User::query()
+                ->where('created_at', '>=', $today->subDays(self::DAYS - 1)->utc())
+                ->oldest()
+                ->pluck('created_at')
+                ->countBy(fn (CarbonInterface $time) => $time->timezone(self::TIMEZONE)->toDateString())
+                ->all(),
         ];
     }
 
@@ -138,9 +146,10 @@ class AdminAnalytics
     }
 
     /**
-     * Alerts in the last 90 days (drills apart) and how many people answered the last emergency.
+     * Alerts in the last 90 days (drills apart) and how many accounts answered the last emergency. Guests can answer too: they
+     * are not in `answered`, which is out of `accounts`, but their calls for help are in `need_help`.
      *
-     * @return array{last_90: int, drills_90: int, last: array{title: string, is_drill: bool, sent_at: string, answered: int, need_help: int, accounts: int}|null}
+     * @return array{last_90: int, drills_90: int, last: array{id: int, title: string, is_drill: bool, sent_at: string, answered: int, need_help: int, accounts: int}|null}
      */
     private function alerts(CarbonImmutable $today): array
     {
@@ -151,10 +160,11 @@ class AdminAnalytics
             'last_90' => Alert::where('sent_at', '>=', $since)->count(),
             'drills_90' => Alert::where('sent_at', '>=', $since)->where('is_drill', true)->count(),
             'last' => $last === null ? null : [
+                'id' => $last->id,
                 'title' => $last->title,
                 'is_drill' => (bool) $last->is_drill,
                 'sent_at' => $last->sent_at->toIso8601String(),
-                'answered' => SafetyCheck::where('alert_id', $last->id)->count(),
+                'answered' => SafetyCheck::where('alert_id', $last->id)->whereNotNull('user_id')->count(),
                 'need_help' => SafetyCheck::where('alert_id', $last->id)->where('status', 'need_help')->count(),
                 'accounts' => User::where('role', '!=', UserRole::Admin)->count(),
             ],
@@ -184,19 +194,19 @@ class AdminAnalytics
     /**
      * The rooms people start directions to most (Recent) and save most.
      *
-     * @return array{started: list<array{name: string, count: int}>, saved: list<array{name: string, count: int}>}
+     * @return array{started: list<array{code: string, name: string, count: int}>, saved: list<array{code: string, name: string, count: int}>}
      */
     private function places(): array
     {
         $top = fn (string $table) => DB::table($table)
             ->join('rooms', 'rooms.id', '=', "{$table}.room_id")
-            ->selectRaw('rooms.name as name, count(*) as total')
-            ->groupBy('rooms.id', 'rooms.name')
+            ->selectRaw('rooms.code as code, rooms.name as name, count(*) as total')
+            ->groupBy('rooms.id', 'rooms.code', 'rooms.name')
             ->orderByDesc('total')
             ->orderBy('rooms.name')
             ->limit(self::TOP_PLACES)
             ->get()
-            ->map(fn ($row) => ['name' => (string) $row->name, 'count' => (int) $row->total])
+            ->map(fn ($row) => ['code' => (string) $row->code, 'name' => (string) $row->name, 'count' => (int) $row->total])
             ->all();
 
         return ['started' => $top('recent_places'), 'saved' => $top('saved_places')];

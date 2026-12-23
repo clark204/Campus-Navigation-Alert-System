@@ -97,7 +97,7 @@ class AdminLiveDataTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('Sign-ins, last 14 days')
-            ->assertSee('data-chart="sign-ins"', false);
+            ->assertSee('The last ')
+            ->assertSee('data-sign-in-road', false);
     }
 }
