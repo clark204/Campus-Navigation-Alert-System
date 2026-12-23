@@ -1,0 +1,1 @@
+import{r as e}from"./maplibre-gl-CscXqjSN.js";import{o as t,s as n}from"./storage-B7rHA850.js";var r=e({initVoiceDirections:()=>i});function i(e){let r=e.querySelector(`[data-voice-directions-input]`);r.checked=n(),r.addEventListener(`change`,()=>t(r.checked)),e.hidden=!1}export{r as n,i as t};
