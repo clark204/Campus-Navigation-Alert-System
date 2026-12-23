@@ -57,13 +57,13 @@ class PortalSettingsTest extends TestCase
         $this->actingAs($student)
             ->get(route('student.settings'))
             ->assertOk()
-            ->assertSee('id="tab-profile" role="tab" href="'.route('student.settings', ['tab' => 'profile']).'" aria-controls="profile"'."\n".'                    aria-selected="true"', false)
+            ->assertSee('id="tab-profile" role="tab" href="'.route('student.settings', ['tab' => 'profile']).'" aria-controls="profile"'."\n".'                        aria-selected="true"', false)
             ->assertSee('<section id="my-account" role="tabpanel" aria-labelledby="tab-my-account"  hidden', false)
             ->assertSeeInOrder(['Full name', 'Angelica Ramos Dela Cruz', 'School ID', '20260412', 'Program', 'College', 'College of Information Technology', 'Email', 'angelica@tcc.edu.ph'])
             ->assertSee('href="'.route('student.help', ['topic' => 'account']).'"', false);
     }
 
-    #[TestWith(['my-account', 'Email and password'])]
+    #[TestWith(['my-account', 'How you sign in'])]
     #[TestWith(['alerts', 'What each alert means'])]
     #[TestWith(['navigation', 'Voice directions'])]
     public function test_the_tab_in_the_query_opens(string $tab, string $heading): void
@@ -73,6 +73,52 @@ class PortalSettingsTest extends TestCase
             ->assertOk()
             ->assertSee('<section id="profile" role="tabpanel" aria-labelledby="tab-profile"  hidden', false)
             ->assertSee($heading);
+    }
+
+    public function test_the_profile_says_where_the_details_come_from_and_links_to_changing_the_email(): void
+    {
+        $change = 'href="'.route('student.settings', ['tab' => 'my-account']).'" class="-my-3';
+
+        $this->actingAs($this->student())
+            ->get(route('student.settings'))
+            ->assertSee('Your name, school ID and program come from your COR.')
+            ->assertSee($change, false);
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Faculty]))
+            ->get(route('faculty.settings'))
+            ->assertSee('The administrator set up your name and ID.')
+            ->assertDontSee('come from your COR');
+    }
+
+    public function test_a_password_error_shows_under_its_field_on_the_account_tab(): void
+    {
+        $this->actingAs($this->student())
+            ->followingRedirects()
+            ->put(route('student.settings.account.password'), [
+                'current_password' => 'not-my-password1',
+                'password' => 'brand-new-pass2',
+                'password_confirmation' => 'brand-new-pass2',
+            ])
+            ->assertOk()
+            ->assertSee('id="current_password-error"', false)
+            ->assertSee('aria-describedby="current_password-error"', false)
+            ->assertDontSee('id="password-error"', false);
+    }
+
+    public function test_the_password_rules_are_listed_with_the_new_password_field(): void
+    {
+        $this->actingAs($this->student())
+            ->get(route('student.settings', ['tab' => 'my-account']))
+            ->assertSeeInOrder(['id="password-hint"', 'data-rule="length"', 'At least 8 characters', 'data-rule="letter"', 'data-rule="number"'], false)
+            ->assertSee('aria-describedby="password-hint"', false)
+            ->assertSeeInOrder(['id="password_confirmation-hint"', 'data-rule="match"'], false);
+    }
+
+    public function test_the_alerts_tab_draws_what_a_phone_does_at_each_level(): void
+    {
+        $this->actingAs($this->student())
+            ->get(route('student.settings', ['tab' => 'alerts']))
+            ->assertSeeInOrder(['data-demo="advisory"', 'data-demo="warning"', 'data-demo="emergency"'], false);
     }
 
     public function test_the_navigation_tab_can_save_street_view_photos_on_this_device(): void
@@ -139,29 +185,50 @@ class PortalSettingsTest extends TestCase
         $this->assertTrue(password_verify('brand-new-pass2', $staff->fresh()->password));
     }
 
-    public function test_the_account_menu_links_to_the_settings_tabs_saved_places_and_help(): void
+    public function test_the_account_menu_is_the_school_id_with_the_settings_tabs(): void
     {
-        $this->actingAs($this->student())
-            ->get(route('student.dashboard'))
-            ->assertOk()
-            ->assertSee('aria-label="Account menu for Angelica Dela Cruz"', false)
-            ->assertSeeInOrder([
-                'angelica@tcc.edu.ph',
-                route('student.settings', ['tab' => 'profile']),
-                route('student.settings', ['tab' => 'my-account']),
-                route('student.settings', ['tab' => 'alerts']),
-                route('student.saved'),
-                route('student.help'),
-                'action="'.route('logout').'"',
-            ], false);
+        $student = $this->student();
+        $menu = $this->accountMenu($student, 'student.dashboard');
+
+        $order = [
+            'aria-label="Account menu for Angelica Dela Cruz"',
+            route('student.settings', ['tab' => 'profile']),
+            'Tagoloan Community College',
+            'Angelica Dela Cruz',
+            $student->school_id,
+            route('student.settings', ['tab' => 'my-account']),
+            route('student.settings', ['tab' => 'alerts']),
+            'data-push-status',
+            'action="'.route('logout').'"',
+        ];
+        $from = 0;
+        foreach ($order as $part) {
+            $at = strpos($menu, $part, $from);
+            $this->assertNotFalse($at, "{$part} is missing or out of order in the account menu.");
+            $from = $at + strlen($part);
+        }
+
+        // In the sidebar, so not repeated here.
+        $this->assertStringNotContainsString(route('student.saved'), $menu);
+        $this->assertStringNotContainsString(route('student.help'), $menu);
     }
 
     public function test_the_admin_account_menu_links_to_the_admin_settings(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::Admin]))
-            ->get(route('admin.dashboard'))
-            ->assertOk()
-            ->assertSee(route('admin.settings', ['tab' => 'my-account']), false)
-            ->assertDontSee(route('student.settings'), false);
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $menu = $this->accountMenu($admin, 'admin.dashboard');
+
+        $this->assertStringContainsString($admin->email, $menu);
+        $this->assertStringContainsString(route('admin.settings', ['tab' => 'my-account']), $menu);
+        $this->assertStringNotContainsString(route('student.settings'), $menu);
+        $this->assertStringNotContainsString('Tagoloan Community College', $menu);
+    }
+
+    private function accountMenu(User $user, string $route): string
+    {
+        $html = $this->actingAs($user)->get(route($route))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<details data-account-menu.*?<\/details>/s', $html, $match));
+
+        return $match[0];
     }
 }

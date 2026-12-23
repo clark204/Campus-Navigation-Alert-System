@@ -6,7 +6,7 @@ Read this before touching the page guests see first (`/`), its header or its foo
 - Redesigned 2026-12-19 ("Living map", picked from three mockups). Four parts: the campus drawing with "Where are you going?", the walking steps with one 360° photo, the emergency section, the sample class schedule.
 - Only the landing page has this look. Login, register, privacy and verify email keep the maroon header and the footer with the photo. The header and footer are still the shared partials (`partials/site-header`, `partials/site-footer`): `landing.css` restyles them under `body.landing`, so their links, forms and `data-*` hooks stay in one place.
 - The campus, rooms, distances and steps come from `GET /api/map` and the same modules as /navigate, so a room renamed or moved by the admin changes here too. The trees, the sample schedule and the "Danger near ComLab 4" example are made up.
-- The drawing is a small canvas script, not MapLibre, so phones download much less. `campus-map.js` (MapLibre) is still used by the admin dashboard.
+- The drawing is a small canvas script, not MapLibre, so phones download much less.
 - "Directions" and the sample classes open `/navigate?to=<room code>`.
 - Animation: the buildings rise and the route draws itself, once for each room picked; the gold line by the steps follows the scroll (CSS only). With reduced motion the finished picture shows at once.
 - The emergency alert banner, takeover and sound prompt are never restyled here and stay above everything.

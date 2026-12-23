@@ -32,13 +32,40 @@ class AlertsPresentationTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.alerts.index'))
             ->assertOk()
-            ->assertSee('No active alert')
-            ->assertSeeInOrder(['History', 'Scheduled drill', 'Drill', 'Emergency', 'False alarm'])
+            ->assertSee('No alert is active')
+            ->assertSeeInOrder(['Past alerts', 'Scheduled drill', 'Drill', 'Emergency', 'False alarm'])
             ->assertSee(route('admin.alerts.show', $alert), false)
-            ->assertSee('1 alert sent')
             ->assertDontSee('data-resolve-form', false)
             ->assertSee(route('admin.alerts.create'), false);
         Queue::assertNothingPushed();
+    }
+
+    public function test_with_no_active_alert_each_kind_opens_the_send_form_and_says_what_it_sends(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->travelTo('2026-11-10 04:00:00');
+        Alert::factory()->resolved()->create(['created_by' => $admin->id, 'sent_at' => now()->subDays(12)]);
+
+        $this->actingAs($admin)->get(route('admin.alerts.index'))
+            ->assertOk()
+            ->assertSee('The last alert was 1 week ago.')
+            ->assertSee('No drill has been held yet.')
+            ->assertSeeInOrder([route('admin.alerts.create', ['type' => 'fire']), 'data-shown', 'Full-screen alarm', 'Write alert'], false)
+            ->assertSeeInOrder([route('admin.alerts.create', ['type' => 'flood']), 'data-severity="warning"', 'data-title="Flooding on campus"', 'Popup with a chime'], false)
+            ->assertSeeInOrder([route('admin.alerts.create', ['type' => 'other']), 'data-severity="advisory"', 'Banner on every page'], false);
+    }
+
+    public function test_past_alerts_are_grouped_by_campus_day(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->travelTo('2026-11-10 04:00:00');
+        // 11:30 PM on Nov 8 and 12:30 AM on Nov 9, campus time: the same day in UTC.
+        foreach (['Late' => '2026-11-08 15:30:00', 'Early' => '2026-11-08 16:30:00', 'Last year' => '2025-11-08 04:00:00'] as $title => $sentAt) {
+            Alert::factory()->resolved()->create(['created_by' => $admin->id, 'title' => $title, 'sent_at' => $sentAt, 'resolved_at' => $sentAt]);
+        }
+
+        $this->actingAs($admin)->get(route('admin.alerts.index'))
+            ->assertSeeInOrder(['Mon, Nov 9', 'Early', '12:30 AM', 'Sun, Nov 8', 'Late', '11:30 PM', 'Sat, Nov 8, 2025', 'Last year']);
     }
 
     public function test_the_report_shows_the_original_wording_escaped_and_the_activity(): void
@@ -151,12 +178,16 @@ class AlertsPresentationTest extends TestCase
         $this->travel(1)->hour();
         $index = fn (array $filters) => $this->actingAs($admin)->get(route('admin.alerts.index', $filters))->assertOk();
 
-        $index(['q' => 'canteen'])->assertSee('Gas leak near canteen')->assertDontSee('October flood')->assertDontSee('November fire drill')->assertSee('1 alert match the filters');
+        $index(['q' => 'canteen'])->assertSee('Gas leak near canteen')->assertDontSee('October flood')->assertDontSee('November fire drill')->assertSee('1 alert matches the filters.')
+            // The tabs count what the other filters let through, and keep them.
+            ->assertSeeInOrder(['All <span class="tabular-nums">1</span>', 'Real <span class="tabular-nums">1</span>', 'Drills <span class="tabular-nums">0</span>'], false)
+            ->assertSee('q=canteen&amp;kind=drill', false);
         $index(['type' => 'flood'])->assertSee('October flood')->assertDontSee('Gas leak near canteen');
         $index(['severity' => 'advisory'])->assertSee('Gas leak near canteen')->assertDontSee('October flood');
         $index(['kind' => 'drill'])->assertSee('November fire drill')->assertDontSee('Gas leak near canteen');
         $index(['kind' => 'real'])->assertDontSee('November fire drill')->assertSee('October flood');
         $index(['month' => '2026-10'])->assertSee('October flood')->assertDontSee('Gas leak near canteen');
+        $index([])->assertSeeInOrder(['All months', 'November 2026', 'October 2026']);
         // Nonsense is ignored rather than failing.
         $index(['type' => 'meteor', 'month' => '2026-13', 'kind' => 'maybe'])->assertSee('October flood')->assertSee('Gas leak near canteen');
 

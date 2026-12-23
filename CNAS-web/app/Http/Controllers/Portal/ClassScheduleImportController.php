@@ -9,6 +9,7 @@ use App\Models\AcademicTerm;
 use App\Services\ClassSchedules;
 use App\Services\RegistrationService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -18,9 +19,16 @@ use Illuminate\View\View;
  */
 class ClassScheduleImportController extends Controller
 {
-    public function create(): View
+    public function create(Request $request, ClassSchedules $schedules): View
     {
-        return view('portal.schedule-import-page', ['role' => UserRole::Student, 'term' => AcademicTerm::current()]);
+        $classes = $schedules->forUser($request->user());
+
+        return view('portal.schedule-import-page', [
+            'role' => UserRole::Student,
+            'term' => AcademicTerm::current(),
+            'classes' => $classes,
+            'timetable' => $schedules->timetable($classes),
+        ]);
     }
 
     public function store(UploadCorRequest $request, RegistrationService $registrations, ClassSchedules $schedules): RedirectResponse

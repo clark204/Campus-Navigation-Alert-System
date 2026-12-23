@@ -41,6 +41,7 @@ class AdminApiRateLimitTest extends TestCase
 
     public function test_reads_allow_120_a_minute(): void
     {
+        $this->freezeSecond();
         Sanctum::actingAs($this->admin());
         [$perMinute] = AppServiceProvider::ADMIN_API_LIMITS['read'];
 
@@ -59,6 +60,7 @@ class AdminApiRateLimitTest extends TestCase
 
     public function test_changes_allow_30_a_minute_per_route(): void
     {
+        $this->freezeSecond();
         Sanctum::actingAs($this->admin());
         $concern = Concern::factory()->create();
         [$perMinute] = AppServiceProvider::ADMIN_API_LIMITS['write'];
@@ -94,6 +96,7 @@ class AdminApiRateLimitTest extends TestCase
 
     public function test_sending_an_alert_allows_5_a_minute(): void
     {
+        $this->freezeSecond();
         Sanctum::actingAs($this->admin());
         [$perMinute] = AppServiceProvider::ADMIN_API_LIMITS['sensitive'];
 

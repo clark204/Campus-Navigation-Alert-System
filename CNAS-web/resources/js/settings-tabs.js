@@ -81,6 +81,7 @@ export function initSettingsTabs(tablist) {
     };
     document.addEventListener('input', showDirtyTabs);
     document.addEventListener('change', showDirtyTabs);
+    showDirtyTabs(); // Something may be typed (or filled in by the browser) before this script loads.
 
     // Before any form on the page is sent (capture phase: before the confirm and submit-once handlers in app.js).
     document.addEventListener(

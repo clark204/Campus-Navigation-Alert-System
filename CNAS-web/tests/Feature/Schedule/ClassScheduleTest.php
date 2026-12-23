@@ -12,6 +12,7 @@ use App\Models\Building;
 use App\Models\ClassSchedule;
 use App\Models\Room;
 use App\Models\User;
+use App\Services\ClassSchedules;
 use Database\Seeders\CollegeSeeder;
 use Database\Seeders\ProgramSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -107,6 +108,41 @@ class ClassScheduleTest extends TestCase
             ->assertDontSee('Sunday');
     }
 
+    public function test_the_timetable_puts_overlapping_classes_side_by_side(): void
+    {
+        $class = ClassSchedule::factory()->for($this->student);
+        $first = $class->at(Weekday::Tue, '17:00', '20:00')->create();
+        $second = $class->at(Weekday::Tue, '17:30', '18:30')->create();
+        $third = $class->at(Weekday::Tue, '18:30', '19:30')->create(); // after the second, in the same lane
+        $later = $class->at(Weekday::Tue, '20:00', '21:30')->create();
+        $otherDay = $class->at(Weekday::Wed, '17:00', '20:00')->create();
+        $schedules = app(ClassSchedules::class);
+
+        $timetable = $schedules->timetable($schedules->forUser($this->student));
+
+        $this->assertSame(['lane' => 0, 'lanes' => 2], $timetable['slots'][$first->id]);
+        $this->assertSame(['lane' => 1, 'lanes' => 2], $timetable['slots'][$second->id]);
+        $this->assertSame(['lane' => 1, 'lanes' => 2], $timetable['slots'][$third->id]);
+        $this->assertSame(['lane' => 0, 'lanes' => 1], $timetable['slots'][$later->id]);
+        $this->assertSame(['lane' => 0, 'lanes' => 1], $timetable['slots'][$otherDay->id]);
+        $this->assertSame([16, 24], $timetable['hours']);
+        $this->assertSame(1.0, $timetable['shortest']);
+    }
+
+    public function test_the_class_in_progress_is_marked_on_campus_time(): void
+    {
+        $class = ClassSchedule::factory()->for($this->student);
+        $class->at(Weekday::Tue, '13:00', '14:30')->create();
+        $class->at(Weekday::Tue, '14:30', '16:00')->create();
+        $class->at(Weekday::Mon, '13:00', '14:30')->create();
+        $this->travelTo(Carbon::parse('2026-11-17 14:30', 'Asia/Manila')); // a Tuesday
+
+        $html = $this->actingAs($this->student)->get(route('student.schedule.index'))->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match_all('/class="class-card"[^>]*\sdata-now\s[^>]*data-from="870"/', $html));
+        $this->assertSame(1, preg_match_all('/class="class-card"[^>]*\sdata-now\s/', $html));
+    }
+
     public function test_a_room_on_the_map_gets_a_go_button_and_the_others_say_why_not(): void
     {
         Room::factory()->create(['code' => 'r6', 'name' => 'ComLab 1']);
@@ -181,16 +217,38 @@ class ClassScheduleTest extends TestCase
         Room::factory()->for(Building::factory()->state(['name' => 'NEE Building', 'landmark_name' => null]))->create(['code' => 'r17', 'name' => 'NEE 201', 'floor' => 2]);
         Room::factory()->create(['code' => 'r28', 'name' => 'NEE Bathroom', 'type' => RoomType::Cr]);
 
-        $this->actingAs($this->student)->get(route('student.schedule.create'))
+        $page = $this->actingAs($this->student)->get(route('student.schedule.create'))
             ->assertOk()
             ->assertDontSee('NEE Bathroom')
-            ->assertSeeInOrder([
-                '<option value="TBA" selected>Not announced yet</option>',
-                '<option value="Online" >Online class</option>',
-                '<optgroup label="NEE Building">',
-                '<option value="r17" >NEE 201 · 2nd floor</option>',
-                'Somewhere not on the map',
-            ], false);
+            ->assertSeeInOrder(['Not announced yet', 'Online class', 'Somewhere else', 'aria-label="NEE Building"', 'value="r17"', 'NEE 201 · 2nd floor'], false);
+
+        $this->assertSame(['TBA'], $this->pickedRooms($page));
+    }
+
+    /**
+     * The room choices the form shows picked (one, or none after a room was taken off the map).
+     *
+     * @return list<string>
+     */
+    private function pickedRooms(TestResponse $page): array
+    {
+        preg_match_all('/<input type="radio" name="room_choice" value="([^"]*)"[^>]*\schecked/', $page->getContent(), $picked);
+
+        return $picked[1];
+    }
+
+    public function test_the_form_gets_the_other_classes_of_the_term_for_the_day_beside_it(): void
+    {
+        $class = ClassSchedule::factory()->for($this->student)->at(Weekday::Thu, '16:00', '19:00')->create(['subject' => 'IT 119']);
+        ClassSchedule::factory()->for($this->student)->at(Weekday::Mon, '07:30', '09:00')->create(['subject' => 'IT 211', 'section' => null]);
+        ClassSchedule::factory()->for(User::factory())->at(Weekday::Mon, '07:30', '09:00')->create(['subject' => 'Not mine']);
+
+        $this->actingAs($this->student)->get(route('student.schedule.create'))
+            ->assertViewHas('otherClasses', fn ($others) => $others->pluck('subject')->all() === ['IT 211', 'IT 119']);
+        $this->actingAs($this->student)->get(route('student.schedule.edit', $class))
+            ->assertViewHas('otherClasses', fn ($others) => $others->all() === [
+                ['day' => 'mon', 'subject' => 'IT 211', 'section' => null, 'start' => 450, 'end' => 540, 'time' => '7:30 – 9:00 AM'],
+            ]);
     }
 
     #[TestWith(['ends_at', '16:00', 'The class must end after it starts.'])]
@@ -233,11 +291,10 @@ class ClassScheduleTest extends TestCase
         $onMap = ClassSchedule::factory()->for($this->student)->fromCor()->create(['room_text' => 'CompLab1']);
         $offMap = ClassSchedule::factory()->for($this->student)->fromCor()->create(['room_text' => 'FIELD']);
 
-        $this->actingAs($this->student)->get(route('student.schedule.edit', $onMap))
-            ->assertSee('<option value="r6" selected>ComLab 1</option>', false);
-        $this->actingAs($this->student)->get(route('student.schedule.edit', $offMap))
-            ->assertSee('<option value="other" selected>', false)
-            ->assertSee('value="FIELD"', false);
+        $this->assertSame(['r6'], $this->pickedRooms($this->actingAs($this->student)->get(route('student.schedule.edit', $onMap))));
+
+        $page = $this->actingAs($this->student)->get(route('student.schedule.edit', $offMap))->assertSee('value="FIELD"', false);
+        $this->assertSame(['other'], $this->pickedRooms($page));
     }
 
     public function test_a_cor_class_the_student_changes_becomes_manual(): void

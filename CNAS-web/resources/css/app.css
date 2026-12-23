@@ -1,5 +1,15 @@
 @import 'tailwindcss';
 @import './campus-walk.css';
+@import './day-line.css';
+@import './week.css';
+@import './class-form.css';
+@import './cor-import.css';
+@import './places.css';
+@import './overview.css';
+@import './alerts-page.css';
+@import './settings.css';
+@import './help.css';
+@import './sidebar.css';
 
 /* No @source into vendor/ or storage/: Tailwind scans the project as git has it (resources/, app/, ...). The GitHub
    Action that builds for the live site has no vendor/ (no composer install) and no compiled views, so classes found
@@ -81,6 +91,16 @@
     .google-button {
         @apply inline-flex items-center justify-center gap-3 border border-[#747775] bg-white font-medium text-[#1f1f1f] transition hover:bg-[#f2f2f2] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary active:bg-[#e8e8e8] disabled:cursor-wait disabled:opacity-70;
         font-family: Roboto, var(--font-sans);
+    }
+
+    /* The portal's buttons: .btn with .btn-primary (the page's main action) or .btn-soft. */
+    .btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-center text-sm font-semibold transition active:translate-y-px disabled:cursor-wait disabled:opacity-70; }
+    .btn-primary { @apply bg-primary text-white hover:bg-primary-hover; }
+    .btn-soft { @apply border border-border bg-surface text-primary hover:border-secondary hover:bg-secondary/10; }
+
+    /* The portal's account menu comes down from the top bar when it opens. */
+    .menu-drop {
+        @media (prefers-reduced-motion: no-preference) { animation: menu-drop .18s ease-out; }
     }
 
     .login-input { @apply w-full rounded-xl border border-border bg-bg-light px-4 py-3 text-sm text-text-primary transition placeholder:text-text-muted/70 focus:border-secondary focus:bg-white focus:ring-4 focus:ring-secondary/20 focus:outline-none aria-invalid:border-red-500 aria-invalid:focus:ring-red-500/15; }
@@ -250,6 +270,9 @@
 }
 
 /* A banner that arrives after the page loaded drops in over the top (alert-banner, data-floating). */
+@keyframes menu-drop {
+    from { opacity: 0; transform: translateY(-6px); }
+}
 @keyframes banner-drop {
     from { transform: translateY(-100%); }
 }
@@ -333,11 +356,29 @@
     30% { transform: translateY(-3px); opacity: 1; }
 }
 .assistant-dot { animation: assistant-step 1.1s ease-in-out infinite; }
+/* Beside the page on wide screens (data-assistant-beside, assistant.js): the page, a banner that drops in, the toasts and
+   the cards in the corner all end where the panel starts, so nothing is under or over it. Narrower it is a modal drawer over a dimmed page. */
+:root { --assistant-width: 25rem; }
+:root[data-assistant-beside] {
+    body { padding-right: var(--assistant-width); }
+    [data-alert-banner][data-floating] { right: var(--assistant-width); }
+    :is(.toast, [data-sound-prompt], [data-alert-popup]) { right: calc(var(--assistant-width) + 1.5rem); }
+}
+.assistant-panel {
+    &:modal { overscroll-behavior: contain; }
+    &::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgb(33 12 19 / 0.4); }
+    /* Nothing to clear yet. */
+    &:has(.assistant-thread:empty) [data-assistant-clear] { display: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
-    .assistant-panel[open] { animation: assistant-open 0.2s ease-out; }
+    .assistant-panel[open] { animation: assistant-open 0.22s ease-out; }
+    .assistant-panel::backdrop { animation: assistant-dim 0.22s ease-out; }
 }
 @keyframes assistant-open {
-    from { opacity: 0; transform: translateY(0.75rem); }
+    from { opacity: 0; transform: translateX(2rem); }
+}
+@keyframes assistant-dim {
+    from { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
     .assistant-dot { animation: none; opacity: 0.8; }
@@ -359,4 +400,17 @@
 }
 @keyframes privacy-bar {
     from { width: 0; }
+}
+/* The bell of the portal Home's alerts switch rings once on load, and again when alerts are turned on. */
+@media (prefers-reduced-motion: no-preference) {
+    .push-bell { transform-origin: 50% 10%; animation: bell-ring 0.9s ease-in-out 0.8s 1; }
+    [data-state='on'] .push-bell { animation: bell-ring-on 0.9s ease-in-out 1; }
+}
+@keyframes bell-ring {
+    20%, 60% { rotate: 14deg; }
+    40%, 80% { rotate: -12deg; }
+}
+@keyframes bell-ring-on {
+    20%, 60% { rotate: 18deg; }
+    40%, 80% { rotate: -16deg; }
 }

@@ -89,7 +89,7 @@ class AppServiceProvider extends ServiceProvider
         Password::defaults(fn () => Password::min(8)->letters()->numbers());
 
         // Site footer and portal Help & contact page: the contact details the admin saved on /admin/settings.
-        View::composer('partials.contact-details', fn (ViewInstance $view) => $view->with('contact', app(ContactDetails::class)->all()));
+        View::composer(['partials.contact-details', 'portal.contact-list'], fn (ViewInstance $view) => $view->with('contact', app(ContactDetails::class)->all()));
 
         // "Get the TCC NAV app" (docs/settings.md "Mobile app"): the download prompt, the footer and landing links and the
         // Settings cards. $appDownload is null while the switch is off or the link is empty, so nothing renders.

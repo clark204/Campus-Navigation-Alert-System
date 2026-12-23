@@ -15,11 +15,13 @@ use Database\Seeders\ProgramSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
- * "Next class" on the student's Home. 2026-11-16 is a Monday; times are campus time (Asia/Manila, UTC+8).
+ * The next class, and the day line and "Coming up" on the student's Home. 2026-11-16 is a Monday; times are campus time (Asia/Manila, UTC+8).
  */
 class NextClassTest extends TestCase
 {
@@ -89,19 +91,70 @@ class NextClassTest extends TestCase
         $this->assertNull(app(ClassSchedules::class)->next(new Collection, now()));
     }
 
-    public function test_home_shows_the_next_class_and_todays_classes_above_my_college(): void
+    public function test_home_shows_today_on_the_day_line_with_directions_to_the_next_class(): void
     {
-        // An IT room, so "My college" (the map's IT rooms) shows for this IT student.
-        Room::factory()->create(['code' => 'r6', 'name' => 'ComLab 1', 'is_it' => true]);
-        $this->classes()->firstWhere('subject', 'IT 102')->update(['room_text' => 'CompLab1']);
-        $this->travelTo(Carbon::parse('2026-11-16 10:00', 'Asia/Manila'));
+        Room::factory()->create(['code' => 'r6', 'name' => 'ComLab 1']);
+        [$afternoon, $morning, $wednesday] = $this->classes()->all();
+        $afternoon->update(['room_text' => 'CompLab1']);
 
-        $this->actingAs($this->student)
-            ->get(route('student.dashboard'))
-            ->assertOk()
-            ->assertSeeInOrder(['Next class', 'Today', 'IT 102', '1:00 – 2:30 PM', 'ComLab 1', 'IT 101', 'IT 102', 'My college'])
+        $this->homeAt('2026-11-16 10:00')
+            ->assertSeeInOrder(['Monday, 2 classes', 'IT 101 is finished', 'IT 102 starts at 1:00 PM', '1:00 – 2:30 PM', 'ComLab 1', 'Coming up'])
             ->assertSee(route('navigate').'?to=r6', false)
-            ->assertDontSee('IT 103');
+            ->assertSee('data-day-detail="'.$afternoon->id.'" >', false)
+            ->assertSee('data-day-detail="'.$morning->id.'"  hidden >', false)
+            ->assertDontSee('data-day-class="'.$wednesday->id.'"', false);
+    }
+
+    public function test_home_says_when_the_next_class_is_once_today_is_over(): void
+    {
+        $this->classes();
+
+        $this->homeAt('2026-11-16 15:00')->assertSeeInOrder(['That’s all for today', 'Wednesday: IT 103 at 10:00 AM']);
+        $this->homeAt('2026-11-17 09:00')->assertSeeInOrder(['Tuesday, no classes', 'No classes today', 'Tomorrow: IT 103 at 10:00 AM']);
+    }
+
+    public function test_coming_up_lists_the_next_two_days_with_classes_and_directions_to_their_rooms(): void
+    {
+        Room::factory()->create(['code' => 'r6', 'name' => 'ComLab 1']);
+        $this->classes()->firstWhere('subject', 'IT 103')->update(['room_text' => 'ComLab 1']);
+        ClassSchedule::factory()->for($this->student)->at(Weekday::Tue, '07:00', '09:00')->create(['subject' => 'IT 104', 'room_text' => 'ONLINE']);
+
+        $this->homeAt('2026-11-16 10:00')
+            ->assertSeeInOrder(['Coming up', 'Tomorrow', 'Tuesday, Nov 17', '7:00 AM', 'to 9:00 AM', 'IT 104', 'ONLINE', 'Wednesday', 'Nov 18', '10:00 AM', 'IT 103', 'ComLab 1'])
+            ->assertSee(route('navigate').'?to=r6', false);
+    }
+
+    /**
+     * @param  list<array{string, list<string>}>  $expected
+     */
+    #[TestWith(['2026-11-16 23:30', [['Wednesday', ['IT 103']], ['Monday', ['IT 101', 'IT 102']]]])]
+    #[TestWith(['2026-11-15 23:30', [['Tomorrow', ['IT 101', 'IT 102']], ['Wednesday', ['IT 103']]]])]
+    public function test_coming_up_skips_days_without_classes_and_goes_on_into_next_week(string $campusTime, array $expected): void
+    {
+        $home = app(ClassSchedules::class)->home($this->classes(), Carbon::parse($campusTime, 'Asia/Manila')->utc());
+
+        $this->assertSame($expected, array_map(fn (array $day) => [$day['when'], $day['classes']->pluck('subject')->all()], $home['comingUp']));
+    }
+
+    /**
+     * @param  array{string, string}  $times
+     * @param  array{int, int}  $hours
+     */
+    #[TestWith([['08:00', '09:30'], [6, 20]])]
+    #[TestWith([['05:30', '07:00'], [5, 20]])]
+    #[TestWith([['18:00', '21:30'], [6, 22]])]
+    public function test_the_day_line_is_long_enough_for_the_earliest_and_latest_class(array $times, array $hours): void
+    {
+        $class = ClassSchedule::factory()->for($this->student)->at(Weekday::Sat, ...$times)->create();
+
+        $this->assertSame($hours, app(ClassSchedules::class)->home(new Collection([$class]), now())['dayHours']);
+    }
+
+    private function homeAt(string $campusTime): TestResponse
+    {
+        $this->travelTo(Carbon::parse($campusTime, 'Asia/Manila'));
+
+        return $this->actingAs($this->student)->get(route('student.dashboard'))->assertOk();
     }
 
     public function test_home_points_a_student_without_a_schedule_to_import_and_add(): void
@@ -109,7 +162,7 @@ class NextClassTest extends TestCase
         $this->actingAs($this->student)
             ->get(route('student.dashboard'))
             ->assertOk()
-            ->assertSee('Next class')
+            ->assertSee('Your day starts with a schedule')
             ->assertSee(route('student.schedule.import'), false)
             ->assertSee(route('student.schedule.create'), false);
     }

@@ -3,12 +3,11 @@
 // /navigate. If the map can't load, the plain maroon background stays.
 import { loadMapData } from '../map-data.js';
 import { campusFrom } from '../landing/campus-data.js';
+import { drawMap, lay, path } from './draw.js';
 import { createStudent } from './student.js';
 import { measure, nextRoom, pointAt, tripStages } from './walk.js';
 
 const WIDE = matchMedia('(min-width: 64rem)'); // Tailwind's lg: the sign in card moves to the right
-const ROTATION = (130 * Math.PI) / 180; // the campus lies wide, with the gates in front
-const TILT = 0.72;
 const SPEED = 0.82; // student heights per second
 const STRIDE = 0.8; // student heights per full step
 const BRAKE = 0.35; // seconds to speed up or slow down
@@ -16,46 +15,12 @@ const CAMERA_SECONDS = 0.6;
 const MIN_MAP_HEIGHT = 240;
 const FIRST_ROOM = 'ComLab 4';
 
-const SVG = 'http://www.w3.org/2000/svg';
-const shape = (tag, attributes, text = '') => {
-    const el = document.createElementNS(SVG, tag);
-    for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
-    el.textContent = text;
-    return el;
-};
-
-const [cos, sin] = [Math.cos(ROTATION), Math.sin(ROTATION)];
-const lay = ([x, y]) => [x * cos - y * sin, -(x * sin + y * cos) * TILT];
-const path = (points) => points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('');
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 export function initCampusWalk(root) {
     return loadMapData(root.dataset.mapUrl)
         .then((data) => start(root, campusFrom(data)))
         .catch((error) => console.error('Campus map failed to load', error));
-}
-
-function drawMap(svg, campus) {
-    const ground = campus.ground.map(lay);
-    const [xs, ys] = [0, 1].map((axis) => ground.map((p) => p[axis]));
-    const box = { x: Math.min(...xs) - 4, y: Math.min(...ys) - 4 };
-    Object.assign(box, { w: Math.max(...xs) + 4 - box.x, h: Math.max(...ys) + 6 - box.y });
-    svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
-
-    const area = (kind, ring) => shape('path', { class: `walk-${kind}`, d: `${path(ring)}Z` });
-    const layers = [
-        area('ground', ground),
-        ...campus.areas.map((a) => area(a.type === 'evacuation' ? 'lawn' : 'court', a.ring.map(lay))),
-        ...campus.walkways.map((w) => shape('path', { class: 'walk-way', d: path(w.line.map(lay)) })),
-        ...campus.blocks.flatMap((b) => {
-            const ring = b.ring.map(lay);
-            const up = 1.2 + b.floors * 0.9;
-            return [area('wall', ring), area('roof', ring.map(([x, y]) => [x, y - up]))];
-        }),
-    ];
-    const route = ['walk-route-done', 'walk-route'].map((name) => shape('path', { class: name, pathLength: 1 }));
-    svg.replaceChildren(...layers, ...route);
-    return { box, route };
 }
 
 function start(root, campus) {

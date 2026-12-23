@@ -1,0 +1,296 @@
+/* My schedule / My classes (portal/schedule-page, portal/class-row, js/week.js): one list of classes, drawn in two ways by
+   the room it has. Narrow: day after day. From 56em: a timetable, where the empty spaces are free time.
+   Hours are counted from the timetable's first hour: --start and --end of a class, --now of the line. A class shares its
+   day's width with the classes it overlaps: --lane of --lanes. */
+.week {
+    container: week / inline-size;
+    /* The em of the @container rules below is this one: a full week (data-dense) changes to the timetable a fifth later. */
+    &[data-dense] { font-size: 1.2rem; }
+    > * { font-size: 1rem; }
+}
+
+/* ---------- A class. Its look says where it meets: maroon = a room on the map (with Go), rose = a room that isn't on the
+   map yet, striped = online, dashed = to be announced. The icon and words say the same. */
+.class-card {
+    --ink: var(--color-text-primary);
+    --soft: #565D64;
+    display: grid;
+    grid-template: 'name go edit' 'time go edit' 'place go edit' / minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 0.25rem;
+    padding: 0.75rem 0.5rem 0.75rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 0.875rem;
+    color: var(--ink);
+    font-size: 0.875rem;
+    line-height: 1.4;
+
+    &[data-place='map'] { --ink: #fff; --soft: rgb(255 255 255 / 0.82); background: var(--color-primary); }
+    &[data-place='unmapped'] { background: #F6EAEB; }
+    &[data-place='online'] { background: repeating-linear-gradient(45deg, #F3EEE8 0 6px, #F8F5F1 6px 12px); border-color: #EAE3DB; }
+    &[data-place='tba'] { border: 1px dashed #B9AFA5; background: var(--color-surface); }
+    &[data-now] { outline: 3px solid #F0B429; outline-offset: -1px; }
+}
+.class-name {
+    grid-area: name;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    span { color: var(--soft); font-weight: 400; }
+}
+.class-time { grid-area: time; color: var(--soft); font-variant-numeric: tabular-nums; }
+.class-now { margin-right: 0.25rem; padding: 0 0.375rem; border-radius: 0.375rem; background: #F0B429; color: var(--color-primary-hover); font-weight: 600; }
+.class-card:not([data-now]) .class-now { display: none; }
+.class-place {
+    grid-area: place;
+    min-width: 0;
+    p { font-size: inherit; line-height: inherit; }
+    p :is(span, svg) { color: var(--ink); }
+    p .italic { color: var(--soft); }
+}
+.class-go {
+    grid-area: go;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-width: 4rem;
+    min-height: 2.75rem;
+    border-radius: 0.625rem;
+    background: var(--color-secondary);
+    color: var(--color-primary-hover);
+    font-weight: 700;
+    transition: background-color 0.15s;
+    &:hover { background: #D9B040; }
+    &:focus-visible { outline-color: #fff; outline-offset: 2px; }
+}
+.class-edit {
+    grid-area: edit;
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border-radius: 0.625rem;
+    color: var(--soft);
+    transition: background-color 0.15s, color 0.15s;
+    svg { width: 1.125rem; height: 1.125rem; }
+    &:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
+    &:focus-visible { outline-offset: 0; }
+}
+
+/* ---------- Day after day */
+/* The days to jump to, under the top bar. Today is ringed in gold. */
+.week-jump {
+    position: sticky;
+    top: 4rem;
+    z-index: 10;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0.25rem;
+    margin: -0.5rem -0.25rem 0.75rem;
+    padding: 0.5rem 0.25rem;
+    background: var(--color-bg-light);
+
+    a {
+        display: grid;
+        align-content: center;
+        min-height: 3rem;
+        border: 1px solid var(--color-border);
+        border-radius: 0.75rem;
+        background: var(--color-surface);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        line-height: 1.3;
+        text-align: center;
+        transition: border-color 0.15s;
+        &:hover { border-color: var(--color-secondary); }
+        &:focus-visible { outline-offset: 1px; }
+        &[aria-current] { border-color: var(--color-secondary); box-shadow: inset 0 0 0 1px var(--color-secondary); color: var(--color-primary); }
+        &[data-empty] { background: none; color: var(--color-text-muted); }
+    }
+    small { color: #565D64; font-size: 0.75rem; font-weight: 400; }
+}
+.week-grid { display: grid; }
+.week-hours, .week-now { display: none; }
+.week-day {
+    padding-block: 1rem;
+    border-top: 1px solid var(--color-border);
+    /* Today comes first. */
+    &[aria-current] { order: -1; }
+    > header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+    h2 { font-weight: 600; scroll-margin-top: 9rem; }
+    header p { color: #565D64; font-size: 0.8125rem; }
+    ul { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+}
+.week-today { margin-left: 0.375rem; padding: 0.125rem 0.5rem; border-radius: 0.5rem; background: #F0B429; color: var(--color-primary-hover); font-size: 0.75rem; }
+
+@container week (40em <= width < 56em) {
+    .week-day { display: grid; grid-template-columns: 9rem minmax(0, 1fr); padding-block: 1.25rem; }
+    .week-day > header { flex-direction: column; justify-content: start; gap: 0.125rem; }
+    .week-day ul { margin-top: 0; }
+    .class-card { grid-template: 'time name go edit' 'time place go edit' / 10.5rem minmax(0, 1fr) auto auto; }
+}
+
+/* ---------- The timetable */
+@container week (width >= 56em) {
+    .week-jump { display: none; }
+
+    .week-grid {
+        /* Tall enough for the words of the shortest class (--shortest, in hours). */
+        --hour: clamp(4.5rem, 5.5rem / var(--shortest), 6rem);
+        --head: 4rem;
+        grid-template-columns: 3.75rem var(--columns);
+        border: 1px solid var(--color-border);
+        border-radius: 1.25rem;
+        background: var(--color-surface);
+        overflow: clip; /* not hidden: the day names must still stick to the top bar */
+    }
+
+    .week-hours {
+        position: relative;
+        display: block;
+        color: #565D64;
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+        span { position: absolute; top: calc(var(--head) + var(--at) * var(--hour) + 0.25rem); right: 0.5rem; white-space: nowrap; }
+        /* The corner beside the day names. */
+        &::before { content: ''; position: sticky; top: 4rem; z-index: 5; display: block; height: var(--head); border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
+    }
+
+    .week-day {
+        order: 0;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        border-left: 1px solid var(--color-border);
+        &[aria-current] { order: 0; }
+
+        /* Stays under the top bar while the hours scroll. */
+        > header {
+            position: sticky;
+            top: 4rem;
+            z-index: 5;
+            flex-direction: column;
+            align-items: start;
+            justify-content: center;
+            gap: 0;
+            height: var(--head);
+            padding-inline: 0.75rem;
+            border-bottom: 1px solid var(--color-border);
+            background: var(--color-surface);
+        }
+        h2 { display: flex; flex-wrap: wrap; align-items: center; font-size: 0.9375rem; line-height: 1.35; }
+        header p { font-size: 0.75rem; }
+    }
+
+    .week-lane {
+        position: relative;
+        height: calc(var(--hours) * var(--hour));
+        background: repeating-linear-gradient(to bottom, #EFEAE4 0 1px, transparent 1px var(--hour));
+    }
+    .week-day[aria-current] .week-lane { background-color: rgb(240 180 41 / 0.08); }
+    .week-lane ul { display: block; margin: 0; }
+
+    /* The time it is now, behind the classes: the class in progress has its own ring. */
+    .week-now {
+        position: absolute;
+        inset-inline: 0;
+        top: calc(var(--now) * var(--hour));
+        display: block;
+        height: 2px;
+        background: #D99A12;
+        &::before { content: ''; position: absolute; top: -4px; left: -5px; width: 10px; height: 10px; border-radius: 50%; background: inherit; }
+        &[hidden] { display: none; }
+    }
+
+    .class-slot {
+        position: absolute;
+        top: calc(var(--start) * var(--hour) + 2px);
+        left: calc(var(--lane) / var(--lanes) * 100% + 3px);
+        width: calc(100% / var(--lanes) - 6px);
+        height: calc((var(--end) - var(--start)) * var(--hour) - 3px);
+        container: class-slot / size;
+    }
+    .class-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        height: 100%;
+        padding: 0.5rem 0.625rem;
+        border-radius: 0.625rem;
+        font-size: 0.8125rem;
+        line-height: 1.35;
+    }
+    .class-name { padding-right: 1.5rem; font-size: 0.875rem; }
+    .class-edit {
+        position: absolute;
+        top: 0.25rem;
+        right: 0.25rem;
+        min-width: 1.75rem;
+        min-height: 1.75rem;
+        border-radius: 0.5rem;
+        svg { width: 0.9375rem; height: 0.9375rem; }
+    }
+    .class-go { min-height: 2.25rem; margin-top: auto; font-size: 0.875rem; }
+
+    /* A class of an hour or so: Go stands beside the room instead of under it, and a long name is cut (it is whole in
+       the tooltip, to screen readers and in the day list). */
+    @container class-slot (height < 8.5rem) {
+        .class-card { padding-block: 0.375rem; }
+        .class-name { display: -webkit-box; flex-shrink: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+        .class-go { position: absolute; right: 0.375rem; bottom: 0.375rem; min-width: 2.75rem; min-height: 1.75rem; margin: 0; border-radius: 0.5rem; font-size: 0.8125rem; svg { display: none; } }
+        .class-card:has(.class-go) .class-place { padding-right: 2.75rem; }
+    }
+    @container class-slot (height < 6.25rem) {
+        .class-name { -webkit-line-clamp: 1; line-clamp: 1; word-break: break-all; }
+    }
+    /* Two or more at the same time: no room beside the room either. */
+    @container class-slot (height < 8.5rem) and (width < 8rem) {
+        .class-card { padding-inline: 0.375rem; }
+        .class-name { -webkit-line-clamp: 1; line-clamp: 1; }
+        .class-go { position: static; min-height: 1.5rem; margin-top: auto; }
+        .class-card:has(.class-go) .class-place { padding-right: 0; }
+        .class-time, .class-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; p { flex-wrap: nowrap; } }
+    }
+    /* Half an hour or so: too low for Edit above Go, so they stand side by side, and the room goes beside the time. */
+    @container class-slot (height < 4.5rem) {
+        .class-card {
+            --buttons: 2rem;
+            display: grid;
+            grid-template: 'name name' auto 'time place' auto / auto minmax(0, 1fr);
+            align-content: center;
+            column-gap: 0.75rem;
+            padding-block: 0;
+            padding-right: calc(var(--buttons) + 0.5rem);
+            &:has(.class-go) { --buttons: 5rem; }
+        }
+        .class-name { padding-right: 0; }
+        .class-time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .class-card:has(.class-go) .class-place, .class-place { overflow: hidden; padding-right: 0; white-space: nowrap; }
+        .class-edit, .class-go { inset-block: 0; margin-block: auto; height: 1.75rem; }
+        .class-edit { right: 0.375rem; &::after { width: 2rem; } }
+        .class-go { position: absolute; right: 2.375rem; }
+    }
+    @container class-slot (height < 4.5rem) and (width < 15rem) {
+        .class-card { grid-template: 'name' auto 'time' auto / minmax(0, 1fr); }
+        .class-place { display: none; }
+    }
+    /* And narrow too: the words over the two buttons. */
+    @container class-slot (height < 4.5rem) and (width < 10rem) {
+        .class-card, .class-card:has(.class-go) { align-content: start; padding: 0.125rem 0.375rem; }
+        .class-name { line-height: 1.2; }
+        .class-edit, .class-go { inset-block: auto 0.125rem; min-height: 1.375rem; height: 1.375rem; margin: 0; &::after { height: 1.75rem; } }
+        .class-edit { right: 0.25rem; }
+        .class-go { right: auto; left: 0.375rem; }
+    }
+    /* No line left for the time: the hours beside the timetable give it. */
+    @container class-slot (height < 3.75rem) and (width < 10rem) {
+        .class-time { display: none; }
+    }
+}
+
+/* Fingers on a wide tablet: the small buttons take taps around them too. */
+@media (pointer: coarse) {
+    .class-edit::after { content: ''; position: absolute; width: 2.75rem; height: 2.75rem; }
+}

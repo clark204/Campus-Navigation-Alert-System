@@ -28,6 +28,7 @@ class ClassScheduleController extends Controller
     public function index(Request $request, ClassSchedules $schedules): View
     {
         $classes = $schedules->forUser($request->user());
+        $now = now(ClassSchedules::TIMEZONE);
 
         return view('portal.schedule-page', [
             ...$this->portal($request),
@@ -37,13 +38,20 @@ class ClassScheduleController extends Controller
             'days' => collect(Weekday::cases())
                 ->mapWithKeys(fn (Weekday $day) => [$day->value => $classes->where('day', $day)->values()])
                 ->reject(fn ($dayClasses, string $day) => $day === Weekday::Sun->value && $dayClasses->isEmpty()),
-            'today' => Weekday::fromDate(now(ClassSchedules::TIMEZONE)),
+            'today' => Weekday::fromDate($now),
+            'nowMinute' => $now->hour * 60 + $now->minute,
+            'timetable' => $schedules->timetable($classes),
         ]);
     }
 
-    public function create(Request $request, RoomMatcher $rooms): View
+    public function create(Request $request, RoomMatcher $rooms, ClassSchedules $schedules): View
     {
-        return view('portal.schedule-form-page', [...$this->portal($request), ...$this->roomList(null, $rooms), 'class' => null]);
+        return view('portal.schedule-form-page', [
+            ...$this->portal($request),
+            ...$this->roomList(null, $rooms),
+            'class' => null,
+            'otherClasses' => $this->otherClasses($request, null, $schedules),
+        ]);
     }
 
     public function store(SaveClassScheduleRequest $request, ClassSchedules $schedules): RedirectResponse
@@ -58,11 +66,16 @@ class ClassScheduleController extends Controller
         return to_route($index)->with('status', "{$class->subject} was added.");
     }
 
-    public function edit(Request $request, ClassSchedule $classSchedule, RoomMatcher $rooms): View
+    public function edit(Request $request, ClassSchedule $classSchedule, RoomMatcher $rooms, ClassSchedules $schedules): View
     {
         Gate::authorize('update', $classSchedule);
 
-        return view('portal.schedule-form-page', [...$this->portal($request), ...$this->roomList($classSchedule, $rooms), 'class' => $classSchedule]);
+        return view('portal.schedule-form-page', [
+            ...$this->portal($request),
+            ...$this->roomList($classSchedule, $rooms),
+            'class' => $classSchedule,
+            'otherClasses' => $this->otherClasses($request, $classSchedule, $schedules),
+        ]);
     }
 
     /**
@@ -96,6 +109,28 @@ class ClassScheduleController extends Controller
             'roomsByBuilding' => Room::classRoomsByBuilding(),
             'roomChoice' => SaveClassScheduleRequest::roomChoiceFor($class, $rooms),
         ];
+    }
+
+    /**
+     * The user's other classes this term, for the day beside the form (js/class-form.js): it shows where the class would
+     * go and says when it overlaps one.
+     *
+     * @return Collection<int, array{day: string, subject: string, section: ?string, start: int, end: int, time: string}>
+     */
+    private function otherClasses(Request $request, ?ClassSchedule $class, ClassSchedules $schedules): Collection
+    {
+        return $schedules->forUser($request->user())
+            ->reject(fn (ClassSchedule $other) => $other->is($class))
+            ->map(fn (ClassSchedule $other) => [
+                'day' => $other->day->value,
+                'subject' => $other->subject,
+                'section' => $other->section,
+                'start' => $other->startMinute(),
+                'end' => $other->endMinute(),
+                'time' => $other->timeLabel(),
+            ])
+            ->values()
+            ->toBase();
     }
 
     /**

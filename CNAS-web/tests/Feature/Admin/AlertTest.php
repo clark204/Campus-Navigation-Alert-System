@@ -265,13 +265,13 @@ class AlertTest extends TestCase
             ->assertOk()
             ->assertDontSee('>Send emergency alert</a>', false)
             ->assertSeeInOrder([
-                'Active now: Fire', 'Fire on campus', 'NEE Building', '(30 m danger zone)',
-                'Sent Nov 8, 2026, 3:14 PM by Campus Admin', "I'm safe", '2', 'people safe', 'not answered yet', 'End alert and notify everyone',
+                'Active now: Fire', 'by Campus Admin, Nov 8, 2026, 3:14 PM', 'Fire on campus', 'NEE Building', '(30 m danger zone)',
+                "I'm safe", '2', 'people safe', 'not answered yet', 'End alert and notify everyone',
             ])
             ->assertSeeInOrder([
-                'History',
-                'Nov 8, 2026', '3:14 PM', 'Fire on campus', 'Fire', 'Active now', 'Ongoing',
-                'Nov 8, 2026', '2:14 PM', 'Earthquake', 'Drill', 'False alarm', 'Under a minute',
+                'All alerts',
+                'Sun, Nov 8', 'Fire on campus', '3:14 PM', 'Emergency, NEE Building', 'Active now',
+                'Earthquake', 'Drill', '2:14 PM', 'False alarm', 'over in under a minute',
             ]);
     }
 

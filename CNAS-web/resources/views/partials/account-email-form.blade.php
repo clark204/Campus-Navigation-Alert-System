@@ -30,9 +30,9 @@
             </svg>
             <p class="text-sm text-text-primary">
                 @if ($emailChangeUsable)
-                    Enter the {{ EmailCodes::LENGTH }}-digit code we sent to <strong class="font-semibold break-all">{{ $emailChange->email }}</strong>.
+                    Enter the {{ EmailCodes::LENGTH }}-digit code we sent to <strong class="font-semibold wrap-anywhere">{{ $emailChange->email }}</strong>.
                 @else
-                    The code for <strong class="font-semibold break-all">{{ $emailChange->email }}</strong> can’t be used any more. Send a new one.
+                    The code for <strong class="font-semibold wrap-anywhere">{{ $emailChange->email }}</strong> can’t be used any more. Send a new one.
                 @endif
                 @unless ($verifyingCurrent)
                     <span class="block text-text-muted">Until then you still sign in with {{ $user->email }}.</span>

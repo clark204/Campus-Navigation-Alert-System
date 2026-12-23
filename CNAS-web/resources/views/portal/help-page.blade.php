@@ -1,10 +1,12 @@
 {{-- Portal "Help & contact" (Portal\HelpController) for students and faculty: the concern form (to Admin > Concerns,
-     ConcernController; the reply goes to the account's email), the user's own recent messages with their status, and
-     the administrator's contact details (partials/contact-details, edited on /admin/settings) and emergency numbers.
-     ?topic= preselects a topic (Settings → Profile links here with topic=account).
-     Small screens: form, then contact, then your messages. Large screens: form and messages left, contact right. --}}
+     ConcernController; the reply goes to the account's email) beside a suggestion box, the user's own recent messages as
+     conversations (portal/concern-thread), and the administrator's contact details and emergency numbers.
+     js/help.js shows the message on the note, sends it without a reload and drops it in the box (css/help.css); without
+     it the form posts as usual. ?topic= preselects a topic (Settings → Profile links here with topic=account).
+     Small screens: form, box, contact, your messages. Large screens: the box beside the form, contact beside your messages. --}}
 @extends('layout.portal-layout')
 @use('App\Enums\ConcernTopic')
+@use('App\Enums\UserRole')
 @use('App\Http\Requests\StoreConcernRequest')
 
 @section('title', 'Help & contact')
@@ -15,148 +17,136 @@
     $chosenTopic = old('topic', ConcernTopic::tryFrom((string) request()->query('topic'))?->value);
     // ?message= starts the message (the 360° viewer's "Report a problem with this photo").
     $startMessage = old('message', mb_substr((string) request()->query('message'), 0, StoreConcernRequest::MESSAGE_MAX));
-    $fieldError = 'mt-1.5 text-xs text-red-600';
-    $campusDate = fn ($time) => $time->timezone('Asia/Manila')->format('M j, Y');
+    $fieldError = 'mt-2 text-sm font-medium text-red-700';
+
+    // Staff have no classes, so they aren't asked about a class schedule.
+    $hasSchedule = $user->role !== UserRole::Staff;
+    $classes = $user->role === UserRole::Student ? ['My schedule', route('student.schedule.index')] : ['My classes', route('faculty.classes.index')];
+    // Topic => icon (24×24 stroke path), an example for the empty message, what helps the administrator or a quicker way,
+    // and the page for it.
+    $topics = [
+        'account' => ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0', 'For example: My middle name is wrong. It should be Reyes.', 'You can change your email and password yourself.', ['Settings', route("{$role->value}.settings", ['tab' => 'my-account'])]],
+        'schedule' => ['M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'For example: My Tuesday class shows the wrong room. It is in ComLab 3.', 'You can add or fix a class yourself.', $classes],
+        'map' => ['M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zm0 0v13.5m6-11V20', 'For example: ComLab 3 is in the wrong place on the map.', 'Say which building or room, and where it really is.', ['Campus map', route('navigate')]],
+        'alerts' => ['M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2.2 2.2 0 0 0 4 0', 'For example: I did not get the alert during the last drill.', 'Not getting any? Check that they are on for this device.', ['Alert settings', route("{$role->value}.settings", ['tab' => 'alerts'])]],
+        'suggestion' => ['M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.8 10.6c.8.7 1.3 1.5 1.3 2.4h5c0-.9.5-1.7 1.3-2.4A6 6 0 0 0 12 3z', 'For example: Please show the canteen’s opening hours on the map.', 'Say what you would change, and when it would help you.', null],
+        'other' => ['M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-7l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z', 'For example: I lost my ID. Who do I talk to?', 'Say what happened and what you need.', null],
+    ];
+    if (! $hasSchedule) {
+        unset($topics['schedule']);
+        $chosenTopic = isset($topics[$chosenTopic ?? '']) ? $chosenTopic : null;
+    }
+    $icon = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 @endphp
 
 @section('content.portal')
-    <div class="flex flex-col gap-6">
-        <div>
-            <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Help &amp; contact</h1>
-            <p class="mt-1 text-sm text-text-muted">A problem with your account, your schedule or the campus map? Tell the TCC NAV administrator here.</p>
-        </div>
+    <div data-help class="flex flex-col gap-6">
+        @include('portal.page-title', [
+            'title' => 'Help & contact',
+            'lead' => 'A problem with your account'.($hasSchedule ? ', your schedule' : '').' or the campus map? Tell the TCC NAV administrator here.',
+        ])
 
-        <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <section aria-labelledby="concern-heading" class="rounded-2xl border border-border bg-surface lg:col-start-1">
-                <form method="POST" action="{{ route('concerns.store') }}" novalidate data-submit-once class="grid gap-5 p-5 sm:p-6">
-                    @csrf
-                    <div>
-                        <h2 id="concern-heading" class="font-semibold">Send a concern or suggestion</h2>
-                        <p class="mt-0.5 text-sm text-text-muted">The administrator replies to <span class="font-medium text-text-primary">{{ $user->email }}</span>.</p>
+        <section aria-labelledby="concern-heading" class="grid overflow-hidden rounded-2xl border border-border bg-surface lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <form method="POST" action="{{ route('concerns.store') }}" novalidate data-submit-once data-help-form
+                data-words="{{ json_encode((new StoreConcernRequest)->messages()) }}" class="help-form @container grid min-w-0 content-start gap-5 p-5 sm:p-7">
+                @csrf
+                <div>
+                    <h2 id="concern-heading" class="text-lg font-semibold">Send a concern or suggestion</h2>
+                    <p class="mt-0.5 text-sm text-text-muted">The administrator replies to <span class="font-medium break-words text-text-primary">{{ $user->email }}</span>.</p>
+                </div>
+
+                <fieldset class="min-w-0" @if ($concernErrors->has('topic')) aria-describedby="concern-topic-error" @endif>
+                    <legend class="mb-2 text-sm font-semibold">What is it about?</legend>
+                    <div class="help-topics relative grid grid-cols-2 gap-2 @lg:grid-cols-3">
+                        @foreach (array_map(ConcernTopic::from(...), array_keys($topics)) as $topic)
+                            <label class="relative">
+                                <input type="radio" name="topic" value="{{ $topic->value }}" required class="peer sr-only" @checked($chosenTopic === $topic->value)
+                                    data-example="{{ $topics[$topic->value][1] }}">
+                                <span class="flex h-full min-h-14 cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3 py-2 text-sm leading-tight font-medium transition-colors duration-300 peer-focus-visible:ring-4 peer-focus-visible:ring-secondary/40 hover:border-secondary-hover">
+                                    <svg class="size-5 shrink-0 text-primary transition-colors duration-300" viewBox="0 0 24 24" {!! $icon !!}><path d="{{ $topics[$topic->value][0] }}" /></svg>
+                                    <span class="min-w-0" data-topic-label>{{ $topic->label() }}</span>
+                                </span>
+                            </label>
+                        @endforeach
                     </div>
+                    <p id="concern-topic-error" data-help-error="topic" class="{{ $fieldError }}" @unless ($concernErrors->has('topic')) hidden @endunless>{{ $concernErrors->first('topic') }}</p>
 
-                    @if (session('concern_status'))
-                        <p role="status" class="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                            <svg class="mt-0.5 size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-                                stroke-linejoin="round" aria-hidden="true">
-                                <path d="m5 12 5 5L20 7" />
-                            </svg>
-                            {{ session('concern_status') }}
-                        </p>
-                    @endif
-
-                    <fieldset @if ($concernErrors->has('topic')) aria-describedby="concern-topic-error" @endif>
-                        <legend class="mb-2 text-xs font-semibold text-text-primary">What is it about?</legend>
-                        <div class="flex flex-wrap gap-2">
-                            @foreach (ConcernTopic::cases() as $topic)
-                                <label class="relative">
-                                    <input type="radio" name="topic" value="{{ $topic->value }}" required class="peer sr-only" @checked($chosenTopic === $topic->value)>
-                                    <span class="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-border bg-bg-light px-3.5 text-sm font-medium transition peer-checked:border-primary peer-checked:bg-primary peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-secondary/40 hover:border-primary">
-                                        {{ $topic->label() }}
-                                    </span>
-                                </label>
+                    {{-- The chosen topic's tip (css/help.css shows one, with :has). --}}
+                    <div class="help-tips">
+                        <div class="min-h-0 overflow-hidden">
+                            @foreach ($topics as $value => [, , $tip, $page])
+                                <p data-help-tip="{{ $value }}" class="mt-3 border-l-2 border-secondary pl-3 text-sm text-text-muted">
+                                    {{ $tip }}
+                                    @if ($page)
+                                        <a href="{{ $page[1] }}" class="font-semibold whitespace-nowrap text-primary underline decoration-secondary underline-offset-4 hover:decoration-primary">Open {{ $page[0] }}</a>
+                                    @endif
+                                </p>
                             @endforeach
                         </div>
-                        @if ($concernErrors->has('topic'))
-                            <p id="concern-topic-error" class="{{ $fieldError }}">{{ $concernErrors->first('topic') }}</p>
-                        @endif
-                    </fieldset>
-
-                    <div>
-                        <label for="concern-message" class="mb-1.5 block text-xs font-semibold text-text-primary">Message</label>
-                        <textarea id="concern-message" name="message" rows="5" required minlength="10" maxlength="{{ StoreConcernRequest::MESSAGE_MAX }}"
-                            placeholder="For example: I can't sign in on my phone, or ComLab 3 is in the wrong place on the map."
-                            class="login-input resize-y"
-                            @if ($concernErrors->has('message')) aria-invalid="true" aria-describedby="concern-message-error" @endif>{{ $startMessage }}</textarea>
-                        @if ($concernErrors->has('message'))
-                            <p id="concern-message-error" class="{{ $fieldError }}">{{ $concernErrors->first('message') }}</p>
-                        @endif
                     </div>
+                </fieldset>
 
-                    <div>
-                        <button type="submit"
-                            class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:opacity-60">
-                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                aria-hidden="true">
-                                <path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" />
-                            </svg>
-                            Send message
-                        </button>
+                <div>
+                    <div class="mb-2 flex items-baseline justify-between gap-3">
+                        <label for="concern-message" class="text-sm font-semibold">Message</label>
+                        <span data-help-left class="text-xs text-text-muted tabular-nums" aria-hidden="true"></span>
                     </div>
-                </form>
-            </section>
+                    <textarea id="concern-message" name="message" rows="6" required minlength="10" maxlength="{{ StoreConcernRequest::MESSAGE_MAX }}"
+                        placeholder="{{ $topics[$chosenTopic][1] ?? 'For example: I can’t sign in on my phone, or ComLab 3 is in the wrong place on the map.' }}"
+                        class="help-paper"
+                        @if ($concernErrors->has('message')) aria-invalid="true" aria-describedby="concern-message-error" @endif>{{ $startMessage }}</textarea>
+                    <p id="concern-message-error" data-help-error="message" class="{{ $fieldError }}" @unless ($concernErrors->has('message')) hidden @endunless>{{ $concernErrors->first('message') }}</p>
+                </div>
 
-            <aside aria-label="Contact details" class="flex flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-                <section aria-labelledby="contact-heading" class="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-                    <h2 id="contact-heading" class="font-semibold">Contact the administrator</h2>
-                    <p class="mt-0.5 mb-4 text-sm text-text-muted">For something urgent, or if you can't sign in.</p>
-                    @include('partials.contact-details')
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+                    <button type="submit"
+                        class="btn btn-primary max-sm:w-full">
+                        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                            aria-hidden="true">
+                            <path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" />
+                        </svg>
+                        Send message
+                    </button>
+                    <p role="status" data-help-sent class="min-w-0 text-sm font-medium text-safe empty:hidden">{{ session('concern_status') }}</p>
+                    <p role="alert" data-help-failed class="min-w-0 text-sm font-medium text-red-700 empty:hidden"></p>
+                </div>
+            </form>
+
+            @include('portal.suggestion-box')
+        </section>
+
+        <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <aside aria-label="Contact details" class="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-1">
+                <section aria-labelledby="contact-heading" class="rounded-2xl border border-border bg-surface">
+                    <div class="px-5 pt-5 sm:px-6">
+                        <h2 id="contact-heading" class="text-lg font-semibold">Contact the administrator</h2>
+                        <p class="mt-0.5 text-sm text-text-muted">For something urgent, or if you can't sign in.</p>
+                    </div>
+                    @include('portal.contact-list')
                 </section>
 
-                {{-- $emergencyContacts: the visible ones with a number (set on /admin/settings). None: no block. --}}
-                @if ($emergencyContacts->isNotEmpty())
-                    <section aria-labelledby="emergency-heading" class="rounded-2xl border border-alarm/25 bg-surface p-5 sm:p-6">
-                        <h2 id="emergency-heading" class="font-semibold text-alarm">Emergency numbers</h2>
-                        <dl class="mt-2 divide-y divide-border">
-                            @foreach ($emergencyContacts as $contact)
-                                <div class="flex items-center justify-between gap-3 py-2.5 text-sm">
-                                    <dt class="min-w-0">
-                                        <span class="block font-semibold">{{ $contact->name }}</span>
-                                        @if ($contact->note)
-                                            <span class="block text-xs text-text-muted">{{ $contact->note }}</span>
-                                        @endif
-                                    </dt>
-                                    <dd class="shrink-0">
-                                        <a href="{{ $contact->telHref() }}" aria-label="Call {{ $contact->name }}, {{ $contact->phone }}"
-                                            class="inline-flex min-h-11 items-center font-semibold text-primary tabular-nums underline decoration-secondary/60 underline-offset-4 transition hover:decoration-primary">
-                                            {{ $contact->phone }}
-                                        </a>
-                                    </dd>
-                                </div>
-                            @endforeach
-                        </dl>
-                    </section>
-                @endif
+                {{-- The visible ones with a number (set on /admin/settings). None: no block. --}}
+                @includeWhen($emergencyContacts->isNotEmpty(), 'portal.emergency-numbers', ['headingSize' => 'text-lg'])
             </aside>
 
             {{-- Live (LiveUpdates): the administrator's replies and the status show without a reload. --}}
-            <section id="your-messages" data-live-region data-live-toast="new reply|new replies" aria-labelledby="messages-heading" class="rounded-2xl border border-border bg-surface lg:col-start-1">
-                <div class="px-5 pt-5 sm:px-6">
-                    <h2 id="messages-heading" class="font-semibold">Your messages</h2>
+            <section id="your-messages" data-live-region data-live-toast="new reply|new replies" aria-labelledby="messages-heading"
+                class="min-w-0 rounded-2xl border border-border bg-surface lg:col-start-1 lg:row-start-1">
+                <div class="px-5 pt-5 pb-4 sm:px-7">
+                    <h2 id="messages-heading" class="text-lg font-semibold">Your messages</h2>
                     <p class="mt-0.5 text-sm text-text-muted">The last {{ \App\Http\Controllers\Portal\HelpController::RECENT_CONCERNS }} you sent. The administrator’s replies show here and are emailed to you.</p>
                 </div>
                 @if ($concerns->isEmpty())
-                    <p class="mt-4 border-t border-border px-5 py-4 text-sm text-text-muted sm:px-6">Nothing sent yet. Messages you send show up here with their status.</p>
+                    <div class="flex items-center gap-4 border-t border-border px-5 py-6 sm:px-7">
+                        <span class="grid size-11 shrink-0 place-items-center rounded-full bg-secondary/15 text-primary">
+                            <svg class="size-5" viewBox="0 0 24 24" {!! $icon !!}><path d="{{ $topics['other'][0] }}" /></svg>
+                        </span>
+                        <p class="text-sm text-text-muted">Nothing sent yet. Messages you send show up here with their status.</p>
+                    </div>
                 @else
-                    <ul class="mt-4 divide-y divide-border border-t border-border">
+                    <ul class="divide-y divide-border border-t border-border">
                         @foreach ($concerns as $concern)
-                            {{-- id: the bell's "The administrator replied" opens the page here. --}}
-                            <li id="concern-{{ $concern->id }}" class="grid scroll-mt-24 gap-1 px-5 py-4 target:bg-secondary/10 sm:px-6">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <p class="text-sm font-semibold">{{ $concern->topic->label() }}</p>
-                                    <span @class([
-                                        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                                        'bg-emerald-50 text-emerald-800' => $concern->isResolved(),
-                                        'bg-secondary/20 text-primary' => ! $concern->isResolved(),
-                                    ])>
-                                        <span @class(['size-1.5 rounded-full', 'bg-emerald-600' => $concern->isResolved(), 'bg-secondary-hover' => ! $concern->isResolved()]) aria-hidden="true"></span>
-                                        {{ $concern->isResolved() ? 'Resolved' : 'Open' }}
-                                    </span>
-                                </div>
-                                <p class="line-clamp-2 text-sm break-words text-text-muted">{{ $concern->message }}</p>
-                                <p class="text-xs text-text-muted">
-                                    Sent <time datetime="{{ $concern->created_at->toIso8601String() }}">{{ $campusDate($concern->created_at) }}</time>
-                                </p>
-                                @foreach ($concern->replies as $reply)
-                                    <div data-live-key="{{ $reply->id }}" class="mt-2 rounded-xl border-l-4 border-secondary bg-bg-light px-4 py-3">
-                                        <p class="text-xs font-semibold text-primary">
-                                            The administrator replied
-                                            <span class="font-normal text-text-muted">· <time datetime="{{ $reply->created_at->toIso8601String() }}">{{ $campusDate($reply->created_at) }}</time></span>
-                                        </p>
-                                        <p class="mt-1 text-sm leading-6 whitespace-pre-line break-words">{{ $reply->message }}</p>
-                                    </div>
-                                @endforeach
-                            </li>
+                            @include('portal.concern-thread', ['topicIcon' => $topics[$concern->topic->value][0]])
                         @endforeach
                     </ul>
                 @endif

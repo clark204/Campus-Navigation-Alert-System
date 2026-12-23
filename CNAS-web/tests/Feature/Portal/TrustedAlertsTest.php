@@ -113,13 +113,25 @@ class TrustedAlertsTest extends TestCase
             ->assertDontSee(route('faculty.alerts.index'), false);
     }
 
+    public function test_only_trusted_users_can_open_the_send_form_from_home(): void
+    {
+        $this->actingAs(User::factory()->trustedForAlerts()->create(['role' => UserRole::Faculty]))
+            ->get(route('faculty.dashboard'))
+            ->assertSee('href="'.route('faculty.alerts.create').'"', false);
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Faculty]))
+            ->get(route('faculty.dashboard'))
+            ->assertDontSee(route('faculty.alerts.create'), false);
+    }
+
     public function test_the_page_offers_to_send_when_nothing_is_active_and_to_end_the_active_alert(): void
     {
         $guard = User::factory()->trustedForAlerts()->create(['role' => UserRole::Staff]);
 
         $this->actingAs($guard)->get(route('faculty.alerts.index'))
             ->assertSee('No alert is active')
-            ->assertSee('href="'.route('faculty.alerts.create').'"', false);
+            ->assertSee('href="'.route('faculty.alerts.create', ['type' => 'flood']).'"', false);
+        $this->actingAs($guard)->get(route('faculty.alerts.create', ['type' => 'flood']))->assertSee('value="Flooding on campus"', false);
 
         $alert = Alert::send($this->alert(), $guard);
 
@@ -127,6 +139,28 @@ class TrustedAlertsTest extends TestCase
             ->assertSeeInOrder(['Active now: Fire', 'Fire in the NEE Building', 'action="'.route('faculty.alerts.resolve', $alert).'"'], false);
         $this->actingAs($guard)->get(route('faculty.alerts.create'))
             ->assertRedirect(route('faculty.alerts.index'));
+    }
+
+    public function test_the_active_alert_shows_on_the_map_only_when_it_says_where_it_is(): void
+    {
+        $guard = User::factory()->trustedForAlerts()->create(['role' => UserRole::Staff]);
+        $page = fn () => $this->actingAs($guard)->get(route('faculty.alerts.index'))->assertOk();
+
+        $wholeCampus = Alert::send($this->alert(), $guard);
+        $page()->assertSee('Whole campus')->assertDontSee('data-alert-map', false);
+        $wholeCampus->resolve('All clear.', $guard);
+
+        Alert::send($this->alert(['latitude' => 8.5, 'longitude' => 124.75, 'danger_radius_m' => 50]), $guard);
+        $page()->assertSee('data-lng="124.75" data-lat="8.5" data-radius="50"', false);
+    }
+
+    public function test_the_latest_alerts_say_what_was_sent_and_how_they_ended(): void
+    {
+        $guard = User::factory()->trustedForAlerts()->create(['role' => UserRole::Staff]);
+        Alert::send($this->alert(['is_drill' => true]), $guard)->resolve('The drill is over.', $guard);
+
+        $this->actingAs($guard)->get(route('faculty.alerts.index'))
+            ->assertSeeInOrder(['Latest alerts', 'Fire in the NEE Building', 'Drill', $guard->full_name, 'All clear', 'Whole campus', 'Smoke on the second floor.', 'Leave by the nearest stairs.', 'The drill is over.']);
     }
 
     public function test_the_send_page_reuses_the_admin_form(): void

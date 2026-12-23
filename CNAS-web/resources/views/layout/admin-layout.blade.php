@@ -17,7 +17,9 @@
             ['label' => 'Concerns', 'route' => 'admin.concerns.index', 'active' => ['admin.concerns.*'], 'badge' => app(ConcernInbox::class)->openCount(), 'badgeLabel' => 'open', 'live' => route('admin.concerns.count'), 'icon' => 'M4 5h16v11H8l-4 4zm4 4h8m-8 3h5'],
             ['label' => 'Accounts', 'route' => 'admin.accounts.index', 'active' => ['admin.accounts.*'], 'icon' => 'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20m6-9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm10 9v-1.5a3.5 3.5 0 0 0-2.5-3.35m-2-11a3.5 3.5 0 0 1 0 6.7'],
         ],
+        // At the bottom of the sidebar.
         'Site' => [
+            ['label' => 'Campus map', 'route' => 'navigate', 'icon' => 'M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zm0 0v13.5m6-11V20'],
             ['label' => 'Settings', 'route' => 'admin.settings', 'icon' => 'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1M15 4v4M9 10v4m8 2v4'],
         ],
     ];
@@ -32,6 +34,7 @@
     <meta name="robots" content="noindex">
     <title>@yield('title', 'Admin') · TCC NAV</title>
     @include('partials.app-head')
+    @include('partials.app-sidebar-head')
     @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/alerts/index.js'])
     @stack('styles.admin')
 </head>
@@ -42,15 +45,14 @@
 
     @include('partials.alerts', ['takeover' => false, 'soundPrompt' => false, 'hideResolved' => true])
 
-    <div class="min-h-svh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div class="min-h-svh lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
         @include('partials.app-sidebar', [
             'navLabel' => 'Admin navigation',
             'homeRoute' => 'admin.dashboard',
             'subtitle' => 'Admin console',
-            'helpRoute' => null,
         ])
 
-        <div class="flex min-w-0 flex-col">
+        <div data-sidebar-page class="flex min-w-0 flex-col">
             @include('partials.app-topbar', [
                 'search' => [
                     'id' => 'admin-search', 'label' => 'Search the admin console', 'placeholder' => 'Search buildings, rooms, people',

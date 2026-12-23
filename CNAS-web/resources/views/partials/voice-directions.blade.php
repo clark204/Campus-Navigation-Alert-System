@@ -6,9 +6,10 @@
 @php($compact = ($variant ?? 'card') === 'compact')
 <div data-voice-directions hidden
     @class([
-        'flex items-center gap-4',
-        'rounded-2xl border border-border bg-surface p-5' => ! $compact,
-        'rounded-xl bg-bg-light px-4 py-2.5' => $compact,
+        'flex flex-wrap gap-4' => ! $compact,
+        'flex gap-4' => $compact,
+        'items-start rounded-2xl border border-border bg-surface p-5' => ! $compact,
+        'items-center rounded-xl bg-bg-light px-4 py-2.5' => $compact,
     ])>
     @unless ($compact)
         <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary" aria-hidden="true">
@@ -30,4 +31,5 @@
     <input id="voice-directions-{{ $variant ?? 'card' }}" type="checkbox" role="switch" data-voice-directions-input
         aria-describedby="voice-directions-{{ $variant ?? 'card' }}-hint"
         class="relative h-8 w-14 shrink-0 cursor-pointer appearance-none rounded-full bg-border transition before:absolute before:top-1 before:left-1 before:size-6 before:rounded-full before:bg-white before:shadow before:transition-transform checked:bg-primary checked:before:translate-x-6 focus-visible:ring-4 focus-visible:ring-secondary/40 focus-visible:outline-none motion-reduce:transition-none motion-reduce:before:transition-none">
+    @includeWhen(! $compact, 'portal.voice-sample')
 </div>

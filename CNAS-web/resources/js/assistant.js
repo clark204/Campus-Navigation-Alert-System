@@ -1,7 +1,10 @@
-// "Ask TCC NAV" (partials/assistant, docs/assistant.md): the floating button and the chat panel. Every text from the
+// "Ask TCC NAV" (partials/assistant, docs/assistant.md): the top bar's button and the chat panel. Every text from the
 // server is set with textContent, never as HTML. Questions go to /assistant/messages; nothing else is ever sent except
 // a concern draft, and only when the user taps "Send" on its card (the existing POST /concerns).
 import { actionHref, counterText, failure, severityTone } from './assistant-state.js';
+
+// Room for the panel beside the page: from here it doesn't cover anything. Narrower, it is a drawer over the page.
+const BESIDE = '(min-width: 96rem)';
 
 const TONES = {
     alarm: { strip: 'bg-alarm', chip: 'bg-alarm text-white', border: 'border-alarm/40' },
@@ -44,7 +47,7 @@ const ICONS = {
 
 export function initAssistant(root) {
     const panel = root.querySelector('[data-assistant-panel]');
-    const launcher = root.querySelector('[data-assistant-open]');
+    const launcher = document.querySelector('[data-assistant-open]'); // in the top bar
     const scroller = root.querySelector('[data-assistant-scroll]');
     const thread = root.querySelector('[data-assistant-thread]');
     const intro = root.querySelector('[data-assistant-intro]');
@@ -59,6 +62,7 @@ export function initAssistant(root) {
     const links = { navigate: root.dataset.navigateUrl, pages: JSON.parse(root.dataset.pages || '{}') };
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
     const phone = window.matchMedia('(max-width: 639.98px)');
+    const beside = window.matchMedia(BESIDE);
     let maxLength = Number(input.maxLength) || 500;
     let loaded = false;
     let busy = false;
@@ -259,7 +263,10 @@ export function initAssistant(root) {
     const showIntro = (suggestions) => {
         intro.hidden = thread.children.length > 0;
         chips.replaceChildren(...suggestions.map((text) => {
-            const chip = el('button', 'min-h-10 rounded-full border border-secondary/60 bg-white px-3.5 text-sm font-medium text-primary transition hover:bg-secondary/15', text);
+            const chip = el('button', 'flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-white px-4 py-2 text-left text-sm font-medium text-primary transition hover:border-secondary hover:bg-secondary/10', null, [
+                el('span', '', text),
+                icon(ICONS.page, 'size-4 shrink-0 text-text-muted'),
+            ]);
             chip.type = 'button';
             chip.addEventListener('click', () => ask(text));
             return chip;
@@ -326,11 +333,16 @@ export function initAssistant(root) {
     };
 
     // ---------- Open and close
+    const show = () => {
+        document.documentElement.toggleAttribute('data-assistant-beside', beside.matches);
+        panel.setAttribute('closedby', beside.matches ? 'none' : 'any'); // a click outside closes only the drawer
+        if (beside.matches) panel.show();
+        else panel.showModal();
+        launcher.setAttribute('aria-expanded', 'true');
+    };
     const open = () => {
         if (panel.open) return;
-        if (phone.matches) panel.showModal();
-        else panel.show();
-        launcher.hidden = true;
+        show();
         load();
         requestAnimationFrame(() => {
             scrollToEnd();
@@ -342,11 +354,29 @@ export function initAssistant(root) {
         panel.close();
     };
     panel.addEventListener('close', () => {
-        launcher.hidden = false;
+        if (panel.open) return; // closed only to change from drawer to beside the page, or back
+        document.documentElement.removeAttribute('data-assistant-beside');
+        launcher.setAttribute('aria-expanded', 'false');
         launcher.focus();
     });
+    beside.addEventListener('change', () => {
+        if (!panel.open) return;
+        panel.close();
+        show();
+    });
 
-    launcher.addEventListener('click', open);
+    launcher.addEventListener('click', () => (panel.open ? close() : open()));
+    // Safari has no closedby: close the drawer on a press that starts and ends outside it.
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (event) => !beside.matches && event.clientX < panel.getBoundingClientRect().left;
+        let pressedOutside = false;
+        panel.addEventListener('pointerdown', (event) => {
+            pressedOutside = outside(event);
+        });
+        panel.addEventListener('pointerup', (event) => {
+            if (pressedOutside && outside(event)) close();
+        });
+    }
     root.querySelector('[data-assistant-close]').addEventListener('click', close);
     // A non-modal dialog doesn't close on Esc by itself.
     panel.addEventListener('keydown', (event) => {

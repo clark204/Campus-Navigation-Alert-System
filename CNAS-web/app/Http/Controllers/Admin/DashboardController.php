@@ -38,7 +38,7 @@ class DashboardController extends Controller
 
     /**
      * Live (LiveUpdates): the numbers and lists follow accounts, sign-ins, concerns, alerts and their answers, push
-     * reach, places and who is online. The campus map card is not watched (it only changes with a map import).
+     * reach, places and who is online. The size of the campus map is not watched (it only changes with a map import).
      */
     public function __invoke(Request $request, AdminAnalytics $analytics, SystemStatus $status, LiveUpdates $live): View|Response
     {
@@ -71,7 +71,7 @@ class DashboardController extends Controller
             'termWarning' => AcademicTerm::warning(),
             // Only while "Background jobs" on System status is red (pushes or emails may not go out).
             'jobsWarning' => ($jobs = $status->backgroundJobs())->ok ? null : $jobs->summary,
-            // The analytics (tiles, sign-ins per day, accounts, colleges, concerns, alerts, places): the app's too.
+            // The numbers (sign-ins per day, accounts, colleges, concerns, alerts, places): the app's too.
             'analytics' => $analytics->summary(),
             // Campus map: what the map tables hold (the campus outline, facilities, the evacuation area and gates
             // are not counted).
@@ -90,6 +90,8 @@ class DashboardController extends Controller
                 ->limit(self::RECENT_SIGN_UPS)
                 ->get(),
             'activityFilters' => ['role' => $role, 'q' => $search, 'active' => $isFiltered],
+            // Everyone online, for the line under the title (onlineCount follows the filters).
+            'onlineNow' => User::online()->count(),
             'onlineCount' => User::online()->tap($filterUsers)->count(),
             'onlineUsers' => User::online()
                 ->tap($filterUsers)

@@ -13,9 +13,11 @@ use App\Models\Alert;
 use App\Models\SafetyCheck;
 use App\Services\CampusMap;
 use App\Services\SafetyCheckSummary;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
@@ -24,24 +26,30 @@ use Illuminate\View\View;
  */
 class AlertController extends Controller
 {
-    /** Short pages, so History never makes the page long (the same 10 as the other admin tables). */
+    /** Short pages, so the past alerts never make the page long (the same 10 as the other admin tables). */
     public const HISTORY_PER_PAGE = 10;
 
     private const CAMPUS_TIMEZONE = 'Asia/Manila';
 
     /**
      * The active alert with who is safe (SafetyCheckSummary; ?college= lists one college's people) and its help
-     * requests, and the History table: one line per alert, filtered by ?q= (title or message), ?type=, ?severity=,
-     * ?kind=real|drill and ?month=YYYY-MM. Each line opens the alert's report (show).
+     * requests, or when the last alert and drill were; and the past alerts, filtered by ?q= (title or message), ?type=,
+     * ?severity=, ?kind=real|drill and ?month=YYYY-MM. Each opens its report (show).
      */
     public function index(Request $request, SafetyCheckSummary $safety): View
     {
         $activeAlert = Alert::active()->with('creator')->latest('sent_at')->first();
         $college = $request->filled('college') ? (string) $request->query('college') : null;
         $filters = $this->historyFilters($request);
+        $alerts = $this->matching($filters);
+        $drills = (clone $alerts)->where('is_drill', true)->count();
 
         return view('admin.alerts-page', [
             'activeAlert' => $activeAlert,
+            'lastSent' => $activeAlert ? null : [
+                'real' => Alert::query()->where('is_drill', false)->latest('sent_at')->first()?->sent_at,
+                'drill' => Alert::query()->where('is_drill', true)->latest('sent_at')->first()?->sent_at,
+            ],
             'safety' => $activeAlert ? $safety->counts($activeAlert) : null,
             'safePeople' => $activeAlert ? $safety->people($activeAlert, $college) : collect(),
             'safetyCollege' => $college,
@@ -50,20 +58,11 @@ class AlertController extends Controller
             'filtering' => array_filter($filters) !== [],
             'types' => AlertType::cases(),
             'severities' => AlertSeverity::cases(),
-            'history' => Alert::query()
+            'months' => $this->monthsWithAlerts($filters['month']),
+            'kindCounts' => ['drill' => $drills, 'real' => (clone $alerts)->count() - $drills],
+            'history' => $alerts
                 ->withCount(['safetyChecks as help_count' => fn ($checks) => $checks->where('status', SafetyStatus::NeedHelp)])
-                ->when($filters['q'], fn ($alerts, $search) => $alerts->where(fn ($match) => $match
-                    ->where('title', 'like', '%'.addcslashes($search, '%_\\').'%')
-                    ->orWhere('message', 'like', '%'.addcslashes($search, '%_\\').'%')))
-                ->when($filters['type'], fn ($alerts, $type) => $alerts->where('type', $type))
-                ->when($filters['severity'], fn ($alerts, $severity) => $alerts->where('severity', $severity))
                 ->when($filters['kind'], fn ($alerts, $kind) => $alerts->where('is_drill', $kind === 'drill'))
-                ->when($filters['month'], function ($alerts, $month) {
-                    // Months in campus time, compared in UTC (sent_at is stored in UTC).
-                    $start = Carbon::createFromFormat('Y-m-d H:i', "{$month}-01 00:00", self::CAMPUS_TIMEZONE)->utc();
-
-                    return $alerts->where('sent_at', '>=', $start)->where('sent_at', '<', $start->copy()->addMonthNoOverflow());
-                })
                 ->latest('sent_at')
                 ->latest('id')
                 ->paginate(self::HISTORY_PER_PAGE)
@@ -72,7 +71,45 @@ class AlertController extends Controller
     }
 
     /**
-     * One alert's report, from the History table: what was sent, who answered, every help request and how it was
+     * The alerts the filters let through, whatever their kind: the tabs count real alerts and drills apart.
+     *
+     * @param  array{q: string|null, type: string|null, severity: string|null, kind: string|null, month: string|null}  $filters
+     * @return Builder<Alert>
+     */
+    private function matching(array $filters): Builder
+    {
+        return Alert::query()
+            ->when($filters['q'], fn ($alerts, $search) => $alerts->where(fn ($match) => $match
+                ->where('title', 'like', '%'.addcslashes($search, '%_\\').'%')
+                ->orWhere('message', 'like', '%'.addcslashes($search, '%_\\').'%')))
+            ->when($filters['type'], fn ($alerts, $type) => $alerts->where('type', $type))
+            ->when($filters['severity'], fn ($alerts, $severity) => $alerts->where('severity', $severity))
+            ->when($filters['month'], function ($alerts, $month) {
+                // Months in campus time, compared in UTC (sent_at is stored in UTC).
+                $start = Carbon::createFromFormat('Y-m-d H:i', "{$month}-01 00:00", self::CAMPUS_TIMEZONE)->utc();
+
+                return $alerts->where('sent_at', '>=', $start)->where('sent_at', '<', $start->copy()->addMonthNoOverflow());
+            });
+    }
+
+    /**
+     * The months to choose from (campus time), newest first: only those with an alert, and the one chosen.
+     *
+     * @return Collection<string, string> "2026-11" => "November 2026"
+     */
+    private function monthsWithAlerts(?string $chosen): Collection
+    {
+        return Alert::query()->whereNotNull('sent_at')->pluck('sent_at')
+            ->map(fn (Carbon $sentAt) => $sentAt->copy()->timezone(self::CAMPUS_TIMEZONE)->format('Y-m'))
+            ->push($chosen)
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->mapWithKeys(fn (string $month) => [$month => Carbon::createFromFormat('Y-m-d', "{$month}-01")->format('F Y')]);
+    }
+
+    /**
+     * One alert's report, from the past alerts: what was sent, who answered, every help request and how it was
      * handled, and the activity. Safety answers (and help locations) are deleted 30 days after the alert ends.
      */
     public function show(Alert $alert, SafetyCheckSummary $safety): View

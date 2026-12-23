@@ -30,6 +30,15 @@ class ClassSchedules
 
     public const NO_TERM_ADD_MESSAGE = 'There is no current term yet, so classes cannot be added.';
 
+    /** The hours Home's day line always shows (6 AM to 8 PM); earlier or later classes make it longer. */
+    private const DAY_HOURS = [6, 20];
+
+    /** How many days with classes Home lists under "Coming up". */
+    private const COMING_UP_DAYS = 2;
+
+    /** The fewest hours My schedule's timetable shows, so one class doesn't make a tiny one. */
+    private const TIMETABLE_HOURS = 8;
+
     public function __construct(private RoomMatcher $rooms) {}
 
     /**
@@ -101,6 +110,108 @@ class ClassSchedules
         }
 
         return null;
+    }
+
+    /**
+     * What the portal Home shows (portal/day-line and portal/coming-up), for students and teachers.
+     *
+     * @param  Collection<int, ClassSchedule>  $classes
+     * @return array{
+     *     hasClasses: bool,
+     *     todayClasses: Collection<int, ClassSchedule>,
+     *     focusClass: ClassSchedule|null,
+     *     laterClass: array{class: ClassSchedule, when: string}|null,
+     *     comingUp: list<array{when: string, date: CarbonInterface, classes: Collection<int, ClassSchedule>}>,
+     *     dayHours: array{int, int}
+     * } `focusClass`: today's class in progress or the next one today. `laterClass`: the first class after today.
+     *   `comingUp`: the next COMING_UP_DAYS days after today that have classes. `dayHours`: the first and last hour of the line, wide enough for the whole week.
+     */
+    public function home(Collection $classes, CarbonInterface $now): array
+    {
+        $now = $now->copy()->setTimezone(self::TIMEZONE);
+        $today = $this->today($classes, $now);
+
+        return [
+            'hasClasses' => $classes->isNotEmpty(),
+            'todayClasses' => $today,
+            'focusClass' => $today->first(fn (ClassSchedule $class) => $class->ends_at > $now->format('H:i')),
+            'laterClass' => $this->next($classes, $now->copy()->endOfDay()),
+            'comingUp' => $this->comingUp($classes, $now),
+            'dayHours' => [
+                min(self::DAY_HOURS[0], intdiv($classes->min->startMinute() ?? PHP_INT_MAX, 60)),
+                max(self::DAY_HOURS[1], (int) ceil(($classes->max->endMinute() ?? 0) / 60)),
+            ],
+        ];
+    }
+
+    /**
+     * The next days after today that have classes, up to the same day next week. `when` is "Tomorrow" or a day name.
+     *
+     * @param  Collection<int, ClassSchedule>  $classes
+     * @return list<array{when: string, date: CarbonInterface, classes: Collection<int, ClassSchedule>}>
+     */
+    private function comingUp(Collection $classes, CarbonInterface $now): array
+    {
+        $days = [];
+
+        for ($daysAhead = 1; $daysAhead <= 7 && count($days) < self::COMING_UP_DAYS; $daysAhead++) {
+            $date = $now->copy()->addDays($daysAhead);
+            $dayClasses = $this->today($classes, $date);
+
+            if ($dayClasses->isNotEmpty()) {
+                $days[] = [
+                    'when' => $daysAhead === 1 ? 'Tomorrow' : Weekday::fromDate($date)->label(),
+                    'date' => $date,
+                    'classes' => $dayClasses,
+                ];
+            }
+        }
+
+        return $days;
+    }
+
+    /**
+     * Where the classes go on the week's timetable (portal/schedule-page). Classes that overlap stand side by side.
+     *
+     * @param  Collection<int, ClassSchedule>  $classes
+     * @return array{
+     *     hours: array{int, int},
+     *     shortest: float,
+     *     slots: array<int, array{lane: int, lanes: int}>
+     * } `hours`: the first and last hour, at least TIMETABLE_HOURS apart. `shortest`: the shortest class, in hours.
+     *   `slots`: by class id, its place among the `lanes` classes that share its width.
+     */
+    public function timetable(Collection $classes): array
+    {
+        $slots = [];
+
+        foreach ($classes->groupBy(fn (ClassSchedule $class) => $class->day->value) as $dayClasses) {
+            $together = []; // class id => lane, of classes that overlap one another
+            $ends = []; // the end of the last class in each lane
+
+            foreach ($dayClasses->sortBy(fn (ClassSchedule $class) => $class->startMinute()) as $class) {
+                if ($ends !== [] && max($ends) <= $class->startMinute()) {
+                    $together = $ends = [];
+                }
+
+                $free = array_find_key($ends, fn (int $end) => $end <= $class->startMinute());
+                $lane = $free ?? count($ends);
+                $ends[$lane] = $class->endMinute();
+                $together[$class->id] = $lane;
+
+                foreach ($together as $id => $itsLane) {
+                    $slots[$id] = ['lane' => $itsLane, 'lanes' => count($ends)];
+                }
+            }
+        }
+
+        $first = min(24 - self::TIMETABLE_HOURS, intdiv($classes->min->startMinute() ?? 0, 60));
+
+        return [
+            'hours' => [$first, max($first + self::TIMETABLE_HOURS, (int) ceil(($classes->max->endMinute() ?? 0) / 60))],
+            'shortest' => round(max(15, $classes->min(fn (ClassSchedule $class) => $class->endMinute() - $class->startMinute()) ?? 60) / 60, 4),
+            'slots' => $slots,
+        ];
     }
 
     /**

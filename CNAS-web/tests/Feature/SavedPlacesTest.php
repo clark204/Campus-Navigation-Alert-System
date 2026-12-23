@@ -144,12 +144,31 @@ class SavedPlacesTest extends TestCase
             ->assertDontSee('Registrar Window');
     }
 
+    public function test_a_recent_place_can_be_saved_from_the_page_unless_it_already_is(): void
+    {
+        $student = $this->student();
+        [$saved, $recent] = [$this->room('ComLab 1'), $this->room('ComLab 2')];
+        $student->savedRooms()->attach($saved->id);
+        $student->recentRooms()->attach([$saved->id => ['used_at' => now()], $recent->id => ['used_at' => now()]]);
+
+        $this->actingAs($student)->get(route('student.saved'))
+            ->assertOk()
+            ->assertSee('data-place="'.$recent->code.'"', false)
+            ->assertSee('aria-label="Save ComLab 2"', false)
+            ->assertDontSee('aria-label="Save ComLab 1"', false);
+
+        $this->from(route('student.saved'))->post(route('places.save', $recent))
+            ->assertRedirect(route('student.saved'))
+            ->assertSessionHas('status', 'ComLab 2 was saved.');
+    }
+
     public function test_the_saved_places_page_explains_how_to_save_when_empty(): void
     {
         $this->actingAs($this->student())
             ->get(route('student.saved'))
             ->assertOk()
             ->assertSee('Nothing saved yet. To save a place:')
+            ->assertDontSee('data-places-map', false)
             ->assertSee('Places you start directions to show up here.');
     }
 
@@ -164,7 +183,7 @@ class SavedPlacesTest extends TestCase
         $this->actingAs($faculty)
             ->get(route('faculty.dashboard'))
             ->assertOk()
-            ->assertSeeInOrder(['Saved', 'IT Faculty Office', 'Recent', 'ComLab 4'])
+            ->assertSeeInOrder(['id="places-saved"', 'IT Faculty Office', 'id="places-recent"', 'ComLab 4'], false)
             ->assertSee(route('faculty.saved'), false);
     }
 
