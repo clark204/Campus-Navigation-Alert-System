@@ -71,6 +71,24 @@ class ClassSchedule extends Model
     }
 
     /**
+     * Minutes after midnight, for placing the class on a timeline.
+     */
+    public function startMinute(): int
+    {
+        return self::minute($this->starts_at);
+    }
+
+    public function endMinute(): int
+    {
+        return self::minute($this->ends_at);
+    }
+
+    private static function minute(string $time): int
+    {
+        return (int) substr($time, 0, 2) * 60 + (int) substr($time, 3, 2);
+    }
+
+    /**
      * "4:00 – 7:00 PM", or "10:00 AM – 1:00 PM" when it crosses noon.
      */
     public function timeLabel(): string

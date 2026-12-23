@@ -186,7 +186,7 @@ class EmergencyContactTest extends TestCase
 
         $this->actingAs($this->student())->get(route('student.dashboard'))
             ->assertOk()
-            ->assertSeeInOrder(['Emergency contacts', 'Guidance office', 'href="tel:0885550202"', 'Campus security', '24 hours', 'href="tel:+639175550101"'], false)
+            ->assertSeeInOrder(['Emergency numbers', 'href="tel:0885550202"', 'Guidance office', 'href="tel:+639175550101"', 'Campus security', '24 hours'], false)
             ->assertSee('aria-label="Call Campus security, +63 917-555-0101"', false)
             ->assertDontSee('Hidden hotline')
             ->assertDontSee('School clinic')
@@ -199,7 +199,7 @@ class EmergencyContactTest extends TestCase
 
         $this->actingAs($this->student())->get(route('student.dashboard'))
             ->assertOk()
-            ->assertDontSee('Emergency contacts')
+            ->assertDontSee('Emergency numbers')
             ->assertDontSee('Campus security');
     }
 

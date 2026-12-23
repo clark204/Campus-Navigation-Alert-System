@@ -5,7 +5,9 @@ namespace Tests\Feature\Portal;
 use App\Enums\ConcernTopic;
 use App\Enums\UserRole;
 use App\Http\Controllers\Portal\HelpController;
+use App\Http\Requests\StoreConcernRequest;
 use App\Models\Concern;
+use App\Models\ConcernReply;
 use App\Models\EmergencyContact;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,7 +52,57 @@ class HelpPageTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['action="'.route('concerns.store').'"', 'Send a concern or suggestion', 'The administrator replies to', 'juan@tcc.edu.ph'], false)
             ->assertSee('value="account" required class="peer sr-only" checked', false)
-            ->assertSee('value="map" required class="peer sr-only" >', false);
+            ->assertDontSee('value="map" required class="peer sr-only" checked', false);
+    }
+
+    #[TestWith([UserRole::Student, 'student', 'Open My schedule'])]
+    #[TestWith([UserRole::Faculty, 'faculty', 'Open My classes'])]
+    #[TestWith([UserRole::Staff, 'faculty', null])]
+    public function test_the_topic_tips_link_to_the_users_own_pages(UserRole $role, string $portal, ?string $classes): void
+    {
+        $page = $this->actingAs(User::factory()->create(['role' => $role]))
+            ->get(route("{$portal}.help"))
+            ->assertOk()
+            ->assertSee('href="'.route("{$portal}.settings", ['tab' => 'my-account']).'"', false)
+            ->assertSee('href="'.route("{$portal}.settings", ['tab' => 'alerts']).'"', false)
+            ->assertSee('Open Campus map');
+
+        $classes ? $page->assertSee($classes) : $page->assertDontSee('Open My classes')->assertDontSee('Open My schedule');
+    }
+
+    public function test_staff_are_not_asked_about_a_class_schedule(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::Staff]))
+            ->get(route('faculty.help', ['topic' => 'schedule']))
+            ->assertOk()
+            ->assertSee('value="map"', false)
+            ->assertDontSee('value="schedule"', false)
+            ->assertDontSee('My class schedule');
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Faculty]))
+            ->get(route('faculty.help'))
+            ->assertSee('value="schedule"', false);
+    }
+
+    public function test_the_page_gets_the_servers_own_error_words(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::Student]))
+            ->get(route('student.help'))
+            ->assertSee('data-words="'.e(json_encode((new StoreConcernRequest)->messages())).'"', false);
+    }
+
+    public function test_a_long_message_can_be_opened_and_the_replies_follow_it(): void
+    {
+        $student = User::factory()->create(['role' => UserRole::Student]);
+        $long = Concern::factory()->for($student)->create(['message' => str_repeat('A long story. ', 30)]);
+        $short = Concern::factory()->for($student)->create(['message' => 'ComLab 3 pin is off.']);
+        ConcernReply::factory()->for($short)->create(['message' => 'We moved the pin.']);
+
+        $this->actingAs($student)
+            ->get(route('student.help'))
+            ->assertSee('<details id="concern-'.$long->id.'-all">', false)
+            ->assertDontSee('<details id="concern-'.$short->id.'-all">', false)
+            ->assertSeeInOrder(['ComLab 3 pin is off.', 'The administrator replied', 'We moved the pin.', 'A long story.', 'Waiting for the administrator’s reply.']);
     }
 
     public function test_a_report_from_the_360_viewer_starts_the_message(): void
@@ -78,8 +130,8 @@ class HelpPageTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([
                 'Your messages',
-                'My account or signing in', 'Open', 'Cannot sign in on my phone.', 'Nov 18, 2026',
-                'The map or directions', 'Resolved', 'ComLab 3 pin is off.', 'Nov 17, 2026',
+                'My account or signing in', 'Open', 'Nov 18, 2026', 'Cannot sign in on my phone.',
+                'The map or directions', 'Resolved', 'Nov 17, 2026', 'ComLab 3 pin is off.',
             ])
             ->assertDontSee('Someone else wrote this.');
     }
@@ -107,7 +159,7 @@ class HelpPageTest extends TestCase
 
         $this->actingAs(User::factory()->create(['role' => UserRole::Student]))
             ->get(route('student.help'))
-            ->assertSeeInOrder(['Emergency numbers', 'Campus security', 'href="tel:+639120001111"'], false)
+            ->assertSeeInOrder(['Emergency numbers', 'href="tel:+639120001111"', 'Campus security'], false)
             ->assertDontSee('Hidden clinic');
     }
 }

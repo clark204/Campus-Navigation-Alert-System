@@ -20,13 +20,22 @@ export function subscriptionPayload(subscription, supportedEncodings = []) {
     return { endpoint, keys, content_encoding: supportedEncodings.includes('aes128gcm') ? 'aes128gcm' : 'aesgcm' };
 }
 
+// The word beside "Emergency alerts" in the account menu. Empty where the browser can't get alerts at all.
+export function pushStatusWord(state) {
+    if (state === 'unsupported') return '';
+    return state === 'on' ? 'On' : 'Off';
+}
+
 /*
  * Registers the service worker (also what makes CNAS installable) and drives every [data-push-alerts] section:
- * "Turn on emergency alerts", "Turn off", and the iPhone Home Screen steps. An existing subscription is saved again
+ * "Turn on emergency alerts", "Turn off", and the iPhone Home Screen steps. A section with data-push-stay (the portal
+ * Home's switch) still shows the result of a tap in a state it would hide in, until the page is left. An existing subscription is saved again
  * when someone signs in or out on this browser, so it follows the account. `onTurnOn` runs inside the tap.
+ * Every [data-push-status] (the account menu) shows On or Off for this device.
  */
 export async function initPush({ swUrl, saveUrl, onTurnOn }) {
     const sections = [...document.querySelectorAll('[data-push-alerts]')];
+    const statuses = [...document.querySelectorAll('[data-push-status]')];
     const vapidKey = meta('vapid-public-key');
     const subscriber = meta('push-subscriber');
     const support = pushSupport({
@@ -58,16 +67,24 @@ export async function initPush({ swUrl, saveUrl, onTurnOn }) {
     const subscription = async () =>
         support === 'ok' ? (await navigator.serviceWorker.ready).pushManager.getSubscription() : null;
 
-    const render = (state, error = '') => {
+    const render = (state, error = '', tapped = false) => {
+        for (const status of statuses) {
+            status.dataset.state = state;
+            status.textContent = pushStatusWord(state);
+            status.hidden = !status.textContent;
+        }
         for (const section of sections) {
             const hideStates = (section.dataset.pushHideStates ?? '').split(' ');
             section.dataset.state = state;
             section.hidden =
-                hideStates.includes(state) || (section.hasAttribute('data-push-dismissible') && load('push-dismissed', false));
+                (hideStates.includes(state) && !(tapped && section.hasAttribute('data-push-stay'))) || (section.hasAttribute('data-push-dismissible') && load('push-dismissed', false));
             const errorEl = section.querySelector('[data-push-error]');
             errorEl.textContent = error;
             errorEl.hidden = !error;
-            section.querySelector('[data-push-turn-on]').disabled = state === 'working';
+            const button = section.querySelector('[data-push-turn-on]');
+            const isSwitch = button.role === 'switch';
+            if (isSwitch) button.ariaChecked = String(state === 'on');
+            button.disabled = state === 'working' || (isSwitch && state === 'on');
         }
     };
 
@@ -85,7 +102,7 @@ export async function initPush({ swUrl, saveUrl, onTurnOn }) {
         }
     }
 
-    if (!sections.length) return;
+    if (!sections.length && !statuses.length) return;
     render(await currentState().catch(() => 'unsupported'));
 
     const turnOn = async () => {
@@ -95,7 +112,7 @@ export async function initPush({ swUrl, saveUrl, onTurnOn }) {
         render('working');
         const permission = await permissionRequest;
         if (permission !== 'granted') {
-            render(permission === 'denied' ? 'denied' : 'off', permission === 'denied' ? '' : MESSAGES.permissionDismissed);
+            render(permission === 'denied' ? 'denied' : 'off', permission === 'denied' ? '' : MESSAGES.permissionDismissed, true);
             return;
         }
         try {
@@ -107,7 +124,7 @@ export async function initPush({ swUrl, saveUrl, onTurnOn }) {
                     applicationServerKey: urlBase64ToUint8Array(vapidKey),
                 }));
             await saveSubscription(created);
-            render('on');
+            render('on', '', true);
             announceChange();
         } catch {
             render('off', MESSAGES.failed);
@@ -132,7 +149,7 @@ export async function initPush({ swUrl, saveUrl, onTurnOn }) {
 
     for (const section of sections) {
         section.querySelector('[data-push-turn-on]').addEventListener('click', turnOn);
-        section.querySelector('[data-push-turn-off]').addEventListener('click', turnOff);
+        section.querySelector('[data-push-turn-off]')?.addEventListener('click', turnOff);
         section.querySelector('[data-push-dismiss]')?.addEventListener('click', () => {
             save('push-dismissed', true);
             section.hidden = true;

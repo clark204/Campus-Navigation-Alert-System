@@ -105,7 +105,7 @@ class FacultyClassesTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => $role]))->get(route('faculty.classes.index'))->assertForbidden();
     }
 
-    public function test_home_shows_a_teachers_real_next_class_with_directions(): void
+    public function test_home_shows_a_teachers_real_day_with_directions(): void
     {
         $faculty = $this->faculty();
         Room::factory()->create(['code' => 'r12', 'name' => 'ComLab 4']);
@@ -114,7 +114,7 @@ class FacultyClassesTest extends TestCase
 
         $this->actingAs($faculty)->get(route('faculty.dashboard'))
             ->assertOk()
-            ->assertSeeInOrder(['Next class', 'Today', 'IT 213', '10:00 – 11:30 AM', 'ComLab 4'])
+            ->assertSeeInOrder(['Monday, 1 class', 'My classes', 'IT 213 starts at 10:00 AM', '10:00 – 11:30 AM', 'ComLab 4'])
             ->assertSee(route('navigate', ['to' => 'r12']), false);
     }
 

@@ -1,0 +1,258 @@
+/* "Emergency alerts" for trusted faculty and staff (portal/alerts-page, js/alert-map.js) and for the admin (admin/alerts-page,
+   js/alert-kinds.js). On the portal, red is only for a real alert
+   and for the links that start one. */
+
+/* Nothing is active: a green light whose check is drawn once. */
+.alert-quiet {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 50%;
+    background: var(--color-safe);
+    color: #fff;
+    box-shadow: 0 0 0 0.375rem var(--color-safe-tint);
+    svg { width: 1.875rem; height: 1.875rem; }
+    path { stroke-dasharray: 1; }
+    @media (prefers-reduced-motion: no-preference) { path { animation: alert-check 0.5s 0.2s ease-out backwards; } }
+}
+@keyframes alert-check { from { stroke-dashoffset: 1; } }
+
+/* The kinds of emergency, each a link to the form with its wording. */
+.alert-kinds {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+
+    a {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 1rem;
+        height: 100%;
+        min-height: 6.5rem;
+        padding: 1rem;
+        border: 1px solid rgb(179 18 27 / 0.25);
+        border-radius: 1rem;
+        color: var(--color-alarm);
+        font-weight: 600;
+        line-height: 1.25;
+        transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+        &:hover, &:focus-visible { border-color: var(--color-alarm); background: var(--color-alarm); color: #fff; }
+        &:focus-visible { outline-offset: 2px; }
+    }
+    svg { width: 2rem; height: 2rem; }
+}
+@media (width >= 80rem) { .alert-kinds { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* Where the active alert is: the campus of the Saved places map, with the danger zone and the affected buildings in red. */
+.alert-map {
+    margin-top: 1rem;
+    padding: 1.25rem;
+    overflow: clip;
+    border-radius: 1rem;
+    background: linear-gradient(115deg, #4A131F, #64202F 60%, #4A131F);
+    @media (scripting: none) { display: none; }
+
+    svg { width: 100%; height: auto; aspect-ratio: var(--ratio, 1.9); max-height: 20rem; opacity: 0; transition: opacity 0.4s; }
+    &.on svg { opacity: 1; }
+    [data-hit] { fill: #F2545B; stroke: #FFD9DA; }
+}
+.alert-zone { fill: rgb(255 92 99 / 0.35); stroke: #FFB3B6; stroke-width: 1; }
+.alert-spot { fill: #fff; stroke: var(--color-alarm); stroke-width: 2.4; }
+/* Three rings go out from the spot, then it rests. */
+.alert-ring {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.4;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    @media (prefers-reduced-motion: no-preference) { animation: alert-ring 1.4s 0.4s ease-out 3; }
+}
+@keyframes alert-ring { from { opacity: 0.9; scale: 0.15; } to { opacity: 0; scale: 1; } }
+
+/* The latest alerts on a line, newest first; each opens to what was sent and how it ended. */
+.alert-log {
+    margin-top: 1rem;
+    > li {
+        position: relative;
+        display: grid;
+        grid-template-columns: 2.75rem minmax(0, 1fr);
+        gap: 0.75rem;
+        padding-bottom: 0.5rem;
+        &:not(:last-child)::before { content: ''; position: absolute; top: 3.5rem; bottom: -0.25rem; left: 1.375rem; border-left: 2px dotted #CFC7BE; }
+        &:last-child { padding-bottom: 0; }
+    }
+    summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+        min-height: 3.5rem;
+        margin-inline: -0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.75rem;
+        list-style: none;
+        cursor: pointer;
+        transition: background-color 0.15s;
+        &::-webkit-details-marker { display: none; }
+        &:hover { background: var(--color-bg-light); }
+        &:focus-visible { outline-offset: -2px; }
+    }
+    dl { display: grid; gap: 0.75rem; padding: 0.5rem 0 1.25rem; font-size: 0.875rem; }
+    dl > div { display: grid; gap: 0 1rem; @media (width >= 40rem) { grid-template-columns: 7rem minmax(0, 1fr); } }
+    dt { color: #565D64; }
+    dd { max-width: 65ch; overflow-wrap: anywhere; }
+
+    @media (prefers-reduced-motion: no-preference) {
+        interpolate-size: allow-keywords;
+        details::details-content { height: 0; overflow: clip; transition: height 0.3s ease-out, content-visibility 0.3s; transition-behavior: allow-discrete; }
+        details[open]::details-content { height: auto; }
+    }
+}
+.alert-log-icon {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-top: 0.375rem;
+    border: 2px solid var(--level);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--level) 14%, #fff);
+    svg { width: 1.375rem; height: 1.375rem; }
+}
+.alert-log-open {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: #565D64;
+    transition: rotate 0.2s;
+    [open] > summary > & { rotate: 180deg; }
+    @media (prefers-reduced-motion: reduce) { transition: none; }
+}
+
+/* Admin: the kinds of emergency beside a phone that shows what each one sends (admin/alert-ready, js/alert-kinds.js). */
+.alert-ready {
+    display: grid;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+    background: var(--color-surface);
+}
+.alert-phone { display: none; }
+.alert-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: 0.25rem 1.5rem;
+    margin-top: 0.75rem;
+
+    a {
+        display: flex;
+        align-items: center;
+        gap: 0.875rem;
+        min-height: 4.5rem;
+        margin-inline: -0.75rem;
+        padding: 0.625rem 0.75rem;
+        border-radius: 0.75rem;
+        transition: background-color 0.15s;
+        &:hover, &:focus-visible { background: color-mix(in srgb, var(--level) 10%, #fff); }
+        &:focus-visible { outline-offset: -2px; }
+    }
+    .alert-log-icon { flex: none; margin-top: 0; }
+}
+.alert-choice-go { display: none; }
+@media (width >= 64rem) and (hover: hover) {
+    .alert-ready { grid-template-columns: minmax(0, 1fr) clamp(17rem, 28%, 23.75rem); }
+    .alert-phone {
+        display: grid;
+        place-items: center;
+        padding-block: 1.75rem;
+        background: linear-gradient(115deg, #4A131F, #64202F 60%, #4A131F);
+        figcaption { color: rgb(255 255 255 / 0.8); }
+    }
+    /* The one on the phone is the one marked in the list. */
+    .alert-choices a[data-shown] { background: color-mix(in srgb, var(--level) 10%, #fff); }
+    [data-shown] > .alert-choice-go { display: block; flex: none; margin-left: auto; font-size: 0.875rem; font-weight: 600; color: var(--color-primary); }
+}
+
+/* Admin: past alerts by campus day (admin/alert-history). */
+.alert-tabs {
+    display: flex;
+    flex: none;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 0.875rem;
+    background: #F4F1ED;
+    a {
+        display: grid;
+        grid-auto-flow: column;
+        gap: 0.375rem;
+        place-content: center;
+        min-height: 2.5rem;
+        padding-inline: 1rem;
+        border-radius: 0.625rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #565D64;
+        &:hover { color: var(--color-primary); }
+        &[aria-current] { background: var(--color-surface); color: var(--color-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 0.14); }
+    }
+}
+.alert-filter {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    > * { min-height: 2.75rem; }
+    [type='search'] { grid-column: 1 / -1; }
+    @media (width >= 48rem) {
+        grid-template-columns: minmax(10rem, 1.6fr) repeat(3, minmax(0, 1fr)) auto;
+        [type='search'] { grid-column: auto; }
+    }
+    @media (width >= 90rem) { flex: 1; }
+}
+.alert-day {
+    padding-block: 0.75rem;
+    border-top: 1px solid var(--color-border);
+    @media (width >= 48rem) { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); }
+    h3 { padding-top: 1rem; font-weight: 600; }
+    a {
+        display: grid;
+        grid-template-columns: 2.75rem minmax(0, 1fr);
+        align-items: center;
+        gap: 0.25rem 0.875rem;
+        min-height: 4rem;
+        @media (width >= 40rem) { grid-template-columns: 2.75rem minmax(0, 1fr) auto; }
+        margin-inline: -0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.75rem;
+        transition: background-color 0.15s;
+        &:hover { background: var(--color-bg-light); }
+        &:focus-visible { outline-offset: -2px; }
+    }
+    .alert-log-icon { margin-top: 0; }
+}
+.alert-end {
+    font-size: 0.875rem;
+    color: #565D64;
+    @media (width >= 40rem) { text-align: right; }
+    @media (width < 40rem) { grid-column: 2; }
+}
+
+/* Admin: the head of the active alert, in the color of its level. */
+.alert-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 1rem 1.25rem;
+    background: var(--color-alarm);
+    color: #fff;
+    > span { color: var(--color-alarm); }
+    &[data-level='warning'] { background: #FFEBDD; color: #7C2D12; > span { color: #C2410C; } }
+    &[data-level='advisory'] { background: #FEF3B8; color: #44340A; > span { color: #854D0E; } }
+    @media (width >= 40rem) { padding-inline: 1.5rem; }
+}

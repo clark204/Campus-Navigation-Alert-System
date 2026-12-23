@@ -95,6 +95,7 @@ export function campusFrom(data) {
     };
 
     return {
+        toMeters,
         ground: shapes.find((shape) => shape.type === 'campus').ring,
         areas: shapes.filter((shape) => shape.type === 'evacuation' || (shape.type === 'facility' && !shape.stands)),
         blocks: shapes.filter((shape) => shape.stands),

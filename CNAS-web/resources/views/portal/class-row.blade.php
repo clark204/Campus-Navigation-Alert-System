@@ -1,32 +1,39 @@
-{{-- One class in a list: subject, time, room, and "Go" (directions) when the room is on the map.
-     Needs $class (ClassSchedule with `room`). $editable adds the "Edit" link (My schedule / My classes, whose routes
-     are $scheduleRoute: student.schedule by default, or faculty.classes). Both actions are at
-     least 44px tall so they are easy to tap. --}}
-<li class="flex items-center gap-2 px-4 py-3 sm:px-5">
-    <div class="min-w-0 flex-1">
-        <p class="text-sm font-semibold break-words">
+{{-- One class of the week (portal/schedule-page): subject, time, room, "Go" (directions) when the room is on the map, and
+     Edit. The same markup is a row in the day list and a block in the timetable: css/week.css places it.
+     Needs $class (ClassSchedule with `room`), $scheduleRoute (student.schedule or faculty.classes), $slot
+     (ClassSchedules::timetable: its lane and how many share its width), $firstHour, and $nowMinute: the campus time when
+     it is this class's day, or null. --}}
+@use('App\Services\RoomMatcher')
+@php
+    $place = match (true) {
+        $class->room !== null => 'map',
+        RoomMatcher::isOnline($class->room_text) => 'online',
+        RoomMatcher::isRoom($class->room_text) => 'unmapped',
+        default => 'tba',
+    };
+    $hours = fn (int $minute): float => round($minute / 60 - $firstHour, 4);
+    $isNow = $nowMinute !== null && $class->startMinute() <= $nowMinute && $nowMinute < $class->endMinute();
+@endphp
+<li class="class-slot" style="--start: {{ $hours($class->startMinute()) }}; --end: {{ $hours($class->endMinute()) }}; --lane: {{ $slot['lane'] }}; --lanes: {{ $slot['lanes'] }}">
+    <div class="class-card" data-place="{{ $place }}" @if ($isNow) data-now @endif
+        @if ($nowMinute !== null) data-today-class data-from="{{ $class->startMinute() }}" data-to="{{ $class->endMinute() }}" @endif>
+        <p class="class-name" title="{{ trim("{$class->subject} {$class->section}") }}">
             {{ $class->subject }}
             @if ($class->section)
-                <span class="font-normal text-text-muted">{{ $class->section }}</span>
+                <span>{{ $class->section }}</span>
             @endif
         </p>
-        <p class="text-sm text-text-muted tabular-nums">{{ $class->timeLabel() }}</p>
-        <div class="mt-0.5">
+        <p class="class-time"><span class="class-now">Now</span>{{ $class->timeLabel() }}</p>
+        <div class="class-place">
             @include('portal.class-room', ['class' => $class])
         </div>
+
+        @includeWhen($class->room, 'portal.go-button', ['goTo' => $class->room])
+
+        <a href="{{ route("{$scheduleRoute}.edit", $class) }}" aria-label="Edit {{ $class->subject }}, {{ $class->day->label() }} {{ $class->timeLabel() }}" title="Edit" class="class-edit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.8zM14 6.5l3 3" />
+            </svg>
+        </a>
     </div>
-
-    @if ($class->room)
-        <a href="{{ route('navigate', ['to' => $class->room->code]) }}" aria-label="Go: directions to {{ $class->room->name }}"
-            class="inline-flex min-h-11 min-w-14 shrink-0 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white transition hover:bg-primary-hover">
-            Go
-        </a>
-    @endif
-
-    @if ($editable ?? false)
-        <a href="{{ route(($scheduleRoute ?? 'student.schedule').'.edit', $class) }}" aria-label="Edit {{ $class->subject }}, {{ $class->day->label() }} {{ $class->timeLabel() }}"
-            class="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 text-sm font-semibold text-primary underline decoration-secondary/60 underline-offset-4 transition hover:decoration-primary">
-            Edit
-        </a>
-    @endif
 </li>

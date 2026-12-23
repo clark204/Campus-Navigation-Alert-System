@@ -105,7 +105,7 @@ export function initLivePage(marker, doc = document) {
     // The last HTML swapped in per region, so an unchanged region is left alone (and screen readers stay quiet).
     const lastHtml = new Map([...doc.querySelectorAll('[data-live-region][id]')].map((region) => [region.id, region.innerHTML]));
 
-    return startLivePoll({
+    const poller = startLivePoll({
         // A live page asks its own address as it is now (the accounts search and paging change it in place).
         url: () => fixedUrl || window.location.href.split('#')[0],
         version: marker.dataset.liveVersion,
@@ -122,6 +122,9 @@ export function initLivePage(marker, doc = document) {
             }
         },
     });
+    // Something on the page changed it (a message sent from Help & contact): ask now instead of at the next turn.
+    doc.addEventListener('live:refresh', () => poller.poll());
+    return poller;
 }
 
 export { POLL_MS };

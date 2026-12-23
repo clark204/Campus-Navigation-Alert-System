@@ -1,4 +1,5 @@
 import { setUpPrivacyNotice } from './privacy-notice.js';
+import { initSidebar } from './sidebar.js';
 
 // Show/hide toggle for password inputs (login and register pages).
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
@@ -83,26 +84,9 @@ document.querySelectorAll('details[data-name-editor]').forEach((details) => {
     sync();
 });
 
-// Sidebar (admin console and portal): off-canvas below lg, opened from the top bar menu button.
+// Sidebar (admin console and portal): small or wide beside the page, a drawer on phones and tablets.
 const sidebar = document.querySelector('[data-sidebar]');
-if (sidebar) {
-    const menuButton = document.querySelector('[data-sidebar-menu]');
-    const backdrop = document.querySelector('[data-sidebar-backdrop]');
-    const setOpen = (open) => {
-        sidebar.toggleAttribute('data-open', open);
-        backdrop.hidden = !open;
-        menuButton.setAttribute('aria-expanded', String(open));
-        menuButton.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-    };
-    menuButton.addEventListener('click', () => setOpen(!sidebar.hasAttribute('data-open')));
-    backdrop.addEventListener('click', () => setOpen(false));
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && sidebar.hasAttribute('data-open')) {
-            setOpen(false);
-            menuButton.focus();
-        }
-    });
-}
+if (sidebar) initSidebar(sidebar);
 
 // Top bar menus: the notification bell and the account menu (both <details>, so they open without JS). Close one on
 // Escape, on a click outside it (which also means opening the other closes it), and after following one of its links.
@@ -122,21 +106,16 @@ document.querySelectorAll('[data-account-menu], [data-notification-menu]').forEa
     menu.querySelectorAll('[data-account-menu-link], [data-menu-link]').forEach((link) => link.addEventListener('click', close));
 });
 
-// Class form (My schedule / My classes): the "Where does it meet?" box shows only for "Somewhere not on the map".
-document.querySelectorAll('[data-room-picker]').forEach((picker) => {
-    const select = picker.querySelector('select');
-    const other = picker.querySelector('[data-room-other]');
-    const sync = () => {
-        const shown = select.value === 'other';
-        other.hidden = !shown;
-        other.querySelector('input').disabled = !shown;
-    };
-    select.addEventListener('change', () => {
-        sync();
-        if (select.value === 'other') other.querySelector('input').focus();
-    });
-    sync();
-});
+// Class form (My schedule / My classes): the chosen day beside it, the length buttons and finding a room.
+const classForm = document.querySelector('[data-class-form]');
+if (classForm) {
+    import('./class-form.js').then(({ initClassForm }) => initClassForm(classForm));
+}
+// Import from COR (My schedule): the chosen file on the sheet, and the light over it while the server reads it.
+const corImport = document.querySelector('[data-cor-import]:has(form)');
+if (corImport) {
+    import('./cor-import.js').then(({ initCorImport }) => initCorImport(corImport));
+}
 
 // Admin > Accounts: the create form (role fields, preview, password tools) and the Danger zone's typed confirmation.
 const accountCreate = document.querySelector('[data-account-create]');
@@ -220,7 +199,7 @@ if (toastRegion?.querySelector('[data-toast]')) {
     import('./toasts.js').then(({ initToasts }) => initToasts(toastRegion));
 }
 
-// "Ask TCC NAV": the portal's floating button and chat panel (partials/assistant, only while it is turned on).
+// "Ask TCC NAV": the portal's chat panel and its top bar button (partials/assistant, only while it is turned on).
 const assistant = document.querySelector('[data-assistant]');
 if (assistant) {
     import('./assistant.js').then(({ initAssistant }) => initAssistant(assistant));
@@ -246,6 +225,16 @@ if (resendButtons.length) {
 const settingsTabs = document.querySelector('[data-settings-tabs]');
 if (settingsTabs) {
     import('./settings-tabs.js').then(({ initSettingsTabs }) => initSettingsTabs(settingsTabs));
+}
+// Portal Settings: the motion (panels, the ID card, the alert drawings), the password rules and the spoken sample.
+const settingsLive = document.querySelector('[data-settings-live]');
+if (settingsLive) {
+    import('./settings-live.js').then(({ initSettingsLive }) => initSettingsLive(settingsLive));
+}
+// Portal Help & contact: the note and the suggestion box, sending without a reload, and the copy buttons.
+const help = document.querySelector('[data-help]');
+if (help) {
+    import('./help.js').then(({ initHelp }) => initHelp(help));
 }
 // A room's or building's QR code page (the "QR code" button on Admin > Rooms and Buildings): Print, Download PNG, doors.
 const qrSheet = document.querySelector('[data-qr-sheet]');
@@ -319,3 +308,32 @@ if (campusWalk) {
 // Registration: the data privacy notice opens in a pop-up.
 const privacyNotice = document.querySelector('[data-privacy-notice]');
 if (privacyNotice?.showModal) setUpPrivacyNotice(privacyNotice, document.querySelector('form:has([name="consent"])'));
+
+// Portal Home: the day line with the walking student, and the tabs of "Where to?".
+const dayLine = document.querySelector('[data-day-line]');
+if (dayLine) {
+    import('./day-line.js').then(({ initDayLine }) => initDayLine(dayLine));
+}
+// My schedule / My classes: the line at the time it is now and the class in progress.
+const week = document.querySelector('[data-week]');
+if (week) {
+    import('./week.js').then(({ initWeek }) => initWeek(week));
+}
+const placeTabs = document.querySelector('[data-place-tabs]');
+if (placeTabs) {
+    import('./place-tabs.js').then(({ initPlaceTabs }) => initPlaceTabs(placeTabs));
+}
+// Saved places and the staff's Home: the places on a small map of the campus.
+const places = document.querySelector('[data-places]');
+if (places) {
+    import('./places-map.js').then(({ initPlacesMap }) => initPlacesMap(places));
+}
+// Emergency alerts: where the active alert is, and how long ago it was sent.
+const alertSent = document.querySelector('[data-alert-sent]');
+if (alertSent) {
+    import('./alert-map.js').then(({ initAlertMap, initSentTime }) => {
+        initSentTime(alertSent);
+        const alertMap = document.querySelector('[data-alert-map]');
+        if (alertMap) initAlertMap(alertMap);
+    });
+}

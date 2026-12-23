@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { bannerAlert, msUntilExpiry, rememberDismissed, showsRouteToSafety, showsSafeButton } from '../../resources/js/alerts/banner-state.js';
 import { isIos, pushSupport } from '../../resources/js/alerts/device.js';
-import { subscriptionPayload, urlBase64ToUint8Array } from '../../resources/js/alerts/push.js';
+import { pushStatusWord, subscriptionPayload, urlBase64ToUint8Array } from '../../resources/js/alerts/push.js';
 import { rememberSeen, SEEN_LIMIT, shouldPopUp, shouldTakeOver } from '../../resources/js/alerts/takeover-state.js';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -68,6 +68,12 @@ describe('push subscription', () => {
             content_encoding: 'aes128gcm',
         });
         assert.equal(subscriptionPayload(subscription, ['aesgcm']).content_encoding, 'aesgcm');
+    });
+
+    test('the account menu says On only while this device gets alerts, and nothing where it never can', () => {
+        assert.equal(pushStatusWord('on'), 'On');
+        for (const state of ['off', 'working', 'denied', 'ios']) assert.equal(pushStatusWord(state), 'Off', state);
+        assert.equal(pushStatusWord('unsupported'), '');
     });
 });
 

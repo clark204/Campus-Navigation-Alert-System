@@ -1,10 +1,9 @@
 {{-- "Turn on emergency alerts" (browser push) for this device. resources/js/alerts sets data-state:
      off | working | on | denied | unsupported | ios (iPhone/iPad Safari that hasn't added CNAS to the Home Screen).
      Hidden without JavaScript, since push needs it.
-     $variant: 'card' (portal dashboard) or 'hero' (landing page, guests: a small dismissible prompt on the maroon hero
+     $variant: 'card' (Settings; the portal Home has its own small switch, partials/push-switch) or 'hero' (landing page, guests: a small dismissible prompt on the maroon hero
      that hides once alerts are on or can't be turned on).
-     $hideStates: states in which the section hides itself (the portal home: "on denied unsupported", since turning
-     alerts off and fixing a block live in Settings → Alerts). --}}
+     $hideStates: states in which the section hides itself. --}}
 @php
     $hero = $variant === 'hero';
     $text = $hero ? 'text-white/75' : 'text-text-muted';

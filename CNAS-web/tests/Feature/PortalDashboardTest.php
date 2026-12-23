@@ -63,8 +63,7 @@ class PortalDashboardTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => $role]))
             ->get(route($route))
             ->assertOk()
-            ->assertSee('aria-label="Saved and recent places"', false)
-            ->assertDontSee('Where do you need to go?');
+            ->assertSee('Where to?');
     }
 
     #[DataProvider('rolesKeptOut')]
@@ -95,6 +94,7 @@ class PortalDashboardTest extends TestCase
             ->assertSee('Angelica Dela Cruz')
             ->assertSee('>AD</span>', false)
             ->assertSee('Student portal')
+            ->assertDontSee('Coming up') // no classes yet: the day line asks for them
             ->assertSee('aria-current="page"', false)
             ->assertSee(route('navigate').'?to=r4', false);
     }
@@ -148,32 +148,70 @@ class PortalDashboardTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::Staff]))
             ->get(route('faculty.dashboard'))
             ->assertOk()
-            ->assertDontSee('Next class')
+            ->assertDontSee('data-day-line', false)
+            ->assertDontSee('Coming up')
             ->assertDontSee('My classes')
             ->assertDontSee(route('faculty.classes.index'), false);
     }
 
-    public function test_campus_info_lists_the_maps_offices_and_no_made_up_announcements(): void
+    public function test_the_staff_home_shows_the_places_on_a_campus_map(): void
+    {
+        $office = Room::factory()->create(['code' => 'r3', 'name' => 'DSAS Office', 'type' => RoomType::Office]);
+        $staff = User::factory()->create(['role' => UserRole::Staff]);
+        $staff->savedRooms()->attach($office->id);
+
+        $this->actingAs($staff)
+            ->get(route('faculty.dashboard'))
+            ->assertSeeInOrder(['data-places-map', 'Where to?', 'data-place="r3"', 'data-saved', 'DSAS Office'], false);
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Faculty]))
+            ->get(route('faculty.dashboard'))
+            ->assertDontSee('data-places-map', false)
+            ->assertDontSee('data-place="r3"', false);
+    }
+
+    public function test_where_to_lists_the_maps_offices_and_no_made_up_announcements(): void
     {
         Room::factory()->create(['code' => 'r3', 'name' => 'DSAS Office', 'type' => RoomType::Office]);
         Room::factory()->create(['code' => 'r6', 'name' => 'ComLab 1', 'type' => RoomType::Lab]);
 
         $this->actingAs(User::factory()->create(['role' => UserRole::Student]))
             ->get(route('student.dashboard'))
-            ->assertSeeInOrder(['Campus info', 'Offices', 'DSAS Office'])
+            ->assertSeeInOrder(['Where to?', 'Offices', 'DSAS Office'])
             ->assertSee(route('navigate').'?to=r3', false)
             ->assertDontSee('Announcements')
             ->assertDontSee('8:00 AM – 5:00 PM');
     }
 
-    public function test_staff_see_the_faculty_portal_under_their_own_role(): void
+    public function test_where_to_opens_on_the_first_tab_with_a_place_in_it(): void
+    {
+        Room::factory()->create(['name' => 'DSAS Office', 'type' => RoomType::Office]);
+        $saved = Room::factory()->create(['name' => 'ComLab 1', 'type' => RoomType::Lab]);
+        $student = User::factory()->create(['role' => UserRole::Student]);
+
+        $this->assertOpenTab('offices', $student);
+
+        $student->savedRooms()->attach($saved->id);
+        $this->assertOpenTab('saved', $student);
+    }
+
+    private function assertOpenTab(string $tab, User $student): void
+    {
+        $html = $this->actingAs($student)->get(route('student.dashboard'))->assertOk()->getContent();
+
+        preg_match_all('/id="places-tab-(\w+)"[^>]*aria-selected="true"/', $html, $open);
+        $this->assertSame([$tab], $open[1]);
+    }
+
+    public function test_staff_see_the_shared_portal_under_their_own_role(): void
     {
         $staff = User::factory()->create(['role' => UserRole::Staff]);
 
         $this->actingAs($staff)
             ->get(route('faculty.dashboard'))
             ->assertOk()
-            ->assertSee('Faculty portal')
+            ->assertSee('Staff portal')
+            ->assertDontSee('Faculty portal')
             ->assertSeeInOrder([$staff->full_name, 'Staff']);
     }
 

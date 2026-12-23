@@ -28,6 +28,11 @@ class RoomMatcher
         return ! in_array(self::normalize($roomText), self::NOT_ROOMS, true);
     }
 
+    public static function isOnline(string $roomText): bool
+    {
+        return self::normalize($roomText) === 'online';
+    }
+
     /**
      * Lower case, no spaces or punctuation, and "complab" spelled "comlab": "CompLab1", "COMLAB 1" and
      * "ComLab 1" are all "comlab1".

@@ -1,0 +1,110 @@
+/* Saved places (portal/saved-places-page, js/places-map.js): the campus with a pin for each place, beside the list when
+   there is room for both, above it when not. The campus itself is drawn with the .walk-* colours of campus-walk.css. */
+.places { container: places / inline-size; }
+.places-layout { display: grid; gap: 1.5rem; align-items: start; }
+
+.places-map {
+    overflow: clip;
+    border-radius: 1rem;
+    background: linear-gradient(115deg, #4A131F, #64202F 60%, #4A131F);
+    color: #fff;
+
+    @media (scripting: none) { display: none; }
+}
+
+/* As high as the drawing from the start, so the list doesn't jump when the map arrives. */
+.places-campus {
+    position: relative;
+    aspect-ratio: var(--ratio, 1.9);
+    margin: 2.25rem 1rem 1rem;
+    cursor: pointer;
+
+    svg { width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s; }
+    .on > & svg { opacity: 1; }
+}
+
+.places-pin {
+    position: absolute;
+    left: calc(var(--x) * 100%);
+    top: calc(var(--y) * 100%);
+    width: 0.875rem;
+    height: 0.875rem;
+    translate: -50% -50%;
+    border: 2px solid var(--color-primary-hover);
+    border-radius: 50%;
+    background: #fff;
+
+    &[data-saved] { background: #F0B429; }
+    &[data-shown] { z-index: 1; scale: 1.4; }
+    &[data-gate] { width: 0.625rem; height: 0.625rem; border: 0; background: #F6E9E1; }
+}
+
+/* The name over the place that is shown. It slides along its pin, so it never leaves the map. */
+.places-label {
+    position: absolute;
+    left: calc(var(--x) * 100%);
+    top: calc(var(--y) * 100%);
+    z-index: 2;
+    max-width: 14rem;
+    margin-top: -0.875rem;
+    padding: 0.25rem 0.625rem;
+    translate: calc(var(--x) * -100%) -100%;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: var(--color-primary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgb(30 5 10 / 0.35);
+
+    &[data-gate] { margin-top: 0.75rem; padding: 0.125rem 0.5rem; translate: calc(var(--x) * -100%) 0; background: #3D0F18; color: #F6E9E1; font-size: 0.75rem; font-weight: 500; box-shadow: none; }
+}
+
+.places-about {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4.75rem;
+    padding: 0.875rem 1.25rem;
+    border-top: 1px solid rgb(255 255 255 / 0.14);
+
+    .places-map:not(.on) & { visibility: hidden; }
+}
+
+.places-list { margin-top: 0.75rem; }
+.places-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline: -0.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.75rem;
+    transition: background-color 0.15s;
+
+    > div { flex: 1; }
+    + .places-row::before { content: ''; position: absolute; inset: 0 0.75rem auto; border-top: 1px solid var(--color-border); }
+    &:hover, &[data-shown] { background: #F6F0E4; }
+    .class-go::after { content: ''; position: absolute; inset: 0; border-radius: 0.75rem; }
+    .class-go:focus-visible { outline: none; }
+    .class-go:focus-visible::after { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+}
+
+@container places (width >= 52rem) {
+    .places-layout { grid-template-columns: minmax(0, 1fr) clamp(20rem, 34%, 27rem); }
+    .places-map { position: sticky; top: 5.5rem; }
+    .places-campus { margin: 3rem 2rem 2rem; }
+}
+
+/* The staff's Home also has the emergency numbers: under the map when the list stands beside it, else after the list. */
+@container places (width >= 52rem) {
+    .places-layout:has(> .places-below) {
+        grid-template-rows: auto 1fr;
+        > .places-map { position: static; }
+        > :not(.places-map, .places-below) { grid-area: 1 / 2 / span 2; }
+        > .places-below { grid-area: 2 / 1; }
+    }
+}

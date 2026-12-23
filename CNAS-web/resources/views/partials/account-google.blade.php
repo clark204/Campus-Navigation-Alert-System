@@ -18,7 +18,7 @@
                 @endif
             </span>
 
-            <div class="min-w-0 flex-1 basis-56">
+            <div class="min-w-0 flex-1 basis-40">
                 @if ($linked)
                     <p class="text-sm font-semibold text-text-primary">Linked</p>
                     <p class="text-sm text-text-muted">

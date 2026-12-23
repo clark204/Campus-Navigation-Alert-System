@@ -65,6 +65,28 @@ class ClassScheduleImportTest extends TestCase
             ->assertSee('name="cor"', false);
     }
 
+    public function test_the_import_step_counts_the_classes_that_are_replaced_and_kept(): void
+    {
+        ClassSchedule::factory()->for($this->student)->fromCor()->count(2)->create();
+        ClassSchedule::factory()->for($this->student)->create();
+        ClassSchedule::factory()->fromCor()->create(['subject' => 'Not mine']);
+
+        $this->actingAs($this->student)
+            ->get(route('student.schedule.import'))
+            ->assertSeeInOrder(['Your week now', '2 from your last COR.', '1 added or changed by you.'])
+            ->assertDontSee('Not mine');
+    }
+
+    public function test_an_invalid_cor_comes_back_with_what_to_do(): void
+    {
+        $this->actingAs($this->student)
+            ->from(route('student.schedule.import'))
+            ->followingRedirects()
+            ->post(route('student.schedule.import.store'), ['cor' => self::cor('Not a COR at all')])
+            ->assertSee('Invalid COR.')
+            ->assertSee('It has to be the PDF you downloaded, not a photo, a scan or an edited copy.');
+    }
+
     public function test_importing_a_cor_saves_one_row_per_meeting_and_keeps_no_file(): void
     {
         $this->import()

@@ -4,7 +4,7 @@
 @use('App\Services\RoomMatcher')
 @php
     $isRoom = RoomMatcher::isRoom($class->room_text);
-    $isOnline = ! $isRoom && RoomMatcher::normalize($class->room_text) === 'online';
+    $isOnline = RoomMatcher::isOnline($class->room_text);
 @endphp
 <p class="flex flex-wrap items-center gap-x-1.5 text-sm">
     <svg class="size-4 shrink-0 {{ $class->room ? 'text-primary' : 'text-text-muted' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
