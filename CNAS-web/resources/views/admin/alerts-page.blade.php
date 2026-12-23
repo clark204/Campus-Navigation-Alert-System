@@ -1,4 +1,6 @@
-{{-- Admin alerts workspace; shared resolution and live safety behavior remain intact. --}}
+{{-- Admin > Emergency alerts. Nothing active: the kinds of emergency to send one for (admin/alert-ready). One active:
+     what was sent and where, how to end it, and who is safe (live), then in an emergency the help requests. Under it
+     always the past alerts (admin/alert-history). Look: resources/css/alerts-page.css. --}}
 @extends('layout.admin-layout')
 
 @php
@@ -9,89 +11,81 @@
 @section('heading', 'Emergency alerts')
 
 @section('content.admin')
-    <div class="flex min-w-0 flex-col gap-7">
-        <div class="flex flex-col justify-between gap-4 xl:flex-row xl:items-start">
-            <div>
-                <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Emergency alerts</h1>
-                <p class="mt-2 max-w-2xl text-sm leading-relaxed text-text-muted">Alerts show on every page within 15 seconds and are pushed to subscribed devices.</p>
-            </div>
-            <div class="flex shrink-0 flex-col gap-2 xl:items-end">
-                @if ($activeAlert)
-                    <button type="button" disabled aria-describedby="send-unavailable" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-bg-light px-5 py-3 text-sm font-semibold text-text-muted disabled:cursor-not-allowed">Send emergency alert</button>
-                    <p id="send-unavailable" class="text-xs leading-relaxed text-text-muted">End the active alert before sending another.</p>
-                @else
-                    <a href="{{ route('admin.alerts.create') }}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary-hover">
-                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v4m0 3h.01" /></svg>
-                        Send emergency alert
-                    </a>
-                @endif
-            </div>
-        </div>
+    <div class="flex min-w-0 flex-col gap-6">
+        @include('portal.page-title', [
+            'title' => 'Emergency alerts',
+            'lead' => $activeAlert ? 'End the active alert before sending another.' : null,
+        ])
 
         @error('form')
             <p role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $message }}</p>
         @enderror
 
         @if ($activeAlert)
-            <section id="active-alert" aria-labelledby="active-heading" class="scroll-mt-24 overflow-hidden rounded-2xl border border-border border-t-4 bg-surface shadow-sm" style="border-top-color: {{ $activeAlert->severity->color() }}">
+            <section id="active-alert" aria-labelledby="active-heading" class="scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-surface">
                 @if ($activeAlert->is_drill)
-                    <div class="hazard-tape h-1.5" aria-hidden="true"></div>
+                    <div class="hazard-tape h-2" aria-hidden="true"></div>
                 @endif
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <h2 id="active-heading" class="font-semibold">Active now: {{ $activeAlert->type->label() }}</h2>
-                        @include('admin.severity-badge', ['level' => $activeAlert->severity])
-                        @if ($activeAlert->is_drill)
-                            <span class="rounded-md bg-hazard/20 px-2 py-1 text-xs font-bold tracking-wider text-stone-800">DRILL</span>
-                        @endif
+                <div class="alert-head" data-level="{{ $activeAlert->severity->value }}">
+                    <span class="grid size-12 shrink-0 place-items-center rounded-full bg-white">
+                        <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $activeAlert->type->icon() }}" /></svg>
+                    </span>
+                    <div class="min-w-0 flex-1 basis-56">
+                        <h2 id="active-heading" class="flex flex-wrap items-center gap-2 text-lg font-semibold">
+                            Active now: {{ $activeAlert->type->label() }}
+                            @include('admin.severity-badge', ['level' => $activeAlert->severity])
+                            @if ($activeAlert->is_drill)
+                                <span class="rounded bg-hazard px-1.5 text-sm font-bold text-stone-900">Drill</span>
+                            @endif
+                        </h2>
+                        <p class="mt-0.5 text-sm">
+                            Sent <time datetime="{{ $activeAlert->sent_at->toIso8601String() }}" data-alert-sent>{{ $activeAlert->sent_at->diffForHumans() }}</time>
+                            by {{ $activeAlert->creator?->full_name ?? 'a deleted account' }}, {{ $campusTime($activeAlert->sent_at) }}
+                        </p>
                     </div>
-                    <a href="{{ route('admin.alerts.edit', $activeAlert) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-primary transition hover:border-primary/30 hover:bg-bg-light">Edit wording</a>
+                    <a href="{{ route('admin.alerts.edit', $activeAlert) }}" class="btn btn-soft">Edit wording</a>
                 </div>
-                <div class="grid min-w-0 gap-6 p-5 sm:p-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(18rem,1fr)]">
+                <div class="grid min-w-0 gap-x-8 gap-y-6 p-5 sm:p-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(18rem,1fr)]">
                     <div class="min-w-0">
-                        <h3 class="text-xl font-semibold tracking-tight text-primary wrap-anywhere sm:text-2xl">{{ $activeAlert->title }}</h3>
-                        <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-relaxed">
-                            <span class="font-medium wrap-anywhere">{{ $activeAlert->locationLabel() }}</span>
+                        <h3 class="text-xl font-semibold wrap-anywhere">{{ $activeAlert->title }}</h3>
+                        <p class="mt-1 text-sm font-semibold wrap-anywhere">
+                            {{ $activeAlert->locationLabel() }}
                             @if ($activeAlert->danger_radius_m)
-                                <span class="text-text-muted">({{ $activeAlert->danger_radius_m }} m danger zone)</span>
+                                <span class="font-normal text-text-muted">({{ $activeAlert->danger_radius_m }} m danger zone)</span>
                             @endif
                         </p>
-                        <div class="mt-5 space-y-4 text-sm leading-relaxed">
-                            <div>
-                                <h4 class="mb-1 font-semibold">Message</h4>
-                                <p class="whitespace-pre-line wrap-anywhere">{{ $activeAlert->message }}</p>
+                        {{-- In an emergency the help requests' map has the place already. --}}
+                        @if ($activeAlert->hasLocation() && ! $activeAlert->isEmergency())
+                            <div class="alert-map" data-alert-map data-map-url="{{ route('api.map') }}" aria-hidden="true"
+                                data-buildings="{{ json_encode($activeAlert->building_codes ?? []) }}"
+                                @if ($activeAlert->hasPin()) data-lng="{{ $activeAlert->longitude }}" data-lat="{{ $activeAlert->latitude }}" data-radius="{{ $activeAlert->danger_radius_m }}" @endif>
+                                <svg class="walk-map"></svg>
                             </div>
+                        @endif
+                        <div class="mt-4 max-w-prose space-y-4 text-sm leading-relaxed">
                             @if (filled($activeAlert->what_to_do))
-                                <div><h4 class="mb-1 font-semibold">What to do now</h4><p class="whitespace-pre-line wrap-anywhere">{{ $activeAlert->what_to_do }}</p></div>
+                                <div><h4 class="font-semibold">What to do now</h4><p class="whitespace-pre-line wrap-anywhere">{{ $activeAlert->what_to_do }}</p></div>
                             @endif
+                            <div><h4 class="font-semibold">Message</h4><p class="whitespace-pre-line wrap-anywhere">{{ $activeAlert->message }}</p></div>
                             @if (filled($activeAlert->instructions))
-                                <div><h4 class="mb-1 font-semibold">Instructions</h4><p class="whitespace-pre-line wrap-anywhere">{{ $activeAlert->instructions }}</p></div>
+                                <div><h4 class="font-semibold">Instructions</h4><p class="whitespace-pre-line wrap-anywhere">{{ $activeAlert->instructions }}</p></div>
                             @endif
                         </div>
-                        <p class="mt-5 border-t border-border pt-4 text-xs leading-relaxed text-text-muted wrap-anywhere">Sent {{ $campusTime($activeAlert->sent_at) }} by {{ $activeAlert->creator?->full_name ?? 'a deleted account' }}</p>
                     </div>
 
-                    {{-- Preserve reading order; desktop spans the safety panel across both columns. --}}
+                    {{-- Read after what was sent; on wide screens it goes under both columns. --}}
                     <section id="safety" aria-labelledby="safety-heading" aria-live="polite" data-safety-live="{{ route('admin.alerts.safety', array_filter(['alert' => $activeAlert, 'college' => $safetyCollege])) }}" class="min-w-0 scroll-mt-24 rounded-xl border border-safe/20 bg-safe-tint/50 p-4 xl:col-span-2 xl:row-start-2 [&_.max-h-64>li]:flex-wrap [&_.max-h-64>li>span]:min-w-0 [&_.max-h-64>li>span]:max-w-full [&_.max-h-64>li>span]:wrap-anywhere">
                         @include('admin.alert-safety-panel', ['alert' => $activeAlert])
                     </section>
 
-                    <div class="min-w-0 border-t border-border pt-5 xl:col-start-2 xl:row-start-1 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6">
-                        <h3 class="mb-4 text-lg font-semibold text-primary">End alert</h3>
+                    <div class="min-w-0 border-t border-border pt-5 xl:col-start-2 xl:row-start-1 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-8">
+                        <h3 class="mb-4 text-lg font-semibold">End alert</h3>
                         @include('partials.alert-resolve-form', ['alert' => $activeAlert, 'action' => route('admin.alerts.resolve', $activeAlert)])
                     </div>
                 </div>
             </section>
         @else
-            <section aria-labelledby="active-heading" class="flex items-start gap-4 rounded-xl border border-border bg-surface p-5 sm:p-6">
-                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-bg-light text-primary" aria-hidden="true">
-                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6" /></svg>
-                </span>
-                <div>
-                    <h2 id="active-heading" class="font-semibold text-primary">No active alert</h2>
-                    <p class="mt-1 text-sm leading-relaxed text-text-muted">Previously sent alerts are listed below. Use Send emergency alert to create a new alert.</p>
-                </div>
-            </section>
+            @include('admin.alert-ready')
         @endif
 
         {{-- Only an emergency asks "I'm safe" / "I need help". --}}
@@ -99,6 +93,6 @@
             @include('admin.alert-help-workspace', ['alert' => $activeAlert, 'helpRequests' => $helpRequests, 'live' => true])
         @endif
 
-        @include('admin.alert-history-table')
+        @include('admin.alert-history')
     </div>
 @endsection

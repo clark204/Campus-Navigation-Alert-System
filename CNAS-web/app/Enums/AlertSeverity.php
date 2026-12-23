@@ -70,6 +70,18 @@ enum AlertSeverity: string
     }
 
     /**
+     * How it arrives on a phone, in a few words, for the list of kinds on Admin > Emergency alerts.
+     */
+    public function arrivesAs(): string
+    {
+        return match ($this) {
+            self::Advisory => 'Banner on every page',
+            self::Warning => 'Popup with a chime',
+            self::Emergency => 'Full-screen alarm',
+        };
+    }
+
+    /**
      * Only an emergency takes over the screen, asks "I'm safe" and sounds the alarm.
      */
     public function isEmergency(): bool

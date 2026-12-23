@@ -329,6 +329,12 @@ const places = document.querySelector('[data-places]');
 if (places) {
     import('./places-map.js').then(({ initPlacesMap }) => initPlacesMap(places));
 }
+// Admin > Emergency alerts: the phone beside the kinds of emergency shows what each one sends. Only where there is room
+// for it and a mouse to point with (css/alerts-page.css hides it elsewhere).
+const alertKinds = document.querySelector('[data-alert-kinds]');
+if (alertKinds && matchMedia('(width >= 64rem) and (hover: hover)').matches) {
+    import('./alert-kinds.js').then(({ initAlertKinds }) => initAlertKinds(alertKinds));
+}
 // Emergency alerts: where the active alert is, and how long ago it was sent.
 const alertSent = document.querySelector('[data-alert-sent]');
 if (alertSent) {
