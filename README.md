@@ -11,7 +11,7 @@ Information Technology. It runs as a website and as an Android/iOS app.
 - **Faculty:** the same, plus "My classes". Faculty the admin trusts can send and end emergency alerts.
 - **Staff:** the faculty portal without the teaching parts. Trusted staff can send alerts too.
 - **Administrator:** everything above, plus the admin console (alerts, concerns, accounts, campus map, settings).
-- **Guests:** the campus map, directions and campus alerts. No account is needed.
+- **Guests:** the campus map, directions and campus alerts, and "I'm safe" on the website. No account is needed.
 
 ## Screenshots
 
@@ -21,11 +21,13 @@ All screenshots use made-up demo people and data.
 
 | | |
 | --- | --- |
-| <img src="docs/screenshots/web-landing.webp" alt="Landing page" width="420"><br>Landing page | <img src="docs/screenshots/web-navigate.webp" alt="Walking directions on the campus map" width="420"><br>Walking directions (/navigate) |
-| <img src="docs/screenshots/web-student-home.webp" alt="Student portal home" width="420"><br>Student portal: Home | <img src="docs/screenshots/web-student-schedule.webp" alt="Student class schedule" width="420"><br>Student portal: My schedule |
-| <img src="docs/screenshots/web-admin-dashboard.webp" alt="Admin dashboard" width="420"><br>Admin: Overview | <img src="docs/screenshots/web-admin-send-alert.webp" alt="Send emergency alert form with phone preview" width="420"><br>Admin: Send an alert, with a phone preview |
-| <img src="docs/screenshots/web-admin-active-alert.webp" alt="Active drill with live I'm safe count" width="420"><br>Admin: an active drill and the live "I'm safe" count | <img src="docs/screenshots/web-admin-concerns.webp" alt="Concerns inbox" width="420"><br>Admin: Concerns inbox |
-| <img src="docs/screenshots/web-admin-qr-code.webp" alt="Printable QR code for a room" width="420"><br>Admin: printable QR code for a room | |
+| <img src="docs/screenshots/web-landing.webp" alt="Landing page" width="420"><br>Landing page | <img src="docs/screenshots/web-navigate.webp" alt="Walking directions on the campus map" width="420"><br>Walking directions (/navigate), with 360° photos along the way |
+| <img src="docs/screenshots/web-student-home.webp" alt="Student portal home with the day line" width="420"><br>Student portal: Home, with the day line | <img src="docs/screenshots/web-student-schedule.webp" alt="Student class schedule" width="420"><br>Student portal: My schedule |
+| <img src="docs/screenshots/web-admin-dashboard.webp" alt="Admin overview with the last two weeks" width="420"><br>Admin: Overview | <img src="docs/screenshots/web-admin-alerts.webp" alt="Emergency alerts page with the alert kinds and a phone" width="420"><br>Admin: Emergency alerts |
+| <img src="docs/screenshots/web-admin-send-alert.webp" alt="Send emergency alert form with phone preview" width="420"><br>Admin: Send an alert, with a phone preview | <img src="docs/screenshots/web-admin-active-alert.webp" alt="Active drill with live I'm safe count" width="420"><br>Admin: an active drill and the live "I'm safe" count |
+| <img src="docs/screenshots/web-admin-buildings.webp" alt="Buildings list beside the campus map" width="420"><br>Admin: Buildings, beside the campus map | <img src="docs/screenshots/web-admin-photo-editor.webp" alt="360° photo editor with the map and the photo side by side" width="420"><br>Admin: 360° photos, edited on the map |
+| <img src="docs/screenshots/web-admin-concerns.webp" alt="Concerns inbox with an open conversation" width="420"><br>Admin: Concerns | <img src="docs/screenshots/web-admin-accounts.webp" alt="Accounts list with one account open" width="420"><br>Admin: Accounts |
+| <img src="docs/screenshots/web-admin-settings.webp" alt="Settings with a preview of the site footer" width="420"><br>Admin: Settings, with a preview of what people see | <img src="docs/screenshots/web-admin-qr-code.webp" alt="Printable QR code for a room" width="420"><br>Admin: printable QR code for a room |
 
 **Mobile app**
 
@@ -57,7 +59,7 @@ All screenshots use made-up demo people and data.
 - Types: fire, earthquake, flood, typhoon, security threat, other. Three levels: advisory, warning, emergency.
 - Each alert can have a pin, a danger radius and the affected buildings. Drills are marked DRILL everywhere.
 - An emergency takes over the screen with an alarm. People tap **I'm safe** or **I need help**, which can share
-  their location.
+  their location. On the website this works without an account.
 - The admin sees a live count of who is safe, by college, plus the help requests.
 - Alerts are delivered by Web Push (browsers) and Expo Push (the app), and show on every open page within 15
   seconds.
@@ -66,21 +68,28 @@ All screenshots use made-up demo people and data.
 **Portal** (students, faculty, staff; web and app)
 
 - Sign-up by uploading the Certificate of Registration (COR). The PDF is read and checked, then thrown away.
-- Email verification, sign-in by school ID or email, and forgotten password codes.
-- My schedule from the COR or added by hand, a "Next class" card with directions, and My classes for faculty.
+- Email verification, sign-in by school ID, email or Google, and forgotten password codes.
+- Home shows the next class with directions to its room. On the website, today's classes stand on a line from morning
+  to evening.
+- My schedule from the COR or added by hand, and My classes for faculty.
+- **Ask TCC NAV:** an assistant that answers questions about the campus, your classes and the app, with a button that
+  opens the directions. Off until it is set up in `.env`.
 - Help & contact: send a concern and read the administrator's reply. Also a notification bell and settings.
 
 **Admin console**
 
-- Web and app: dashboard and analytics, emergency alerts, concerns inbox, accounts (create, edit, switch role,
-  trusted alert senders, temporary passwords), the academic term, emergency numbers, contact details and system
-  status.
-- Web only:
-  - campus map import and export (`campus.geojson`, edited in a GIS app)
-  - building and room names
-  - 360° photos
-  - printable QR codes for rooms and buildings
-  - search across the admin console
+- Web and app: overview, emergency alerts, concerns, accounts (create, edit, switch role, trusted alert senders,
+  temporary passwords), the academic term, emergency numbers, contact details and system status.
+- On the web:
+  - **Overview:** sign-ins of the last two weeks, things to check, and where people go on the campus map.
+  - **Emergency alerts:** pick what is happening and see on a phone what everyone will get. Past alerts are kept by day,
+    each with its report.
+  - **Map data, Buildings and Rooms:** a list beside the real campus map. The map is imported and exported as
+    `campus.geojson`, edited in a GIS app. Rooms and buildings have printable QR codes.
+  - **360° photos:** the map and the photo side by side, with a guided "Set north" and an undo for each photo.
+  - **Concerns and Accounts:** the conversation or the account opens beside the list.
+  - **Settings:** the list shows how each thing is set, with a preview of what people see while you type.
+  - Search across the whole console.
 
 ## Architecture
 
@@ -184,7 +193,7 @@ Open pages that miss the push still show the alert, because they check `/api/ale
 | Part | Technology | Version |
 | --- | --- | --- |
 | Server | PHP | 8.3 |
-| Framework | Laravel | 13.39 |
+| Framework | Laravel | 13.44 |
 | API sign-in | Laravel Sanctum | 4.3 |
 | Database | MySQL (SQLite in tests) | 8.4 |
 | Queue | Laravel database queue | n/a |
@@ -321,8 +330,10 @@ Each feature has a short note in `CNAS-web/docs/`: the decisions, where the code
 
 - [accounts.md](CNAS-web/docs/accounts.md): Admin > Accounts, roles, trusted alert senders
 - [alerts.md](CNAS-web/docs/alerts.md): emergency alerts, push, "I'm safe" and "I need help"
+- [assistant.md](CNAS-web/docs/assistant.md): Ask TCC NAV, the portal assistant
 - [deploy-checklist.md](CNAS-web/docs/deploy-checklist.md): deploying to Repohive, smoke test, updates, rollback
 - [deploy-review.md](CNAS-web/docs/deploy-review.md): pre-deployment review (risks, what is fixed, what is open)
+- [landing.md](CNAS-web/docs/landing.md): the landing page, its campus drawing and room search
 - [map-data.md](CNAS-web/docs/map-data.md): buildings, paths, stairs, rooms, map import and export, photos
 - [navigation.md](CNAS-web/docs/navigation.md): /navigate, routing, voice, tracking, 360° photos, QR codes
 - [portal.md](CNAS-web/docs/portal.md): portal settings, account menu, breadcrumbs, notifications, saved places, concerns
