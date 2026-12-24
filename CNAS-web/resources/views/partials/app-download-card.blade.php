@@ -1,4 +1,4 @@
-{{-- "Get the TCC NAV app" card in Settings (portal Settings → Get the app; admin Settings → Mobile app, above the link
+{{-- "Get the TCC NAV app" card in Settings (portal Settings → Get the app; admin Settings → Mobile app, under the link
      setting). Renders nothing while the switch is off or the link is empty ($appDownload null, AppServiceProvider).
      Android: Download APK. Desktop: the QR code with Copy link. iPhone/iPad: the app is Android only for now.
      $appDevice: the phone this user last used the app on (a push token linked to their account), or null. --}}

@@ -34,7 +34,7 @@ class DirectionsBetaNoteTest extends TestCase
         $admin = $this->admin();
 
         $this->actingAs($admin)->get(route('admin.settings', ['tab' => 'directions']))
-            ->assertOk()->assertSee('Beta note on directions');
+            ->assertOk()->assertSee('Show the beta note');
 
         $this->actingAs($admin)->put(route('admin.settings.directions.update'), ['beta_note' => '0'])
             ->assertRedirect(route('admin.settings', ['tab' => 'directions']))

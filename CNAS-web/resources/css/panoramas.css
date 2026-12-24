@@ -1,0 +1,192 @@
+/* Admin > 360° photos (admin/panoramas-page, js/panoramas-list.js): the sheet of Buildings (css/buildings.css) with the photos as
+   the list. The open photo takes the room of the map, and the map stays under it. data-open: a photo is open, data-over: the
+   one whose dot is under the mouse, data-mapless: the map can't load. */
+.pano {
+    .bldg-campus { flex-direction: column; }
+    .campus-map-name { display: none; } /* the picture of the dot shows there */
+}
+.pano-map { position: relative; display: flex; flex: 1; min-height: 0; }
+.pano-photo[hidden], .pano-bar[hidden], .pano-peek[hidden], .pano-failed[hidden], .pano .bldg-note[hidden] { display: none; }
+
+/* The small picture from the list stands in until the photo is there. */
+.pano-photo { position: relative; flex: 1.7; min-height: 0; background: #1d1114 center / cover; }
+.pano-viewer { position: absolute; inset: 0; }
+.pano-close {
+    position: absolute;
+    z-index: 100; /* over the viewer's own parts */
+    top: 0.625rem;
+    right: 0.625rem;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.75rem;
+    background: rgb(38 22 26 / 0.8);
+    color: #fff;
+    &:hover { background: #26161a; }
+    &:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+    svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+}
+.pano-failed {
+    position: absolute;
+    z-index: 90;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.875rem;
+    padding: 1rem 3.5rem;
+    background: rgb(29 17 20 / 0.82);
+    color: #fff;
+    font-size: 0.875rem;
+    text-align: center;
+    text-wrap: balance;
+}
+
+/* What is open, and what can be done with it. */
+.pano-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem 1rem;
+    padding: 0.625rem 0.75rem 0.625rem 1rem;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    .bldg-act { cursor: pointer; &:has(:focus-visible) { outline: 2px solid var(--color-secondary); outline-offset: 1px; } }
+    [aria-busy='true'] .bldg-act { opacity: 0.7; pointer-events: none; }
+    @media (pointer: coarse) { .bldg-act { height: 2.75rem; } }
+}
+.pano-who {
+    flex: 1 1 9rem;
+    min-width: 0;
+    h2 { overflow: hidden; font-size: 1rem; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+    p { color: var(--line); font-size: 0.8125rem; }
+}
+.pano-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    @container bldg-fit (width < 20rem) { gap: 0.375rem; .bldg-act { padding-inline: 0.4375rem; } }
+}
+.pano-delete { color: #A3121C; &:hover { border-color: #A3121C; background: #FDF1F1; } }
+/* "Set north": the one thing the photo waits for. */
+.bldg-act[data-first] { border-color: var(--color-primary); background: var(--color-primary); color: #fff; &:hover { background: var(--color-primary-hover); } }
+.pano-unsaved { flex-basis: 100%; color: #A3121C; font-size: 0.8125rem; font-weight: 600; &:empty { display: none; } }
+.pano-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    i { position: relative; width: 2.375rem; height: 1.375rem; border-radius: 999px; background: #7A8087; transition: background-color 0.2s; }
+    i::after { content: ''; position: absolute; top: 0.1875rem; left: 0.1875rem; width: 1rem; height: 1rem; border-radius: 999px; background: #fff; transition: translate 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+    &[aria-checked='true'] i { background: var(--color-primary); }
+    &[aria-checked='true'] i::after { translate: 1rem; }
+    &:disabled { color: var(--line); cursor: not-allowed; i { background: #C9CDD1; } }
+    &:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+    @media (forced-colors: active) { i { border: 1px solid; } i::after { background: ButtonText; } }
+}
+
+/* What the dots mean. */
+.pano-legend {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    i { flex: none; width: 0.6875rem; height: 0.6875rem; border: 2px solid var(--color-primary); border-radius: 999px; background: var(--color-primary); }
+    i[data-off] { margin-left: 0.5rem; background: #fff; }
+}
+.pano[data-open] .bldg-note { display: none; }
+.pano-peek {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    left: 0;
+    width: 11rem;
+    padding: 0.25rem;
+    border-radius: 0.75rem;
+    background: var(--color-primary);
+    color: #fff;
+    box-shadow: 0 8px 20px rgb(38 22 26 / 0.3);
+    pointer-events: none;
+    img { display: block; width: 100%; height: 5.25rem; border-radius: 0.5rem; object-fit: cover; }
+    b { display: block; overflow: hidden; padding: 0.125rem 0.375rem; font-size: 0.8125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* The photos themselves are the list. */
+.pano-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr)); gap: 0.25rem; }
+.pano-tile {
+    display: block;
+    width: 100%;
+    padding: 0.375rem 0.375rem 0.5rem;
+    border-radius: 0.875rem;
+    text-align: left;
+    transition: background-color 0.15s;
+    b { display: block; overflow: hidden; margin-top: 0.375rem; padding: 0 0.25rem; font-size: 0.875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    &:hover:enabled, [data-over] > & { background: var(--color-bg-light); }
+    &[aria-pressed='true'] { background: var(--lit); }
+    &:focus-visible { outline-offset: -2px; }
+}
+.pano-still {
+    position: relative;
+    display: block;
+    overflow: clip;
+    border-radius: 0.625rem;
+    background: var(--color-bg-light);
+    img { display: block; width: 100%; height: auto; aspect-ratio: 2; object-fit: cover; transition: scale 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+    .pano-tile:hover:enabled & img { scale: 1.06; }
+    em { position: absolute; bottom: 0.375rem; left: 0.375rem; padding: 0.0625rem 0.4375rem; border-radius: 0.375rem; background: #F0B429; color: #3A2A00; font-size: 0.75rem; font-style: normal; font-weight: 600; }
+}
+
+/* No photos yet: what to do, beside the campus they will stand on. */
+.pano-empty {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 2rem 1.75rem;
+    h2 { color: var(--color-primary); font-size: 1.25rem; font-weight: 600; }
+    p, li { color: var(--line); font-size: 0.875rem; text-wrap: pretty; }
+    ol { display: grid; gap: 0.75rem; counter-reset: step; }
+    li { position: relative; padding-left: 2.375rem; counter-increment: step; }
+    li::before { content: counter(step); position: absolute; top: -0.125rem; left: 0; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; border-radius: 999px; background: var(--lit); color: var(--color-primary); font-size: 0.8125rem; font-weight: 700; }
+    b { color: var(--color-text-primary); font-weight: 600; }
+    .btn { margin-top: 0.5rem; }
+}
+.pano-noscript { margin: 1rem 1rem 0; padding: 0.625rem 0.875rem; border-radius: 0.625rem; background: #FFE9A8; color: #4A3700; font-size: 0.8125rem; text-wrap: pretty; }
+@media (scripting: none) { .pano-head { display: none; } }
+
+/* The map can't load: a line says so, and an open photo has all the room. */
+.pano .bldg-campus[data-mapless] {
+    background: var(--color-bg-light);
+    .bldg-map { display: none; }
+    .bldg-note { position: static; margin: auto; padding: 1.5rem; background: none; font-size: 0.875rem; text-align: center; text-wrap: balance; }
+}
+.pano[data-open] .bldg-campus[data-mapless] .pano-map { display: none; }
+
+@container bldg-fit (width < 54rem) {
+    .pano .bldg-campus[data-mapless] { height: auto; }
+    .pano[data-open] .bldg-campus { height: auto; background: var(--color-surface); }
+    .pano[data-open] .pano-photo { flex: none; height: clamp(12rem, 32svh, 20rem); }
+    .pano[data-open] .pano-bar { border-bottom: 0; }
+    /* The map becomes a small one in the corner of the photo. */
+    .pano[data-open] .pano-map {
+        position: absolute;
+        z-index: 95;
+        top: 0.5rem;
+        left: 0.5rem;
+        width: 6.75rem;
+        height: 6.75rem;
+        overflow: clip;
+        border: 2px solid #fff;
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 12px rgb(38 22 26 / 0.35);
+        .maplibregl-control-container, .pano-peek { display: none; }
+    }
+    .pano-photo:has(> .pano-failed:not([hidden])) ~ .pano-map { visibility: hidden; } /* it would cover the message */
+}
+@media (prefers-reduced-motion: reduce) { .pano-still img, .pano-switch i, .pano-switch i::after { transition: none; } }

@@ -6,6 +6,7 @@ use App\Enums\ConcernTopic;
 use App\Enums\UserRole;
 use App\Models\Concern;
 use App\Models\User;
+use App\Services\ConcernInbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -53,7 +54,7 @@ class ConcernTest extends TestCase
         $this->actingAs($this->admin())
             ->get(route('admin.concerns.index'))
             ->assertOk()
-            ->assertSeeInOrder(['Juan Reyes', 'Map', 'The newer one.', '10:00 AM', 'Visitor', 'The older one.'])
+            ->assertSeeInOrder(['Juan Reyes', '10:00 AM', 'The map or directions', 'The newer one.', 'Visitor', 'The older one.'])
             ->assertSee(route('admin.concerns.show', $newer))
             ->assertDontSee('Already handled.');
 
@@ -61,8 +62,22 @@ class ConcernTest extends TestCase
         $this->actingAs($this->admin())
             ->get(route('admin.concerns.show', $newer))
             ->assertOk()
-            ->assertSeeInOrder(['The map or directions', 'Juan Reyes', 'juan@tcc.edu.ph', 'Nov 18, 2026, 10:00 AM', 'Student · 20260001', 'The newer one.', 'Your reply to Juan'])
+            ->assertSeeInOrder(['The map or directions</h2>', 'Juan Reyes', 'Student, 20260001', 'The newer one.', 'Nov 18, 2026, 10:00 AM', 'Your reply to Juan', 'juan@tcc.edu.ph'], false)
             ->assertSee('Mark resolved');
+    }
+
+    public function test_an_open_conversation_is_marked_on_the_page_of_its_folder_it_is_on(): void
+    {
+        $this->travelTo('2026-11-18 01:00');
+        $oldest = Concern::factory()->create();
+        Concern::factory()->count(ConcernInbox::PER_PAGE)->create();
+        // Another folder never counts.
+        Concern::factory()->resolved()->count(ConcernInbox::PER_PAGE)->create();
+
+        $this->actingAs($this->admin())->get(route('admin.concerns.show', $oldest))
+            ->assertOk()
+            ->assertSee('href="'.route('admin.concerns.show', $oldest).'" class="mail" data-desk-link  aria-current="true"', false)
+            ->assertSee('Page 2');
     }
 
     public function test_opening_a_concern_marks_it_read_for_that_admin_only(): void

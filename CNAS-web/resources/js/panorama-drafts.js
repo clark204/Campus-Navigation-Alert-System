@@ -69,7 +69,7 @@ export function isChanged(state, code) {
     return Boolean(saved && draft) && FIELDS.some((field) => saved[field] !== draft[field]);
 }
 
-// The codes of the changed photos, in code order (the list the "Save all" button saves).
+// The codes of the changed photos, in code order (the list "Save" sends).
 export const changedCodes = (state) => [...state.drafts.keys()].filter((code) => isChanged(state, code)).sort();
 export const hasUnsaved = (state) => changedCodes(state).length > 0;
 
@@ -108,9 +108,24 @@ export function setImage(state, code, image) {
     return { ...state, saved, drafts };
 }
 
-// After the server saved these photos: they are the saved state now.
-export function markSaved(state, codes) {
+// After the server saved these photos: what was sent is the saved state now. `sent`: the state when they were sent, so an
+// edit made while the server answered stays an edit. The photo itself can have been replaced meanwhile: the newest one stays.
+export function markSaved(state, codes, sent = state) {
     const saved = new Map(state.saved);
-    for (const code of codes) if (state.drafts.has(code)) saved.set(code, state.drafts.get(code));
+    for (const code of codes) if (state.drafts.has(code)) saved.set(code, { ...sent.drafts.get(code), image: state.drafts.get(code).image });
     return { ...state, saved };
+}
+
+// The floors that have a photo, lowest first.
+export const floorsOf = (state) => [...new Set([...state.drafts.values()].map(({ floor }) => floor))].sort((a, b) => a - b);
+
+// The server's answer to photos it refused ({ 'photos.0.name': ['…'] }, in the order they were sent): the first photo it is
+// about, and the words, with each photo's name in front.
+export function refusal(state, codes, errors) {
+    const said = Object.entries(errors ?? {}).map(([key, [message]]) => {
+        const code = codes[Number(/^photos\.(\d+)\./.exec(key)?.[1])] ?? null;
+        const name = code && state.drafts.get(code).name;
+        return { code, text: name ? `${name}: ${message}` : message };
+    });
+    return { code: said.find(({ code }) => code)?.code ?? null, text: ['Nothing was saved.', ...new Set(said.map(({ text }) => text))].join(' ') };
 }

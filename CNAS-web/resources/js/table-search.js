@@ -1,4 +1,5 @@
-// Admin lists (buildings, rooms): search as you type over every row already on the page, then show 10 rows per page.
+// Admin lists (the assistant usage table): search as you type over every row already on the page, then show a few rows per
+// page. Buildings and Rooms search with matchesQuery (buildings-page.js).
 // Nothing is requested from the server: every row is in the page, and the rows are hidden or shown here.
 
 // Does the text hold every word of the query? Case and extra spaces don't matter, and the order of words doesn't.

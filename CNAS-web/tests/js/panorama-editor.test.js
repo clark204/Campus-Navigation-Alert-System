@@ -5,11 +5,13 @@ import {
     changedCodes,
     createDrafts,
     discard,
+    floorsOf,
     hasUnsaved,
     isChanged,
     markSaved,
     move,
     payloadFor,
+    refusal,
     select,
     setFloor,
     setImage,
@@ -204,4 +206,28 @@ describe('overlay: the walkways near the pin', () => {
         assert.deepEqual(walkSegments(null, pin, 1), []);
         assert.equal(nearestWalkBearing(null, pin, 1), null);
     });
+});
+
+describe('editor: saving', () => {
+    const photos = ['pn1', 'pn2'].map((code) => ({ code, name: code, floor: 1, latitude: 8.54, longitude: 124.74, north_offset: 10, is_visible: true, image: `/${code}.jpg` }));
+
+    test('an edit made while the server answers stays an edit, and a photo replaced meanwhile stays the new one', () => {
+        const sent = setName(createDrafts(photos), 'pn1', 'Gate');
+        const now = setImage(setName(sent, 'pn1', 'Main Gate'), 'pn1', '/new.jpg');
+        const after = markSaved(now, ['pn1'], sent);
+        assert.equal(after.saved.get('pn1').name, 'Gate');
+        assert.equal(after.saved.get('pn1').image, '/new.jpg');
+        assert.deepEqual(changedCodes(after), ['pn1']);
+    });
+
+    test('a refusal names the photo it is about and says each thing once', () => {
+        const state = setName(createDrafts(photos), 'pn2', 'Library');
+        assert.deepEqual(refusal(state, ['pn2'], { 'photos.0.latitude': ['Place the pin on campus.'], 'photos.0.longitude': ['Place the pin on campus.'] }), {
+            code: 'pn2',
+            text: 'Nothing was saved. Library: Place the pin on campus.',
+        });
+        assert.deepEqual(refusal(state, ['pn2'], { photos: ['Choose at least one photo to save.'] }), { code: null, text: 'Nothing was saved. Choose at least one photo to save.' });
+    });
+
+    test('the floors that have photos, lowest first', () => assert.deepEqual(floorsOf(setFloor(createDrafts(photos), 'pn1', 3)), [1, 3]));
 });

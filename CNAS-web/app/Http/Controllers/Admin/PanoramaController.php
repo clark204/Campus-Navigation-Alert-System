@@ -11,12 +11,11 @@ use App\Http\Requests\Admin\UpdatePanoramaVisibilityRequest;
 use App\Models\Panorama;
 use App\Services\CampusMap;
 use App\Services\PanoramaImages;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
@@ -31,64 +30,33 @@ use RuntimeException;
  */
 class PanoramaController extends Controller
 {
-    /** A photo further than this from every walkway on its floor gets a "Check position" badge. */
+    /** A photo further than this from every walkway on its floor stands under "To check". */
     public const CHECK_POSITION_METERS = 10;
+
+    /** The headings of the list that come before the buildings. */
+    public const TO_CHECK = 'To check';
+
+    public const HIDDEN = 'Hidden from users';
 
     /** Two admins uploading at the same moment can pick the same next code; try again this many times. */
     private const CODE_ATTEMPTS = 3;
 
-    /** Photos per page on the list. */
-    public const PAGE_SIZE = 5;
-
-    /** The status filter's choices: a key → label. */
-    public const STATUSES = [
-        'all' => 'All photos',
-        'shown' => 'Shown to users',
-        'hidden' => 'Hidden',
-        'no_north' => 'North not set',
-        'check' => 'Check position',
-    ];
-
     public function index(Request $request, CampusMap $campusMap): View
     {
-        $search = trim((string) $request->query('q', ''));
-        $requested = (string) $request->query('status', 'all');
-        $status = array_key_exists($requested, self::STATUSES) ? $requested : 'all';
-        $offPath = $this->distancesFromWalkways($campusMap);
-
-        $rows = $this->inCodeOrder(Panorama::query()->get())
-            ->map(fn (Panorama $panorama) => [
-                'panorama' => $panorama,
-                'meters' => $offPath[$panorama->code],
-                'checkPosition' => $this->needsCheck($offPath[$panorama->code]),
-            ])
-            ->filter(fn (array $row) => $search === '' || str_contains(mb_strtolower($row['panorama']->name), mb_strtolower($search))
-                || str_contains(mb_strtolower($row['panorama']->code), mb_strtolower($search)))
-            ->filter(fn (array $row) => match ($status) {
-                'shown' => $row['panorama']->is_visible,
-                'hidden' => ! $row['panorama']->is_visible,
-                'no_north' => ! $row['panorama']->hasNorth(),
-                'check' => $row['checkPosition'],
-                default => true,
-            })
+        $photos = Panorama::query()->get()
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->map(fn (Panorama $panorama) => $this->listed($panorama, $campusMap))
             ->values();
 
-        $page = max(1, (int) $request->query('page', 1));
-        $paginator = new LengthAwarePaginator(
-            $rows->forPage($page, self::PAGE_SIZE)->values(),
-            $rows->count(),
-            self::PAGE_SIZE,
-            $page,
-            ['path' => route('admin.panoramas.index'), 'query' => $request->query()],
-        );
-
         return view('admin.panoramas-page', [
-            'rows' => $paginator,
-            'search' => $search,
-            'status' => $status,
-            'statuses' => self::STATUSES,
-            'total' => Panorama::query()->count(),
-            'points' => $this->editorPoints(),
+            'photos' => $photos,
+            // What needs the admin comes first, then what people can't see, then the photos by the building they are near.
+            'groups' => $photos->groupBy('group')->sortBy(fn (Collection $photos, string $group) => match ($group) {
+                self::TO_CHECK => 0,
+                self::HIDDEN => 1,
+                default => 2,
+            }),
+            'hasMap' => $campusMap->campusCenter() !== null,
             'maxBytes' => StorePanoramaRequest::maxBytes(),
             'maxSize' => Number::fileSize(StorePanoramaRequest::maxBytes(), maxPrecision: 0),
             // Set when the whole upload was bigger than php.ini's post_max_size (see bootstrap/app.php).
@@ -162,7 +130,7 @@ class PanoramaController extends Controller
 
     /**
      * A new photo for a photo point (a sharper shot of the same spot): its position, north, name, links and visibility
-     * stay. JSON for the map editor and "Replace photos" on the list; a redirect back for the list's own button.
+     * stay. JSON for the map editor and "Replace photos" on the list; a redirect back to the photo for the list's own button.
      */
     public function replacePhoto(ReplacePanoramaPhotoRequest $request, Panorama $panorama, PanoramaImages $images): JsonResponse|RedirectResponse
     {
@@ -186,7 +154,7 @@ class PanoramaController extends Controller
             ]);
         }
 
-        return redirect()->route('admin.panoramas.index', $request->only(['q', 'status', 'page']))->with('status', $message);
+        return self::toPhoto($panorama)->with('status', $message);
     }
 
     /** The old one-photo edit page: the map editor, with this photo selected. */
@@ -222,7 +190,7 @@ class PanoramaController extends Controller
     {
         $panorama->update(['is_visible' => $request->boolean('is_visible')]);
 
-        return redirect()->route('admin.panoramas.index')->with('status', $panorama->is_visible
+        return self::toPhoto($panorama)->with('status', $panorama->is_visible
             ? "{$panorama->name} is now shown to users."
             : "{$panorama->name} is now hidden from users.");
     }
@@ -234,38 +202,72 @@ class PanoramaController extends Controller
         return redirect()->route('admin.panoramas.index')->with('status', "{$panorama->name} was deleted.");
     }
 
-    /** Meters from each photo to the nearest walkway on its floor (null: that floor has none), by code. */
-    private function distancesFromWalkways(CampusMap $campusMap): \Illuminate\Support\Collection
+    /** Back to the list with this photo open (resources/js/panoramas-list.js reads the #photo-pn3). */
+    public static function toPhoto(Panorama $panorama): RedirectResponse
     {
-        return Panorama::query()->get()->mapWithKeys(fn (Panorama $panorama) => [
-            $panorama->code => $campusMap->metersToNearestPath($panorama->latitude, $panorama->longitude, $panorama->floor),
-        ]);
-    }
-
-    /** A photo gets the "Check position" badge when no walkway is within CHECK_POSITION_METERS of it. */
-    private function needsCheck(?float $meters): bool
-    {
-        return $meters === null || $meters > self::CHECK_POSITION_METERS;
+        return redirect()->route('admin.panoramas.index')->withFragment("photo-{$panorama->code}");
     }
 
     /**
-     * Every photo (hidden ones too) for the editor and the list's preview: where it is, its details and its images.
+     * A photo as the list shows it: `needs` is what is still wrong with it (or null), `where` says where it is and `group`
+     * is the heading it stands under.
+     *
+     * @return array<string, mixed>
+     */
+    private function listed(Panorama $panorama, CampusMap $campusMap): array
+    {
+        $meters = $campusMap->metersToNearestPath($panorama->latitude, $panorama->longitude, $panorama->floor);
+        $misplaced = match (true) {
+            $meters === null => 'No walkway on this floor',
+            $meters > self::CHECK_POSITION_METERS => round($meters).' m from a walkway',
+            default => null,
+        };
+        $needs = $panorama->hasNorth() ? $misplaced : 'North not set';
+        $building = $campusMap->nearestBuilding($panorama->latitude, $panorama->longitude);
+        $near = $building === null ? 'On the campus' : "Near {$building}";
+        $floor = $panorama->floor > 1 ? Number::ordinal($panorama->floor).' floor' : null;
+
+        return [
+            ...$this->point($panorama),
+            'needs' => $needs,
+            'where' => implode(', ', array_filter([$misplaced ?? $near, $floor, $panorama->code])),
+            'group' => match (true) {
+                $needs !== null => self::TO_CHECK,
+                ! $panorama->is_visible => self::HIDDEN,
+                default => $near,
+            },
+            'search' => mb_strtolower(implode(' ', array_filter([$panorama->name, $panorama->code, $near, $floor, $needs, $misplaced, $panorama->is_visible ? 'shown' : 'hidden']))),
+        ];
+    }
+
+    /**
+     * Every photo (hidden ones too) for the map editor.
      *
      * @return Collection<int, array<string, mixed>>
      */
-    private function editorPoints(): \Illuminate\Support\Collection
+    private function editorPoints(): Collection
     {
-        return $this->inCodeOrder(Panorama::query()->get())->map(fn (Panorama $point) => [
-            'code' => $point->code,
-            'name' => $point->name,
-            'floor' => $point->floor,
-            'latitude' => $point->latitude,
-            'longitude' => $point->longitude,
-            'north_offset' => $point->north_offset,
-            'is_visible' => $point->is_visible,
-            'image' => $point->imageUrl(),
-            'thumb' => $point->thumbUrl(),
-        ])->values();
+        return $this->inCodeOrder(Panorama::query()->get())->map(fn (Panorama $panorama) => $this->point($panorama))->values();
+    }
+
+    /**
+     * Where a photo is, its details and its images, for the scripts of the list and the map editor.
+     *
+     * @return array<string, mixed>
+     */
+    private function point(Panorama $panorama): array
+    {
+        return [
+            'code' => $panorama->code,
+            'name' => $panorama->name,
+            'floor' => $panorama->floor,
+            'latitude' => $panorama->latitude,
+            'longitude' => $panorama->longitude,
+            'north_offset' => $panorama->north_offset,
+            'is_visible' => $panorama->is_visible,
+            'image' => $panorama->imageUrl(),
+            'thumb' => $panorama->thumbUrl(),
+        ];
     }
 
     /**

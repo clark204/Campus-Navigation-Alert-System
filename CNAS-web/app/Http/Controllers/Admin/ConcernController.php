@@ -15,8 +15,8 @@ use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
- * Admin > Concerns, an email-style inbox (docs/portal.md): the list (index, folders Open and Resolved via
- * ?status=resolved) and one conversation (show) with the reply box. The admin replies there (the reply is emailed to
+ * Admin > Concerns (docs/portal.md): one sheet with the list (folders Open and Resolved via ?status=resolved) and,
+ * beside it, the conversation that is open (show) with the reply box. The admin replies there (the reply is emailed to
  * the sender and, if they have an account, shows in their portal) and marks each one resolved. The rules are in
  * ConcernInbox, shared with the mobile app.
  */
@@ -25,23 +25,11 @@ class ConcernController extends Controller
     public function __construct(private ConcernInbox $inbox, private LiveUpdates $live) {}
 
     /**
-     * Live (LiveUpdates): new concerns, replies and status changes from anyone, and this admin's unread (the bell).
+     * The list, and how many wait for an answer.
      */
     public function index(Request $request): View|Response
     {
-        $showResolved = $request->query('status') === 'resolved';
-        $unchanged = $this->live->watch($request, [...LiveUpdates::table(Concern::query()), ...LiveUpdates::table(ConcernReply::query(), 'id')]);
-        if ($unchanged) {
-            return $unchanged;
-        }
-
-        return view('admin.concerns-page', [
-            'concerns' => $this->inbox->folder($showResolved)->paginate(ConcernInbox::PER_PAGE)->withQueryString(),
-            'showResolved' => $showResolved,
-            'openCount' => Concern::open()->count(),
-            'resolvedCount' => Concern::resolved()->count(),
-            'unreadIds' => $this->inbox->unreadIds($request->user()),
-        ]);
+        return $this->sheet($request, $request->query('status') === 'resolved');
     }
 
     /**
@@ -53,20 +41,39 @@ class ConcernController extends Controller
     }
 
     /**
-     * Live (LiveUpdates): replies from other admins and status changes show without a reload; the reply box is kept.
+     * The conversation, beside the page of its folder that it is on.
      */
     public function show(Request $request, Concern $concern): View|Response
     {
         $this->inbox->markOpened($request->user(), $concern);
-        $unchanged = $this->live->watch($request, [...LiveUpdates::table(Concern::query()->whereKey($concern->id)), ...LiveUpdates::table($concern->replies(), 'id')]);
+
+        return $this->sheet($request, $concern->isResolved(), $concern);
+    }
+
+    /**
+     * Live (LiveUpdates): new concerns, replies and status changes from anyone, and this admin's unread (the bell). The
+     * reply box is not part of it, so a reply being written is kept.
+     */
+    private function sheet(Request $request, bool $showResolved, ?Concern $concern = null): View|Response
+    {
+        $unchanged = $this->live->watch($request, [...LiveUpdates::table(Concern::query()), ...LiveUpdates::table(ConcernReply::query(), 'id')]);
         if ($unchanged) {
             return $unchanged;
         }
-        $concern->load(['user', 'replies.author']);
+        $folder = $showResolved ? ['status' => 'resolved'] : [];
 
-        return view('admin.concern-page', [
-            'concern' => $concern,
-            'backUrl' => route('admin.concerns.index', $concern->isResolved() ? ['status' => 'resolved'] : []),
+        return view('admin.concerns-page', [
+            'concerns' => $this->inbox->folder($showResolved)
+                ->paginate(ConcernInbox::PER_PAGE, page: $concern ? $this->inbox->pageOf($concern) : null)
+                ->withPath(route('admin.concerns.index'))
+                ->appends($folder),
+            'concern' => $concern?->load(['user', 'replies.author']),
+            'showResolved' => $showResolved,
+            'openCount' => Concern::open()->count(),
+            'resolvedCount' => Concern::resolved()->count(),
+            'waiting' => Concern::open()->distinct()->count('email'),
+            'oldest' => Concern::open()->with('user')->oldest()->oldest('id')->first(),
+            'unreadIds' => $this->inbox->unreadIds($request->user()),
         ]);
     }
 
@@ -77,7 +84,7 @@ class ConcernController extends Controller
     {
         $status = $this->inbox->reply($concern, $request->user(), $request->validated('message'), $request->boolean('resolve'));
 
-        return to_route('admin.concerns.show', $concern)->with('status', $status);
+        return to_route('admin.concerns.show', $concern)->with('status', $status)->with('replied', true);
     }
 
     public function resolve(Concern $concern): RedirectResponse

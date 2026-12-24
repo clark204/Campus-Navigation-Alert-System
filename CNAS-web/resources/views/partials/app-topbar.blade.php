@@ -39,7 +39,7 @@
                     value="{{ request()->routeIs('admin.search') ? request()->query('q') : '' }}"
                     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ $search['id'] }}-results"
                     aria-describedby="{{ $search['id'] }}-hint"
-                    class="peer w-full rounded-lg border border-border bg-bg-light py-2 pr-9 pl-9 text-sm placeholder:text-text-muted/80 focus:border-secondary focus:bg-white focus:ring-4 focus:ring-secondary/20 focus:outline-none">
+                    class="peer w-full rounded-lg border border-border bg-bg-light py-2 pr-9 pl-9 text-sm placeholder:text-text-muted focus:border-secondary focus:bg-white focus:ring-4 focus:ring-secondary/20 focus:outline-none">
                 {{-- The "/" shortcut hint, only while the field is empty (the browser's clear button takes its place). --}}
                 <kbd aria-hidden="true" class="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-border px-1.5 text-xs text-text-muted md:peer-placeholder-shown:block">/</kbd>
             </div>

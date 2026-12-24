@@ -123,7 +123,7 @@ class FacultyClassesTest extends TestCase
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $staff = User::factory()->create(['role' => UserRole::Staff, 'first_name' => 'Rosa', 'last_name' => 'Lim']);
 
-        $this->actingAs($admin)->get(route('admin.accounts.show', $staff))->assertSee('Faculty or staff');
+        $this->actingAs($admin)->get(route('admin.accounts.show', $staff))->assertSee('Teaches classes?');
         $this->actingAs($admin)->from(route('admin.accounts.show', $staff))
             ->patch(route('admin.accounts.role', $staff), ['role' => 'faculty'])
             ->assertRedirect(route('admin.accounts.show', $staff))

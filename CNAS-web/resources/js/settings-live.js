@@ -2,6 +2,7 @@
 // lanyard, the alert drawings, the password rules and the spoken sample. The page works the same without it.
 import { createStudent } from './campus-walk/student.js';
 import { Voice } from './navigation/voice.js';
+import { initPasswordRules } from './password-rules.js';
 
 const HARDEST_SWING = 28; // degrees
 const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
@@ -10,16 +11,6 @@ const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
 export function springStep({ value, speed }, target, { pull, drag }, dt) {
     const next = speed + (pull * (target - value) - drag * speed) * dt;
     return { value: value + next * dt, speed: next };
-}
-
-/** Which rules a new password meets: the same as Password::defaults() (AppServiceProvider) and "confirmed". */
-export function passwordRules(password, again) {
-    return {
-        length: [...password].length >= 8,
-        letter: /\p{L}/u.test(password),
-        number: /\p{N}/u.test(password),
-        match: password !== '' && password === again,
-    };
 }
 
 function initPanels(tablist, panels) {
@@ -136,19 +127,6 @@ function initDemos(list, button) {
     demos.forEach((demo) => seen.observe(demo));
     button.hidden = false;
     button.addEventListener('click', () => demos.forEach((demo) => play(demo)));
-}
-
-function initPasswordRules(form) {
-    const [password, again] = ['password', 'password_confirmation'].map((name) => form.elements.namedItem(name));
-    const show = () => {
-        const met = passwordRules(password.value, again.value);
-        for (const rule of form.querySelectorAll('[data-rule]')) {
-            rule.toggleAttribute('data-met', met[rule.dataset.rule]);
-            rule.querySelector('[data-rule-done]').hidden = !met[rule.dataset.rule];
-        }
-    };
-    form.addEventListener('input', show);
-    show();
 }
 
 function initVoiceSample(sample, still) {

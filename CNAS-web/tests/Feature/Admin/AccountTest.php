@@ -13,6 +13,7 @@ use Database\Seeders\CollegeSeeder;
 use Database\Seeders\ProgramSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -71,9 +72,51 @@ class AccountTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.accounts.index'))
             ->assertOk()
-            ->assertSee('aria-label="1 students, 0 faculty, 1 staff, 1 admins"', false)
-            ->assertSeeInOrder(['Everyone', 'Ada Admin', 'Newer Guard', 'Can send emergency alerts', 'Older Student'])
-            ->assertSeeInOrder(['Can send alerts', '1'], false);
+            ->assertSeeInOrder(['Students <b>1</b>', 'Faculty <b>0</b>', 'Staff <b>1</b>', 'Admins <b>1</b>', 'Can send alerts <b>1</b>'], false)
+            ->assertSeeInOrder(['Ada Admin', 'Newer Guard', 'Can send emergency alerts', 'Older Student']);
+    }
+
+    public function test_the_list_shows_who_is_online_while_no_account_is_open(): void
+    {
+        User::factory()->create(['role' => UserRole::Student, 'first_name' => 'Olive', 'last_name' => 'Online', 'last_seen_at' => now()]);
+        User::factory()->create(['role' => UserRole::Student, 'first_name' => 'Gone', 'last_name' => 'Home', 'last_seen_at' => now()->subDay()]);
+
+        $response = $this->actingAs($this->admin())->get(route('admin.accounts.index'))->assertSee('1 online now');
+
+        $now = Str::between($response->getContent(), 'id="accounts-now"', 'Can send emergency alerts</h2>');
+        $this->assertStringContainsString('Olive Online', $now);
+        $this->assertStringNotContainsString('Gone Home', $now);
+    }
+
+    public function test_an_open_account_is_marked_on_the_page_of_the_list_it_is_on(): void
+    {
+        $admin = $this->admin();
+        // All made at the same time, one without a date: the list then goes by id.
+        $people = User::factory()->count(14)->create(['role' => UserRole::Student, 'created_at' => now()->subDay()]);
+        $undated = User::factory()->create(['role' => UserRole::Student]);
+        User::query()->whereKey($undated->id)->update(['created_at' => null]);
+
+        foreach ([[$people->last(), 1, 10], [$people->first(), 11, 16], [$undated, 11, 16]] as [$person, $from, $to]) {
+            $this->actingAs($admin)->get(route('admin.accounts.show', $person))
+                ->assertOk()
+                ->assertSee("Showing {$from} to {$to} of 16")
+                ->assertSee('href="'.route('admin.accounts.show', $person).'" class="person" data-desk-link  aria-current="true"', false);
+        }
+    }
+
+    public function test_an_open_account_keeps_the_filters_of_the_list(): void
+    {
+        $admin = $this->admin();
+        $guard = User::factory()->create(['role' => UserRole::Staff, 'first_name' => 'Gina', 'last_name' => 'Guard']);
+        User::factory()->create(['role' => UserRole::Staff, 'first_name' => 'Rita', 'last_name' => 'Registrar']);
+        User::factory()->create(['role' => UserRole::Student, 'first_name' => 'Juan', 'last_name' => 'Student']);
+
+        $this->actingAs($admin)->get(route('admin.accounts.index', ['role' => 'staff']))
+            ->assertSee(route('admin.accounts.show', [$guard, 'role' => 'staff']));
+        $this->actingAs($admin)->get(route('admin.accounts.show', [$guard, 'role' => 'staff']))
+            ->assertSee('Rita Registrar')
+            ->assertDontSee('Juan Student')
+            ->assertSee('href="'.route('admin.accounts.index', ['role' => 'staff']).'" class="bldg-back"', false);
     }
 
     public function test_the_list_filters_by_role_and_by_who_can_send_alerts(): void
@@ -226,10 +269,11 @@ class AccountTest extends TestCase
         $this->actingAs($this->admin())
             ->get(route('admin.accounts.show', $student))
             ->assertOk()
-            ->assertSeeInOrder(['Juan Reyes', 'Sign-ins', '3'])
-            ->assertSeeInOrder(['Danger zone', 'Delete this account', '3', 'sign-ins in the history', '2', 'classes in their schedule'])
+            ->assertSeeInOrder(['<h2>Juan Reyes</h2>', '<dt>Sign-ins</dt><dd>3 in 90 days</dd>'], false)
+            ->assertSeeInOrder(['Delete this account', '3', 'sign-ins in the history', '2', 'classes in their schedule'])
             ->assertSee('data-expected="juan@tcc.edu.ph"', false)
-            ->assertSee('Only faculty and staff can be trusted to send alerts.');
+            // Only faculty and staff can be trusted to send alerts.
+            ->assertDontSee(route('admin.accounts.trust', $student));
     }
 
     public function test_admin_accounts_have_no_delete_button(): void

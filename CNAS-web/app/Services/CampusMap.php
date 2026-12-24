@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\BuildingType;
+use App\Enums\PathType;
 use App\Models\Building;
 use App\Models\Panorama;
 use App\Models\Path;
@@ -91,6 +92,26 @@ class CampusMap
     }
 
     /**
+     * How many of each part the map has, as people see it: the campus outline, facilities and the evacuation area are
+     * not buildings, and corridors upstairs are not walkways. `codesOf` in map-data-page.js follows the same rules.
+     *
+     * @return array{building: int, room: int, walkway: int, gate: int, stair: int}
+     */
+    public function counts(): array
+    {
+        $payload = $this->payload();
+        $paths = collect($payload['paths']['features']);
+
+        return [
+            'building' => collect($payload['buildings']['features'])->where('properties.type', BuildingType::Building->value)->count(),
+            'room' => count($payload['entrances']['features']),
+            'walkway' => $paths->where('properties.type', PathType::Walkway->value)->where('properties.floor', 1)->count(),
+            'gate' => $paths->where('properties.type', PathType::Gate->value)->count(),
+            'stair' => count($payload['stairs']['features']),
+        ];
+    }
+
+    /**
      * Whether a point is on (or just outside) the campus. False while the map has no campus outline.
      */
     public function isNearCampus(float $latitude, float $longitude): bool
@@ -149,14 +170,26 @@ class CampusMap
             if (($feature['properties']['floor'] ?? 1) !== $floor) {
                 continue;
             }
-            $points = array_map(fn (array $coordinate) => $this->toMeters($coordinate, $latitude, $longitude), $feature['geometry']['coordinates']);
-            for ($i = 1; $i < count($points); $i++) {
-                $distance = $this->distanceToSegment($points[$i - 1], $points[$i]);
-                $nearest = $nearest === null ? $distance : min($nearest, $distance);
-            }
+            $distance = $this->distanceToLine($feature['geometry']['coordinates'], $latitude, $longitude);
+            $nearest = $nearest === null ? $distance : min($nearest, $distance);
         }
 
         return $nearest;
+    }
+
+    /**
+     * The name of the building or facility a point is in or nearest to; null while the map has none.
+     */
+    public function nearestBuilding(float $latitude, float $longitude): ?string
+    {
+        return collect($this->payload()['buildings']['features'])
+            ->whereIn('properties.type', self::AFFECTED_TYPES)
+            ->sortBy(function (array $feature) use ($latitude, $longitude): float {
+                $ring = $feature['geometry']['coordinates'][0];
+
+                return $this->isInside($ring, $latitude, $longitude) ? 0 : $this->distanceToLine($ring, $latitude, $longitude);
+            })
+            ->first()['properties']['name'] ?? null;
     }
 
     /**
@@ -173,6 +206,40 @@ class CampusMap
             ($coordinate[0] - $originLongitude) * $radians * self::EARTH_RADIUS_METERS * cos($originLatitude * $radians),
             ($coordinate[1] - $originLatitude) * $radians * self::EARTH_RADIUS_METERS,
         ];
+    }
+
+    /**
+     * Meters from a point to the nearest part of a line (or of the edge of a shape).
+     *
+     * @param  list<array<int, float|int>>  $line
+     */
+    private function distanceToLine(array $line, float $latitude, float $longitude): float
+    {
+        $points = array_map(fn (array $coordinate) => $this->toMeters($coordinate, $latitude, $longitude), $line);
+        $nearest = INF;
+        for ($i = 1; $i < count($points); $i++) {
+            $nearest = min($nearest, $this->distanceToSegment($points[$i - 1], $points[$i]));
+        }
+
+        return $nearest;
+    }
+
+    /**
+     * Whether a point is inside a closed ring: a line from it to the east crosses the edge an odd number of times.
+     *
+     * @param  list<array<int, float|int>>  $ring
+     */
+    private function isInside(array $ring, float $latitude, float $longitude): bool
+    {
+        $inside = false;
+        for ($i = 1; $i < count($ring); $i++) {
+            [[$x1, $y1], [$x2, $y2]] = [$ring[$i - 1], $ring[$i]];
+            if (($y1 > $latitude) !== ($y2 > $latitude) && $longitude < ($x2 - $x1) * ($latitude - $y1) / ($y2 - $y1) + $x1) {
+                $inside = ! $inside;
+            }
+        }
+
+        return $inside;
     }
 
     /**

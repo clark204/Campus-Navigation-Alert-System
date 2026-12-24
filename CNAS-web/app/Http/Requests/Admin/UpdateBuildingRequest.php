@@ -34,7 +34,7 @@ class UpdateBuildingRequest extends FormRequest
         return [
             'name.required' => 'Enter the name students see.',
             'name.max' => 'Keep the name to '.Building::NAME_MAX.' characters or fewer.',
-            'landmark_name.max' => 'Keep the landmark name to '.Building::LANDMARK_MAX.' characters or fewer.',
+            'landmark_name.max' => 'Keep the name in directions to '.Building::LANDMARK_MAX.' characters or fewer.',
         ];
     }
 }

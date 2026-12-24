@@ -84,14 +84,13 @@ class AlertsPresentationTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.alerts.show', $alert))
             ->assertOk()
-            ->assertSeeInOrder(['Scheduled drill', 'Sent', 'by Campus Admin', 'Ended', 'Lasted'])
+            ->assertSeeInOrder(['Scheduled drill', 'Fire drill, emergency level.', 'Outcome', 'False alarm', 'Lasted', 'What happened', 'Sent to everyone', 'by Campus Admin', 'Ended: False alarm', 'Practice complete.'])
             ->assertSee('Use the nearest safe exit.')
             ->assertSee($alert->message)
             ->assertDontSee($alert->message, false)
             ->assertSee($alert->instructions)
-            ->assertSee('False alarm message')
-            ->assertSee('Practice complete.')
-            ->assertSeeInOrder(['Activity', 'Sent', 'Campus Admin']);
+            // The phone shows the alert as everyone got it.
+            ->assertSeeInOrder(['data-phone-preview', 'DRILL · FIRE', 'Scheduled drill', 'Use the nearest safe exit.', 'What people saw'], false);
         $this->assertSame($alert->message, $alert->fresh()->message);
     }
 
@@ -109,9 +108,21 @@ class AlertsPresentationTest extends TestCase
         $this->actingAs($admin)->get(route('admin.alerts.show', $alert))
             ->assertOk()
             ->assertSee('1 needed help')
-            ->assertSeeInOrder(['Help requests', 'Ana Cruz', 'Helped in', '“Stuck on the 2nd floor”', 'asked for help', 'Rita Reyes responded', 'marked helped by Rita Reyes'])
-            ->assertSee('data-help-points', false)
-            ->assertSeeInOrder(['Activity', 'Responding to Ana Cruz', 'Helped Ana Cruz']);
+            ->assertSeeInOrder(['What happened', 'Responding to Ana Cruz', 'Helped Ana Cruz', 'Ended: All clear', 'Help requests', 'Ana Cruz', 'Helped in', '“Stuck on the 2nd floor”', 'asked for help', 'Rita Reyes responded', 'marked helped by Rita Reyes'])
+            ->assertSee('data-help-points', false);
+    }
+
+    public function test_the_report_of_an_emergency_nobody_needed_help_in_shows_the_place_instead_of_an_empty_list(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $alert = Alert::factory()->pinned(50)->resolved()->create(['created_by' => $admin->id]);
+        SafetyCheck::markSafe($alert, User::factory()->create());
+
+        $this->actingAs($admin)->get(route('admin.alerts.show', $alert))
+            ->assertOk()
+            ->assertSeeInOrder(['1 safe', 'No one asked for help.', 'Where it was', 'data-alert-map', 'data-radius="50"'], false)
+            ->assertDontSee('needed help')
+            ->assertDontSee('data-help-workspace', false);
     }
 
     public function test_the_report_says_when_answers_were_deleted(): void

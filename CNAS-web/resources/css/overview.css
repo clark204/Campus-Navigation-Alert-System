@@ -69,7 +69,15 @@
     background: linear-gradient(115deg, #4A131F, #64202F 60%, #4A131F);
     color: #fff;
 
-    .places-campus { margin: 2rem 1.25rem 1.5rem; }
+}
+
+/* The campus map (js/overview-map.js), from edge to edge. */
+.people-go-map {
+    flex: 1 0 18rem;
+    margin-block: 1rem 0.5rem;
+    background: #d5e8c3;
+    &[data-failed] { display: none; }
+    @media (scripting: none) { display: none; }
 }
 
 .people-go-room {

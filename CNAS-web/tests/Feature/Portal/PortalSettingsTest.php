@@ -221,7 +221,7 @@ class PortalSettingsTest extends TestCase
         $this->assertStringContainsString($admin->email, $menu);
         $this->assertStringContainsString(route('admin.settings', ['tab' => 'my-account']), $menu);
         $this->assertStringNotContainsString(route('student.settings'), $menu);
-        $this->assertStringNotContainsString('Tagoloan Community College', $menu);
+        $this->assertStringNotContainsString('tab=profile', $menu);
     }
 
     private function accountMenu(User $user, string $route): string

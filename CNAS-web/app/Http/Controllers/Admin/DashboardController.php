@@ -2,22 +2,17 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\BuildingType;
-use App\Enums\PathType;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicTerm;
 use App\Models\Alert;
-use App\Models\Building;
 use App\Models\Concern;
 use App\Models\DevicePushToken;
 use App\Models\LoginActivity;
-use App\Models\Path;
-use App\Models\Room;
 use App\Models\SafetyCheck;
-use App\Models\Stair;
 use App\Models\User;
 use App\Services\AdminAnalytics;
+use App\Services\CampusMap;
 use App\Services\LiveUpdates;
 use App\Services\SystemStatus;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,7 +35,7 @@ class DashboardController extends Controller
      * Live (LiveUpdates): the numbers and lists follow accounts, sign-ins, concerns, alerts and their answers, push
      * reach, places and who is online. The size of the campus map is not watched (it only changes with a map import).
      */
-    public function __invoke(Request $request, AdminAnalytics $analytics, SystemStatus $status, LiveUpdates $live): View|Response
+    public function __invoke(Request $request, AdminAnalytics $analytics, CampusMap $map, SystemStatus $status, LiveUpdates $live): View|Response
     {
         $unchanged = $live->watch($request, [
             ...LiveUpdates::table(User::query()),
@@ -65,6 +60,7 @@ class DashboardController extends Controller
             ->when($role, fn (Builder $users) => $users->where('role', $role))
             ->when($search !== '', fn (Builder $users) => $users->search($search));
         $isFiltered = $role !== null || $search !== '';
+        $mapCounts = $map->counts();
 
         return view('admin.dashboard-page', [
             'activeAlert' => Alert::active()->latest('sent_at')->first(),
@@ -73,13 +69,12 @@ class DashboardController extends Controller
             'jobsWarning' => ($jobs = $status->backgroundJobs())->ok ? null : $jobs->summary,
             // The numbers (sign-ins per day, accounts, colleges, concerns, alerts, places): the app's too.
             'analytics' => $analytics->summary(),
-            // Campus map: what the map tables hold (the campus outline, facilities, the evacuation area and gates
-            // are not counted).
+            // The size of the campus map (gates are left out here).
             'mapCounts' => [
-                'Buildings' => Building::where('type', BuildingType::Building)->count(),
-                'Rooms' => Room::count(),
-                'Walkways' => Path::where('type', PathType::Walkway)->where('floor', 1)->count(),
-                'Stairs' => Stair::count(),
+                'Buildings' => $mapCounts['building'],
+                'Rooms' => $mapCounts['room'],
+                'Walkways' => $mapCounts['walkway'],
+                'Stairs' => $mapCounts['stair'],
             ],
             // Admin accounts come from the seeder, not sign-up.
             'recentSignUps' => User::query()

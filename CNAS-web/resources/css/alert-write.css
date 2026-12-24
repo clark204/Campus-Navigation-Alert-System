@@ -1,0 +1,241 @@
+/* Writing an alert: the send form (partials/alert-send-form, js/alert-picker.js) and Edit alert (admin/alert-edit-page). One
+   sheet with the questions, and beside it the phone with what everyone gets. The level chosen gives its color to the kind
+   and to the send button, so red means an emergency here too. */
+.alert-write {
+    --chosen: #facc15;
+    --chosen-deep: #EAB308;
+    --on-chosen: #212529;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    &:has([name='severity'][value='warning']:checked) { --chosen: #C2410C; --chosen-deep: #9A3412; --on-chosen: #fff; }
+    &:has([name='severity'][value='emergency']:checked) { --chosen: var(--color-alarm); --chosen-deep: var(--color-alarm-deep); --on-chosen: #fff; }
+
+    [hidden] { display: none; }
+    label:has(:focus-visible) { outline: 2px solid var(--color-secondary); outline-offset: 2px; }
+}
+.alert-write-layout {
+    display: grid;
+    gap: 1.5rem;
+    align-items: start;
+    @media (width >= 64rem) { grid-template-columns: minmax(0, 1fr) clamp(17rem, 28%, 23.75rem); }
+}
+.alert-sheet {
+    container: alert-sheet / inline-size;
+    min-width: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+    background: var(--color-surface);
+
+    > * { min-width: 0; padding: 1.25rem; @media (width >= 40rem) { padding: 1.75rem 2rem; } }
+    > * + * { border-top: 1px solid var(--color-border); }
+    > fieldset > legend, h2 { font-size: 1.125rem; font-weight: 600; line-height: 1.5; }
+    /* A legend sits on the edge of its fieldset; floating it puts it inside, like the headings. */
+    > fieldset > legend { float: left; width: 100%; + * { clear: both; } + .alert-levels, + .alert-kind-row { margin-top: 0; } }
+    > fieldset > legend:not(:has(+ .alert-hint)) { padding-bottom: 1rem; }
+}
+.alert-hint { font-size: 0.875rem; color: #565D64; }
+
+/* What is happening: the round signs of the Emergency alerts page. */
+.alert-kind-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    @container alert-sheet (width >= 40rem) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+    label {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem 0.25rem;
+        border-radius: 0.75rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1.25;
+        text-align: center;
+        cursor: pointer;
+        transition: background-color 0.15s;
+        &:hover { background: var(--color-bg-light); }
+        &:has(:checked) { background: color-mix(in srgb, var(--chosen) 10%, #fff); }
+    }
+    .alert-log-icon { width: 3.25rem; height: 3.25rem; margin-top: 0; transition: background-color 0.15s, color 0.15s, border-color 0.15s; }
+    .alert-log-icon svg { width: 1.625rem; height: 1.625rem; }
+    :checked + .alert-log-icon { border-color: var(--chosen); background: var(--chosen); color: var(--on-chosen); }
+}
+
+/* How serious: a small phone for each level, filled as far as the alert covers the screen. */
+.alert-levels {
+    display: grid;
+    margin-block: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.875rem;
+    @container alert-sheet (width >= 40rem) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    label {
+        position: relative;
+        display: flex;
+        gap: 0.875rem;
+        padding: 1rem;
+        border-radius: 0.875rem;
+        cursor: pointer;
+        transition: background-color 0.15s, box-shadow 0.15s;
+        &:hover { background: var(--color-bg-light); }
+        &:has(:checked) { background: color-mix(in srgb, var(--level) 9%, #fff); box-shadow: inset 0 0 0 2px var(--level); }
+        > span { min-width: 0; font-size: 0.875rem; line-height: 1.4; }
+        strong { display: block; font-size: 1rem; font-weight: 600; }
+        small { display: block; margin-top: 0.25rem; font-size: 0.8125rem; color: #565D64; }
+    }
+    svg { flex: none; width: 1.875rem; height: 3.125rem; }
+    .screen { fill: #fff; stroke: #1c1917; stroke-width: 2.4; }
+    .part { fill: var(--level); }
+    [data-level='advisory'] .part { x: 4.5px; y: 5px; width: 21px; height: 8px; rx: 1.5px; }
+    [data-level='warning'] .part { x: 5.5px; y: 28px; width: 19px; height: 14px; rx: 2.5px; }
+    [data-level='emergency'] .part { x: 4px; y: 4px; width: 22px; height: 42px; rx: 3px; }
+}
+
+/* Where: the campus map (js/campus-map.js, css/campus-map.css). */
+.alert-pick {
+    margin-top: 1rem;
+    @media (scripting: none) { display: none; }
+}
+.alert-pick-map { height: clamp(16rem, min(58svh, 88vw), 34rem); .maplibregl-canvas-container.maplibregl-interactive { cursor: crosshair; } [data-failed] > & { display: none; } }
+.alert-pick-failed { display: none; padding: 2rem 1.5rem; border-radius: 0.875rem; background: var(--color-bg-light); font-size: 0.875rem; text-align: center; [data-failed] > & { display: block; } }
+.alert-where {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    min-height: 3.25rem;
+    padding-top: 0.5rem;
+    button { margin-left: 0.75rem; padding-block: 0.625rem; font-size: 0.875rem; font-weight: 600; color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+}
+/* Without a pin there is no danger zone to size. */
+.alert-radius {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+    &:disabled { display: none; }
+    > span { color: #565D64; }
+    > div { display: flex; padding: 0.25rem; border-radius: 0.75rem; background: #F4F1ED; }
+    label { border-radius: 0.5rem; }
+    label span { display: grid; place-items: center; min-height: 2.25rem; padding-inline: 0.875rem; border-radius: 0.5rem; color: #565D64; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+    :checked + span { background: var(--color-surface); color: var(--color-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 0.14); }
+}
+
+/* What opens: the list of buildings and the longer text. */
+.alert-more {
+    summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 0.5rem;
+        align-items: center;
+        min-height: 2.75rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-primary);
+        list-style: none;
+        cursor: pointer;
+        &::-webkit-details-marker { display: none; }
+        &::before { content: ''; width: 0.5rem; height: 0.5rem; margin: 0 0.25rem 0 0.125rem; border: solid currentColor; border-width: 0 2px 2px 0; rotate: -45deg; transition: rotate 0.15s; }
+        span { font-weight: 400; color: #565D64; }
+    }
+    &[open] > summary::before { rotate: 45deg; }
+    > div + div { margin-top: 1rem; }
+}
+.alert-buildings {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+    gap: 0 1rem;
+    label { display: flex; align-items: center; gap: 0.625rem; min-height: 2.5rem; font-size: 0.875rem; cursor: pointer; }
+    input { flex: none; width: 1.125rem; height: 1.125rem; accent-color: var(--color-primary); }
+}
+
+/* The words. */
+.alert-words {
+    display: grid;
+    gap: 1.25rem;
+    > .alert-more { margin-top: -0.5rem; }
+}
+.alert-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    span span, label span { font-weight: 400; color: #565D64; }
+    [data-count-for] { flex: none; font-size: 0.8125rem; font-weight: 400; font-variant-numeric: tabular-nums; &:not(.text-alarm) { color: #565D64; } }
+}
+.alert-error { margin-top: 0.25rem; font-size: 0.875rem; color: #B91C1C; }
+
+/* What goes out: the phone, then the drill switch and the button. */
+.alert-out {
+    min-width: 0;
+    overflow: clip;
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+    background: var(--color-surface);
+    @media (width >= 64rem) { position: sticky; top: 5.5rem; }
+}
+.alert-out-phone {
+    padding-block: 1.75rem 1.25rem;
+    background: linear-gradient(115deg, #4A131F, #64202F 60%, #4A131F);
+    figcaption { color: rgb(255 255 255 / 0.8); }
+    /* Short laptop screens: the button stays in view. */
+    @media (width >= 64rem) and (height < 50rem) { padding-block: 1rem 0.75rem; [data-phone-preview] { zoom: 0.8; } }
+}
+.alert-drill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+    strong { display: block; font-weight: 600; }
+    span > span { color: #565D64; }
+    input {
+        flex: none;
+        width: 2.75rem;
+        height: 1.625rem;
+        border-radius: 1rem;
+        appearance: none;
+        background: radial-gradient(circle at 0.8125rem 50%, #fff 0.5625rem, transparent 0.625rem) #8A8F94;
+        cursor: pointer;
+        &:checked { background: radial-gradient(circle at 1.9375rem 50%, #fff 0.5625rem, transparent 0.625rem) #1c1917; }
+    }
+}
+.alert-send {
+    @media (width < 64rem) {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 20;
+        padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+        border-top: 1px solid var(--color-border);
+        background: var(--color-surface);
+    }
+    @media (width >= 64rem) { padding: 0 1.25rem 1.25rem; }
+    button {
+        width: 100%;
+        min-height: 3rem;
+        border-radius: 0.75rem;
+        background: var(--chosen);
+        color: var(--on-chosen);
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s, color 0.15s;
+        &:hover { background: var(--chosen-deep); }
+        &:disabled { cursor: wait; opacity: 0.7; }
+    }
+    /* A drill can't be mistaken for the real thing: the tape of the drill on the phone. */
+    .alert-write:has([name='is_drill']:checked) & button {
+        border: solid transparent;
+        border-width: 0 1.5rem;
+        background: linear-gradient(#1c1917, #1c1917) padding-box, repeating-linear-gradient(-45deg, var(--color-hazard) 0 10px, #1c1917 10px 20px) border-box;
+        color: #fff;
+    }
+}

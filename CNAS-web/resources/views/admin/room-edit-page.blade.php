@@ -1,43 +1,54 @@
+{{-- Admin > Rooms > Edit: the name of one room, beside the same map as the list. The sign on the map follows what is typed
+     (resources/js/buildings-page.js); saving works without it. Needs $room with `building`, and $next (the room after it in
+     the list, or null). --}}
 @extends('layout.admin-layout')
+@use('App\Models\Room')
 @use('Illuminate\Support\Number')
 
 @php
     $breadcrumbs = [['label' => $room->name]];
+    $list = route('admin.rooms.index').'#place-'.$room->code;
 @endphp
 
 @section('title', $room->name)
 @section('heading', 'Edit room')
 
 @section('content.admin')
-    <div class="flex flex-col gap-6">
-        <div>
-            <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">{{ $room->name }}</h1>
-            <p class="mt-1 text-sm text-text-muted tabular-nums">
-                {{ $room->code }} · {{ $room->building->name }} · {{ Number::ordinal($room->floor) }} floor · {{ $room->type->label() }}
-            </p>
-        </div>
+    <div class="flex min-w-0 flex-col gap-6">
+        @include('portal.page-title', [
+            'title' => 'Rooms',
+            'lead' => 'The name students read on the map and search for.',
+        ])
 
-        <section aria-labelledby="name-heading" class="rounded-2xl border border-border bg-surface p-5">
-            <h2 id="name-heading" class="font-semibold">Name</h2>
-            <form method="POST" action="{{ route('admin.rooms.update', $room) }}" novalidate data-submit-once class="mt-4 grid gap-4">
-                @csrf
-                @method('PUT')
+        <div class="bldg-fit"><div class="bldg" data-buildings data-rooms data-map-url="{{ route('api.map') }}" data-editing="{{ $room->code }}">
+            @include('admin.place-map')
 
-                <div>
-                    <div class="mb-1.5 flex items-baseline justify-between gap-3">
-                        <label for="name" class="text-xs font-semibold text-text-primary">Name</label>
-                        @include('partials.char-counter', ['for' => 'name', 'max' => \App\Models\Room::NAME_MAX, 'value' => old('name', $room->name)])
+            <section class="bldg-panel" aria-labelledby="place-heading">
+                <form method="POST" action="{{ route('admin.rooms.update', $room) }}" novalidate data-submit-once data-clear-errors data-names class="bldg-edit" aria-labelledby="place-heading">
+                    @csrf
+                    @method('PUT')
+                    <a href="{{ $list }}" class="bldg-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>All rooms</a>
+                    <div class="bldg-edit-head">
+                        @include('admin.place-block', ['building' => $room->building, 'lit' => $room->floor])
+                        <div>
+                            <h2 id="place-heading">{{ $room->name }}</h2>
+                            <p>{{ $room->type->label() }}, {{ Number::ordinal($room->floor) }} floor, {{ $room->building->name }}</p>
+                        </div>
                     </div>
-                    <input id="name" name="name" type="text" required maxlength="{{ \App\Models\Room::NAME_MAX }}" value="{{ old('name', $room->name) }}" class="login-input"
-                        @error('name') aria-invalid="true" aria-describedby="name-error" @enderror>
-                    @error('name') <p id="name-error" class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
-                </div>
 
-                <div class="flex flex-wrap items-center gap-3">
-                    <button type="submit" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover">Save</button>
-                    <a href="{{ route('admin.rooms.index') }}" class="text-sm font-semibold text-text-muted underline-offset-4 hover:text-primary hover:underline">Cancel</a>
-                </div>
-            </form>
-        </section>
+                    <div class="bldg-field">
+                        <div>
+                            <label for="name">Name</label>
+                            @include('partials.char-counter', ['for' => 'name', 'max' => Room::NAME_MAX, 'value' => old('name', $room->name)])
+                        </div>
+                        <input id="name" name="name" type="text" required maxlength="{{ Room::NAME_MAX }}" autocomplete="off" value="{{ old('name', $room->name) }}" data-saved="{{ $room->name }}" class="login-input"
+                            @error('name') aria-invalid="true" aria-describedby="name-error" autofocus @else @if (session('status')) autofocus @endif @enderror>
+                        @error('name') <p id="name-error" data-error-for="name" class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
+                    </div>
+
+                    @include('admin.place-edit-foot', ['saveAndNext' => route('admin.rooms.update', [$room, 'next' => $next?->code])])
+                </form>
+            </section>
+        </div></div>
     </div>
 @endsection

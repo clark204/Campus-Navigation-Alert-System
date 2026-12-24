@@ -3,7 +3,7 @@
 // Live updates (live-page.js) swap in what is inside both parts: they are set up again then, on the same day and without
 // another walk.
 import { createRoadWalk } from './campus-walk/student.js';
-import { initPlacesMap } from './places-map.js';
+import { initOverviewMap } from './overview-map.js';
 
 const STRIDES = 27;
 
@@ -41,5 +41,5 @@ export function initOverview(road, places) {
         walkTo(1);
     });
 
-    onEachUpdate(places, () => initPlacesMap(places.querySelector('[data-map-url]')));
+    onEachUpdate(places, initOverviewMap(places));
 }

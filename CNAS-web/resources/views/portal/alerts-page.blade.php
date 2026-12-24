@@ -56,11 +56,9 @@
                             {{ $activeAlert->locationLabel() }}
                         </p>
                         @if ($activeAlert->hasLocation())
-                            <div class="alert-map" data-alert-map data-map-url="{{ route('api.map') }}" aria-hidden="true"
+                            <div class="alert-map" data-alert-map data-map-url="{{ route('api.map') }}" role="region" aria-label="Where the alert is on the campus map"
                                 data-buildings="{{ json_encode($activeAlert->building_codes ?? []) }}"
-                                @if ($activeAlert->hasPin()) data-lng="{{ $activeAlert->longitude }}" data-lat="{{ $activeAlert->latitude }}" data-radius="{{ $activeAlert->danger_radius_m }}" @endif>
-                                <svg class="walk-map"></svg>
-                            </div>
+                                @if ($activeAlert->hasPin()) data-lng="{{ $activeAlert->longitude }}" data-lat="{{ $activeAlert->latitude }}" data-radius="{{ $activeAlert->danger_radius_m }}" @endif></div>
                         @endif
                         <p class="mt-4">{{ $activeAlert->message }}</p>
                         @if (filled($activeAlert->instructions))

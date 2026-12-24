@@ -173,7 +173,12 @@ class EmergencyContactTest extends TestCase
 
         $this->actingAs($this->admin())->get(route('admin.settings'))
             ->assertOk()
-            ->assertSeeInOrder(['Campus security', '+63 917-555-0101', 'Shown', 'School clinic', 'No number yet', 'Hidden']);
+            ->assertSeeInOrder([
+                '1 of 2 shown',
+                'Campus security', '+63 917-555-0101', 'aria-checked="true"', 'aria-label="Show Campus security to people"',
+                'School clinic', 'No number yet', 'aria-checked="false"', 'aria-label="Show School clinic to people"', 'disabled',
+                'data-dials', 'Campus security',
+            ], false);
     }
 
     public function test_the_portal_home_lists_visible_contacts_in_order_with_tap_to_call_links(): void

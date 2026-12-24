@@ -130,7 +130,7 @@ class ConcernReplyTest extends TestCase
         $this->reply($concern, ['message' => 'Added it, thanks!', 'resolve' => '0']);
 
         $this->actingAs($this->admin)->get(route('admin.concerns.show', $concern))
-            ->assertSeeInOrder(['The library is missing.', 'You', 'to juan@tcc.edu.ph', 'Added it, thanks!', 'Write your reply']);
+            ->assertSeeInOrder(['id="concern-thread"', 'The library is missing.', 'Added it, thanks!', 'You, ', 'Write your reply', 'juan@tcc.edu.ph'], false);
         $this->actingAs($this->admin)->get(route('admin.concerns.index'))
             ->assertSee('aria-label="2 messages"', false);
     }

@@ -7,6 +7,15 @@
 @import './places.css';
 @import './overview.css';
 @import './alerts-page.css';
+@import './campus-map.css';
+@import './alert-write.css';
+@import './alert-report.css';
+@import './map-data.css';
+@import './buildings.css';
+@import './desk.css';
+@import './admin-settings.css';
+@import './panoramas.css';
+@import './panorama-editor.css';
 @import './settings.css';
 @import './help.css';
 @import './sidebar.css';
@@ -25,7 +34,7 @@
     --color-secondary: #C59B27;
     --color-secondary-hover: #A6801C;
     --color-text-primary: #212529;
-    --color-text-muted: #6C757D;
+    --color-text-muted: #565D64; /* 6.3:1 on the page background */
     --color-text-light: #FFFFFF;
     --color-bg-light: #FAF8F5;
     --color-surface: #FFFFFF;
@@ -103,7 +112,7 @@
         @media (prefers-reduced-motion: no-preference) { animation: menu-drop .18s ease-out; }
     }
 
-    .login-input { @apply w-full rounded-xl border border-border bg-bg-light px-4 py-3 text-sm text-text-primary transition placeholder:text-text-muted/70 focus:border-secondary focus:bg-white focus:ring-4 focus:ring-secondary/20 focus:outline-none aria-invalid:border-red-500 aria-invalid:focus:ring-red-500/15; }
+    .login-input { @apply w-full rounded-xl border border-border bg-bg-light px-4 py-3 text-sm text-text-primary transition placeholder:text-text-muted focus:border-secondary focus:bg-white focus:ring-4 focus:ring-secondary/20 focus:outline-none aria-invalid:border-red-500 aria-invalid:focus:ring-red-500/15; }
     /* Drill marker: yellow and black hazard tape, as on real drill signage. */
     .hazard-tape { background: repeating-linear-gradient(-45deg, var(--color-hazard) 0 14px, #1c1917 14px 28px); }
     /* Toasts (partials/toasts, resources/js/toasts.js): bottom right, full width with a 16px gutter on phones. They are

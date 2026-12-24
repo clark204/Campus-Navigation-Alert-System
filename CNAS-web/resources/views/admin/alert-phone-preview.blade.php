@@ -2,7 +2,7 @@
      of emergency (resources/js/alert-kinds.js): for an emergency the takeover (kind, title in two lines, location, the
      bold "What to do now", "More details", then the answer buttons pinned to the bottom); for a warning the popup; for
      an advisory only the yellow banner. Decorative for screen readers: the fields themselves carry the text.
-     Inputs: $type (AlertType), $severity (AlertSeverity), $drill (bool), $location; $title and $whatToDo to start with. --}}
+     Inputs: $type (AlertType), $severity (AlertSeverity), $drill (bool), $location; $title and $whatToDo to start with; $caption. --}}
 @use('App\Enums\AlertType')
 @php
     $kind = ($drill ? 'DRILL' : mb_strtoupper($severity->label())).' · '.mb_strtoupper($type->label());
@@ -74,5 +74,5 @@
             <span class="mx-auto mt-1 h-7 w-full rounded-lg bg-surface/80"></span>
         </div>
     </div>
-    <figcaption class="text-xs text-text-muted">What a phone shows</figcaption>
+    <figcaption class="text-xs text-text-muted">{{ $caption ?? 'What a phone shows' }}</figcaption>
 </figure>

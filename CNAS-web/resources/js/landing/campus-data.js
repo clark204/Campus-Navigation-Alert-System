@@ -44,7 +44,9 @@ export function campusFrom(data) {
     const outline = features.find((f) => f.properties.type === 'campus').geometry.coordinates[0];
     const middle = (axis) => (Math.min(...outline.map((c) => c[axis])) + Math.max(...outline.map((c) => c[axis]))) / 2;
     const [lng0, lat0] = [middle(0), middle(1)];
-    const toMeters = ([lng, lat]) => [(lng - lng0) * METERS_PER_DEGREE * Math.cos((lat0 * Math.PI) / 180), (lat - lat0) * METERS_PER_DEGREE];
+    const metersPerLng = METERS_PER_DEGREE * Math.cos((lat0 * Math.PI) / 180);
+    const toMeters = ([lng, lat]) => [(lng - lng0) * metersPerLng, (lat - lat0) * METERS_PER_DEGREE];
+    const toLngLat = ([x, y]) => [lng0 + x / metersPerLng, lat0 + y / METERS_PER_DEGREE];
 
     const shapes = features.map((f) => {
         const ring = f.geometry.coordinates[0].slice(0, -1).map(toMeters);
@@ -96,6 +98,7 @@ export function campusFrom(data) {
 
     return {
         toMeters,
+        toLngLat,
         ground: shapes.find((shape) => shape.type === 'campus').ring,
         areas: shapes.filter((shape) => shape.type === 'evacuation' || (shape.type === 'facility' && !shape.stands)),
         blocks: shapes.filter((shape) => shape.stands),
