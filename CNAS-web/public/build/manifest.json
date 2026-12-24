@@ -1,12 +1,40 @@
 {
-  "_campus-data-CtXxlIsr.js": {
-    "file": "assets/campus-data-CtXxlIsr.js",
+  "_buildings-page-BSrmX_3C.js": {
+    "file": "assets/buildings-page-BSrmX_3C.js",
+    "name": "buildings-page",
+    "imports": [
+      "_maplibre-gl-CscXqjSN.js",
+      "_preload-helper-Cwmi1B0x.js",
+      "_constants-Dy1vTNv4.js",
+      "_instructions-Ds9_wd2r.js",
+      "_voice-edPoOQkR.js",
+      "_map-data-page-Bngvh8IJ.js",
+      "_table-search-l-ZUCLD7.js"
+    ],
+    "dynamicImports": [
+      "_campus-map-D5CO6gyE.js"
+    ]
+  },
+  "_campus-data-BM-sLiW7.js": {
+    "file": "assets/campus-data-BM-sLiW7.js",
     "name": "campus-data",
     "imports": [
       "_instructions-Ds9_wd2r.js",
       "_graph-CUmYKBYv.js",
       "_router-DNcxxkPA.js",
       "_evacuation-DhZrx27u.js"
+    ]
+  },
+  "_campus-map-D5CO6gyE.js": {
+    "file": "assets/campus-map-D5CO6gyE.js",
+    "name": "campus-map",
+    "imports": [
+      "_maplibre-gl-CscXqjSN.js",
+      "_map-data-Cg9VBJqy.js",
+      "_constants-Dy1vTNv4.js",
+      "_map-style-DX-9WkrO.js",
+      "_evacuation-DhZrx27u.js",
+      "_incident-CelMcsYn.js"
     ]
   },
   "_char-counter-Pia2-WU4.js": {
@@ -20,13 +48,16 @@
     "file": "assets/constants-Dy1vTNv4.js",
     "name": "constants"
   },
+  "_cor-import-DKTvEKaw.js": {
+    "file": "assets/cor-import-DKTvEKaw.js",
+    "name": "cor-import",
+    "imports": [
+      "_maplibre-gl-CscXqjSN.js"
+    ]
+  },
   "_device-Dz6db_Q-.js": {
     "file": "assets/device-Dz6db_Q-.js",
     "name": "device"
-  },
-  "_draw-DLGgpvyy.js": {
-    "file": "assets/draw-DLGgpvyy.js",
-    "name": "draw"
   },
   "_evacuation-DhZrx27u.js": {
     "file": "assets/evacuation-DhZrx27u.js",
@@ -96,6 +127,18 @@
     "file": "assets/map-data-Cg9VBJqy.js",
     "name": "map-data"
   },
+  "_map-data-page-Bngvh8IJ.js": {
+    "file": "assets/map-data-page-Bngvh8IJ.js",
+    "name": "map-data-page",
+    "imports": [
+      "_maplibre-gl-CscXqjSN.js",
+      "_preload-helper-Cwmi1B0x.js",
+      "_cor-import-DKTvEKaw.js"
+    ],
+    "dynamicImports": [
+      "_campus-map-D5CO6gyE.js"
+    ]
+  },
   "_map-style-DX-9WkrO.js": {
     "file": "assets/map-style-DX-9WkrO.js",
     "name": "map-style"
@@ -123,14 +166,15 @@
     "file": "assets/panorama-viewer-BElrBKMp.css",
     "src": "_panorama-viewer-BElrBKMp.css"
   },
-  "_panorama-viewer-Bq4OhD3T.js": {
-    "file": "assets/panorama-viewer-Bq4OhD3T.js",
+  "_panorama-viewer-D7n45PWQ.js": {
+    "file": "assets/panorama-viewer-D7n45PWQ.js",
     "name": "panorama-viewer",
     "imports": [
+      "_maplibre-gl-CscXqjSN.js",
       "_preload-helper-Cwmi1B0x.js",
       "_map-style-DX-9WkrO.js",
-      "_panoramas-DcwH5i3-.js",
-      "_photo-links-B-1ozjjz.js",
+      "_panoramas-CykjDXtb.js",
+      "_photo-links-BBdCAtCL.js",
       "_photo-prefetch-BD1QAAMA.js"
     ],
     "dynamicImports": [
@@ -143,22 +187,39 @@
       "assets/panorama-viewer-BElrBKMp.css"
     ]
   },
-  "_panoramas-DcwH5i3-.js": {
-    "file": "assets/panoramas-DcwH5i3-.js",
+  "_panoramas-CykjDXtb.js": {
+    "file": "assets/panoramas-CykjDXtb.js",
     "name": "panoramas"
   },
-  "_photo-links-B-1ozjjz.js": {
-    "file": "assets/photo-links-B-1ozjjz.js",
+  "_password-rules-Da4vpTfH.js": {
+    "file": "assets/password-rules-Da4vpTfH.js",
+    "name": "password-rules"
+  },
+  "_photo-links-BBdCAtCL.js": {
+    "file": "assets/photo-links-BBdCAtCL.js",
     "name": "photo-links",
     "imports": [
       "_geo-BHHjMXWL.js",
       "_graph-CUmYKBYv.js",
-      "_panoramas-DcwH5i3-.js"
+      "_panoramas-CykjDXtb.js"
     ]
   },
   "_photo-prefetch-BD1QAAMA.js": {
     "file": "assets/photo-prefetch-BD1QAAMA.js",
     "name": "photo-prefetch"
+  },
+  "_places-map-D9rhO4LN.js": {
+    "file": "assets/places-map-D9rhO4LN.js",
+    "name": "places-map",
+    "imports": [
+      "_maplibre-gl-CscXqjSN.js",
+      "_preload-helper-Cwmi1B0x.js",
+      "_map-data-Cg9VBJqy.js",
+      "_campus-data-BM-sLiW7.js"
+    ],
+    "dynamicImports": [
+      "_campus-map-D5CO6gyE.js"
+    ]
   },
   "_preload-helper-Cwmi1B0x.js": {
     "file": "assets/preload-helper-Cwmi1B0x.js",
@@ -176,9 +237,25 @@
     "file": "assets/storage-B7rHA850.js",
     "name": "storage"
   },
+  "_street-view-gnPSdQd_.js": {
+    "file": "assets/street-view-gnPSdQd_.js",
+    "name": "street-view",
+    "imports": [
+      "_geo-BHHjMXWL.js",
+      "_instructions-Ds9_wd2r.js",
+      "_photo-links-BBdCAtCL.js"
+    ]
+  },
   "_student-B11RHsXR.js": {
     "file": "assets/student-B11RHsXR.js",
     "name": "student"
+  },
+  "_table-search-l-ZUCLD7.js": {
+    "file": "assets/table-search-l-ZUCLD7.js",
+    "name": "table-search",
+    "imports": [
+      "_maplibre-gl-CscXqjSN.js"
+    ]
   },
   "_voice-directions-CdiIpZ-4.js": {
     "file": "assets/voice-directions-CdiIpZ-4.js",
@@ -251,7 +328,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-C_Q72RRg.css",
+    "file": "assets/app-DmTEOY1V.css",
     "name": "app",
     "names": [
       "app.css"
@@ -269,7 +346,7 @@
     "isEntry": true
   },
   "resources/js/accounts.js": {
-    "file": "assets/accounts-B1_b6ME0.js",
+    "file": "assets/accounts-0XqeCjs8.js",
     "name": "accounts",
     "src": "resources/js/accounts.js",
     "isDynamicEntry": true
@@ -286,8 +363,19 @@
     "src": "resources/js/admin-search.js",
     "isDynamicEntry": true
   },
+  "resources/js/admin-settings.js": {
+    "file": "assets/admin-settings-fb52rry6.js",
+    "name": "admin-settings",
+    "src": "resources/js/admin-settings.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_password-rules-Da4vpTfH.js",
+      "resources/js/settings-tabs.js",
+      "resources/js/toasts.js"
+    ]
+  },
   "resources/js/alert-kinds.js": {
-    "file": "assets/alert-kinds-BPJT7Eb-.js",
+    "file": "assets/alert-kinds-VWr118ut.js",
     "name": "alert-kinds",
     "src": "resources/js/alert-kinds.js",
     "isDynamicEntry": true,
@@ -296,27 +384,25 @@
     ]
   },
   "resources/js/alert-map.js": {
-    "file": "assets/alert-map-BzyK3R1h.js",
+    "file": "assets/alert-map-D0jBR-eU.js",
     "name": "alert-map",
     "src": "resources/js/alert-map.js",
     "isDynamicEntry": true,
     "imports": [
-      "_map-data-Cg9VBJqy.js",
-      "_campus-data-CtXxlIsr.js",
-      "_draw-DLGgpvyy.js"
+      "_preload-helper-Cwmi1B0x.js"
+    ],
+    "dynamicImports": [
+      "_campus-map-D5CO6gyE.js"
     ]
   },
   "resources/js/alert-picker.js": {
-    "file": "assets/alert-picker-bKqo42l4.js",
+    "file": "assets/alert-picker-D9vyqEkw.js",
     "name": "alert-picker",
     "src": "resources/js/alert-picker.js",
     "isDynamicEntry": true,
     "imports": [
-      "_maplibre-gl-CscXqjSN.js",
-      "_map-data-Cg9VBJqy.js",
-      "_map-style-DX-9WkrO.js",
-      "_evacuation-DhZrx27u.js",
-      "_incident-CelMcsYn.js"
+      "_incident-CelMcsYn.js",
+      "_campus-map-D5CO6gyE.js"
     ]
   },
   "resources/js/alert-safety-live.js": {
@@ -326,7 +412,7 @@
     "isDynamicEntry": true
   },
   "resources/js/alert-wording.js": {
-    "file": "assets/alert-wording-DHBNr6Y3.js",
+    "file": "assets/alert-wording-DHbJgUuC.js",
     "name": "alert-wording",
     "src": "resources/js/alert-wording.js",
     "isDynamicEntry": true,
@@ -367,7 +453,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CtAVu8-2.js",
+    "file": "assets/app-Bv7T2l_3.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -376,7 +462,8 @@
     ],
     "dynamicImports": [
       "resources/js/class-form.js",
-      "resources/js/cor-import.js",
+      "_cor-import-DKTvEKaw.js",
+      "resources/js/desk.js",
       "resources/js/accounts.js",
       "resources/js/alert-picker.js",
       "_char-counter-Pia2-WU4.js",
@@ -392,6 +479,7 @@
       "resources/js/email-change.js",
       "resources/js/resend-cooldown.js",
       "resources/js/settings-tabs.js",
+      "resources/js/admin-settings.js",
       "resources/js/settings-live.js",
       "resources/js/help.js",
       "resources/js/qr-print.js",
@@ -399,17 +487,19 @@
       "resources/js/photo-offline.js",
       "resources/js/push-subscribers-live.js",
       "resources/js/panorama-map-editor.js",
-      "resources/js/table-search.js",
+      "_table-search-l-ZUCLD7.js",
       "resources/js/severity-picker.js",
       "resources/js/panoramas-upload.js",
       "resources/js/panoramas-replace.js",
       "resources/js/panoramas-list.js",
       "resources/js/overview.js",
+      "_map-data-page-Bngvh8IJ.js",
+      "_buildings-page-BSrmX_3C.js",
       "resources/js/campus-walk/index.js",
       "resources/js/day-line.js",
       "resources/js/week.js",
       "resources/js/place-tabs.js",
-      "resources/js/places-map.js",
+      "_places-map-D9rhO4LN.js",
       "resources/js/alert-kinds.js",
       "resources/js/alert-map.js"
     ]
@@ -427,19 +517,18 @@
     ]
   },
   "resources/js/campus-walk/index.js": {
-    "file": "assets/campus-walk-8DQLH2nU.js",
+    "file": "assets/campus-walk-Db0gs6b2.js",
     "name": "campus-walk",
     "src": "resources/js/campus-walk/index.js",
     "isDynamicEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
-      "_campus-data-CtXxlIsr.js",
-      "_draw-DLGgpvyy.js",
+      "_campus-data-BM-sLiW7.js",
       "_student-B11RHsXR.js"
     ]
   },
   "resources/js/class-form.js": {
-    "file": "assets/class-form-CNiy9wkf.js",
+    "file": "assets/class-form-Bet0EtY4.js",
     "name": "class-form",
     "src": "resources/js/class-form.js",
     "isDynamicEntry": true,
@@ -447,21 +536,25 @@
       "resources/js/day-line.js"
     ]
   },
-  "resources/js/cor-import.js": {
-    "file": "assets/cor-import-DXefgVBz.js",
-    "name": "cor-import",
-    "src": "resources/js/cor-import.js",
-    "isDynamicEntry": true
-  },
   "resources/js/day-line.js": {
-    "file": "assets/day-line-BNzjaZA3.js",
+    "file": "assets/day-line-C_la8YfI.js",
     "name": "day-line",
     "src": "resources/js/day-line.js",
     "isDynamicEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
-      "_campus-data-CtXxlIsr.js",
+      "_campus-data-BM-sLiW7.js",
       "_student-B11RHsXR.js"
+    ]
+  },
+  "resources/js/desk.js": {
+    "file": "assets/desk-CyxLbqXl.js",
+    "name": "desk",
+    "src": "resources/js/desk.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.js",
+      "resources/js/toasts.js"
     ]
   },
   "resources/js/email-change.js": {
@@ -477,17 +570,17 @@
     "isDynamicEntry": true
   },
   "resources/js/landing/index.js": {
-    "file": "assets/index-DjPVaSER.js",
+    "file": "assets/index-BCG3oL5T.js",
     "name": "index",
     "src": "resources/js/landing/index.js",
     "isEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
-      "_campus-data-CtXxlIsr.js"
+      "_campus-data-BM-sLiW7.js"
     ]
   },
   "resources/js/live-page.js": {
-    "file": "assets/live-page-CQ92A_vu.js",
+    "file": "assets/live-page-DWWIQt3f.js",
     "name": "live-page",
     "src": "resources/js/live-page.js",
     "isDynamicEntry": true,
@@ -507,7 +600,7 @@
     ]
   },
   "resources/js/navigation/main.js": {
-    "file": "assets/main-BtATGluR.js",
+    "file": "assets/main-CNoMTSWb.js",
     "name": "main",
     "src": "resources/js/navigation/main.js",
     "isEntry": true,
@@ -520,10 +613,11 @@
       "_geo-BHHjMXWL.js",
       "_instructions-Ds9_wd2r.js",
       "_graph-CUmYKBYv.js",
-      "_panoramas-DcwH5i3-.js",
-      "_photo-links-B-1ozjjz.js",
+      "_panoramas-CykjDXtb.js",
+      "_photo-links-BBdCAtCL.js",
+      "_street-view-gnPSdQd_.js",
       "_photo-prefetch-BD1QAAMA.js",
-      "_panorama-viewer-Bq4OhD3T.js",
+      "_panorama-viewer-D7n45PWQ.js",
       "_router-DNcxxkPA.js",
       "_evacuation-DhZrx27u.js",
       "_storage-B7rHA850.js",
@@ -535,50 +629,60 @@
     ]
   },
   "resources/js/overview.js": {
-    "file": "assets/overview-BnrefEye.js",
+    "file": "assets/overview-BBKNn4uz.js",
     "name": "overview",
     "src": "resources/js/overview.js",
     "isDynamicEntry": true,
     "imports": [
+      "_campus-data-BM-sLiW7.js",
+      "_campus-map-D5CO6gyE.js",
       "_student-B11RHsXR.js",
-      "resources/js/places-map.js"
+      "_places-map-D9rhO4LN.js"
     ]
   },
   "resources/js/panorama-map-editor.js": {
-    "file": "assets/panorama-map-editor-BuUMyOYH.js",
+    "file": "assets/panorama-map-editor-DHiwZcYj.js",
     "name": "panorama-map-editor",
     "src": "resources/js/panorama-map-editor.js",
     "isDynamicEntry": true,
     "imports": [
-      "_maplibre-gl-CscXqjSN.js",
       "_preload-helper-Cwmi1B0x.js",
       "_map-data-Cg9VBJqy.js",
-      "_map-style-DX-9WkrO.js",
       "_geo-BHHjMXWL.js",
+      "_instructions-Ds9_wd2r.js",
       "_graph-CUmYKBYv.js",
-      "_panoramas-DcwH5i3-.js",
-      "_photo-links-B-1ozjjz.js",
-      "_panorama-replace-CtFzFV6c.js"
+      "_panoramas-CykjDXtb.js",
+      "_photo-links-BBdCAtCL.js",
+      "_street-view-gnPSdQd_.js",
+      "resources/js/toasts.js",
+      "_panorama-replace-CtFzFV6c.js",
+      "resources/js/panoramas-list.js"
     ],
     "dynamicImports": [
-      "node_modules/@photo-sphere-viewer/core/index.module.js"
+      "node_modules/@photo-sphere-viewer/core/index.module.js",
+      "_campus-map-D5CO6gyE.js"
     ]
   },
   "resources/js/panoramas-list.js": {
-    "file": "assets/panoramas-list-B2VMjdG_.js",
+    "file": "assets/panoramas-list-CFtjeYTp.js",
     "name": "panoramas-list",
     "src": "resources/js/panoramas-list.js",
     "isDynamicEntry": true,
     "imports": [
+      "_preload-helper-Cwmi1B0x.js",
       "_map-data-Cg9VBJqy.js",
       "_graph-CUmYKBYv.js",
-      "_panoramas-DcwH5i3-.js",
-      "_photo-links-B-1ozjjz.js",
-      "_panorama-viewer-Bq4OhD3T.js"
+      "_panoramas-CykjDXtb.js",
+      "_photo-links-BBdCAtCL.js",
+      "_buildings-page-BSrmX_3C.js"
+    ],
+    "dynamicImports": [
+      "_campus-map-D5CO6gyE.js",
+      "_panorama-viewer-D7n45PWQ.js"
     ]
   },
   "resources/js/panoramas-replace.js": {
-    "file": "assets/panoramas-replace-TFgRLOSk.js",
+    "file": "assets/panoramas-replace-B_38BzfS.js",
     "name": "panoramas-replace",
     "src": "resources/js/panoramas-replace.js",
     "isDynamicEntry": true,
@@ -593,48 +697,37 @@
     "isDynamicEntry": true
   },
   "resources/js/photo-offline.js": {
-    "file": "assets/photo-offline-DT1FqY86.js",
+    "file": "assets/photo-offline-Cs-883tI.js",
     "name": "photo-offline",
     "src": "resources/js/photo-offline.js",
     "isDynamicEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
-      "_panoramas-DcwH5i3-.js",
+      "_panoramas-CykjDXtb.js",
       "_photo-prefetch-BD1QAAMA.js"
     ]
   },
   "resources/js/photo-viewer-embed.js": {
-    "file": "assets/photo-viewer-embed-DSweCb9w.js",
+    "file": "assets/photo-viewer-embed-DjUp4KiW.js",
     "name": "photo-viewer-embed",
     "src": "resources/js/photo-viewer-embed.js",
     "isEntry": true,
     "imports": [
       "_map-data-Cg9VBJqy.js",
       "_graph-CUmYKBYv.js",
-      "_panoramas-DcwH5i3-.js",
-      "_photo-links-B-1ozjjz.js",
+      "_panoramas-CykjDXtb.js",
+      "_photo-links-BBdCAtCL.js",
       "_photo-prefetch-BD1QAAMA.js",
-      "_panorama-viewer-Bq4OhD3T.js"
+      "_panorama-viewer-D7n45PWQ.js"
     ]
   },
   "resources/js/place-tabs.js": {
-    "file": "assets/place-tabs--m9-yEDm.js",
+    "file": "assets/place-tabs-UXNEROp-.js",
     "name": "place-tabs",
     "src": "resources/js/place-tabs.js",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/settings-tabs.js"
-    ]
-  },
-  "resources/js/places-map.js": {
-    "file": "assets/places-map-BR-wKScj.js",
-    "name": "places-map",
-    "src": "resources/js/places-map.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_map-data-Cg9VBJqy.js",
-      "_campus-data-CtXxlIsr.js",
-      "_draw-DLGgpvyy.js"
     ]
   },
   "resources/js/push-subscribers-live.js": {
@@ -671,17 +764,18 @@
     ]
   },
   "resources/js/settings-live.js": {
-    "file": "assets/settings-live-DX9QO7U8.js",
+    "file": "assets/settings-live-CdDNbiTv.js",
     "name": "settings-live",
     "src": "resources/js/settings-live.js",
     "isDynamicEntry": true,
     "imports": [
       "_voice-edPoOQkR.js",
+      "_password-rules-Da4vpTfH.js",
       "_student-B11RHsXR.js"
     ]
   },
   "resources/js/settings-tabs.js": {
-    "file": "assets/settings-tabs-C3aJOULh.js",
+    "file": "assets/settings-tabs-DjASagTr.js",
     "name": "settings-tabs",
     "src": "resources/js/settings-tabs.js",
     "isDynamicEntry": true
@@ -692,12 +786,6 @@
     "src": "resources/js/severity-picker.js",
     "isDynamicEntry": true
   },
-  "resources/js/table-search.js": {
-    "file": "assets/table-search-CP4yB6Cd.js",
-    "name": "table-search",
-    "src": "resources/js/table-search.js",
-    "isDynamicEntry": true
-  },
   "resources/js/toasts.js": {
     "file": "assets/toasts-CsfIL0kk.js",
     "name": "toasts",
@@ -705,7 +793,7 @@
     "isDynamicEntry": true
   },
   "resources/js/week.js": {
-    "file": "assets/week-cKuAngzM.js",
+    "file": "assets/week-UrfbtOTq.js",
     "name": "week",
     "src": "resources/js/week.js",
     "isDynamicEntry": true,
