@@ -3,9 +3,9 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\UserRole;
-use App\Models\Building;
-use App\Models\Panorama;
+use App\Models\Concern;
 use App\Models\User;
+use App\Services\ConcernInbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,13 +18,12 @@ class PaginationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_last_page_of_the_360_photos_has_arrows_the_current_page_and_a_greyed_out_next(): void
+    public function test_the_last_page_of_the_concerns_has_arrows_the_current_page_and_a_greyed_out_next(): void
     {
-        Building::factory()->campus()->create();
-        Panorama::factory()->count(11)->create();
+        Concern::factory()->count(ConcernInbox::PER_PAGE * 2 + 1)->create();
         $admin = User::factory()->create(['role' => UserRole::Admin]);
 
-        $this->actingAs($admin)->get(route('admin.panoramas.index', ['page' => 3]))
+        $this->actingAs($admin)->get(route('admin.concerns.index', ['page' => 3]))
             ->assertOk()
             ->assertSee('<nav aria-label="Pages"', false)
             ->assertSee('rel="prev"', false)
@@ -38,10 +37,9 @@ class PaginationTest extends TestCase
 
     public function test_a_list_that_fits_one_page_has_no_pages_bar(): void
     {
-        Building::factory()->campus()->create();
-        Panorama::factory()->count(2)->create();
+        Concern::factory()->count(2)->create();
 
-        $this->actingAs(User::factory()->create(['role' => UserRole::Admin]))->get(route('admin.panoramas.index'))
+        $this->actingAs(User::factory()->create(['role' => UserRole::Admin]))->get(route('admin.concerns.index'))
             ->assertOk()
             ->assertDontSee('<nav aria-label="Pages"', false);
     }

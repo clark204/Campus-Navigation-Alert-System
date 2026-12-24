@@ -23,17 +23,25 @@
 
 @section('content.admin')
     <div class="flex flex-col gap-6">
-        <div>
-            <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">Edit details</h1>
-            <p class="mt-1 text-sm text-text-muted">{{ $account->role->label() }} account. Changes show everywhere at once, including the mobile app.</p>
-        </div>
+        @include('portal.page-title', ['title' => 'Accounts', 'lead' => 'Changes show everywhere at once, including the mobile app.'])
 
-        <form method="POST" action="{{ route('admin.accounts.update', $account) }}" novalidate data-submit-once class="flex flex-col gap-6">
+        <form method="POST" action="{{ route('admin.accounts.update', $account) }}" novalidate data-submit-once class="folk-form">
             @csrf
             @method('PUT')
 
-            <section aria-labelledby="who-heading" class="grid gap-4 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-3">
-                <h2 id="who-heading" class="font-semibold sm:col-span-3">Who they are</h2>
+            <header>
+                <a href="{{ route('admin.accounts.show', $account) }}" class="bldg-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>{{ $account->full_name }}</a>
+                <div>
+                    @include('admin.face', ['person' => $account])
+                    <div>
+                        <h2>Edit details</h2>
+                        <p>{{ $account->role->label() }} account</p>
+                    </div>
+                </div>
+            </header>
+
+            <section aria-labelledby="who-heading" class="grid gap-4 sm:grid-cols-3">
+                <h3 id="who-heading" class="sm:col-span-3">Who they are</h3>
                 @foreach (['first_name' => 'First name', 'middle_name' => 'Middle name', 'last_name' => 'Last name'] as $field => $text)
                     <div>
                         <div class="mb-1.5 flex items-baseline justify-between gap-3">
@@ -78,8 +86,8 @@
                 @endif
             </section>
 
-            <section aria-labelledby="signin-heading" class="grid gap-4 rounded-2xl border border-border bg-surface p-5">
-                <h2 id="signin-heading" class="font-semibold">Signing in</h2>
+            <section aria-labelledby="signin-heading" class="grid gap-4">
+                <h3 id="signin-heading">Signing in</h3>
                 <div>
                     <label for="email" class="{{ $label }}">Email</label>
                     <input id="email" name="email" type="email" required maxlength="255" autocomplete="off" autocapitalize="none" spellcheck="false"
@@ -88,18 +96,15 @@
                     <p id="email-hint" class="{{ $hint }}">If you change it, they confirm the new email with a code the next time they sign in.</p>
                     @error('email') <p id="email-error" class="{{ $fieldError }}">{{ $message }}</p> @enderror
                 </div>
-                <p class="rounded-xl bg-bg-light px-4 py-3 text-sm text-text-muted">
-                    Passwords can’t be changed here. They change their own in Settings → Account.
-                </p>
+                <p class="text-sm text-text-muted">Their password isn’t here. They change it in their Settings, or you set a temporary one on their account.</p>
             </section>
 
             <div class="flex flex-wrap items-center gap-3">
-                <button type="submit" data-loading-text="Saving…"
-                    class="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-bold text-white shadow-md transition hover:bg-primary-hover disabled:cursor-wait">
+                <button type="submit" data-loading-text="Saving…" class="btn btn-primary">
                     <span data-submit-spinner hidden class="size-4 animate-spin rounded-full border-2 border-white/35 border-t-white motion-reduce:animate-none" aria-hidden="true"></span>
                     <span data-submit-label>Save changes</span>
                 </button>
-                <a href="{{ route('admin.accounts.show', $account) }}" class="text-sm font-semibold text-text-muted underline-offset-4 hover:text-primary hover:underline">Cancel</a>
+                <a href="{{ route('admin.accounts.show', $account) }}" class="btn btn-soft">Cancel</a>
             </div>
         </form>
     </div>

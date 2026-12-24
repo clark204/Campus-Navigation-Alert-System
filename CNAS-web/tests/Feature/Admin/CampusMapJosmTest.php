@@ -142,21 +142,26 @@ class CampusMapJosmTest extends TestCase
         $this->assertSame(['r0', 'r1'], Room::where('name', 'Shared Room')->where('code', '!=', 'r29')->orderBy('code')->pluck('code')->all());
     }
 
-    public function test_the_map_page_lists_the_result_by_name(): void
+    public function test_the_map_page_lists_the_result_by_name_with_the_ones_to_check_first(): void
     {
         Room::query()->whereIn('code', ['r0', 'r1'])->update(['name' => 'Shared Room']);
-        $admin = User::factory()->create(['role' => UserRole::Admin]);
 
-        $file = UploadedFile::fake()->createWithContent('campus.geojson', json_encode($this->fixture()));
-        $this->actingAs($admin)->post(route('admin.map.import'), ['file' => $file]);
+        $page = $this->followingRedirects()->import($this->fixture());
 
-        $this->actingAs($admin)->get(route('admin.map.index'))
-            ->assertOk()
-            ->assertSee('What the import changed')
-            ->assertSee('Matched by name and redrawn')
-            ->assertSee('Possible duplicates')
-            ->assertSee('Gate Lane')
-            ->assertSee('Path · p16');
+        $page->assertOk()
+            ->assertSeeInOrder([
+                'data-state="done"', 'The map is updated', 'What changed is gold. Press a name to find it.',
+                'data-check', 'Please check', 'Added as new, but this name is already on the map.', 'data-item="r29"', 'Shared Room',
+                'Added', 'data-item="p16"', 'Gate Lane',
+                'Updated', 'data-item="b8"', 'Library Building',
+                'Redrawn', 'Matched by name, so they kept their code.', 'data-item="p7"', 'Walkway 7',
+                'Not in the file', 'Still on the map. Nothing was deleted.', 'data-item="b1"',
+            ], false)
+            ->assertDontSee('Bring it back');
+
+        // 2 added and 7 updated are marked as changed; the 57 not in the file are only listed.
+        $this->assertSame(9, substr_count($page->getContent(), 'data-changed'));
+        $this->assertSame(66, substr_count($page->getContent(), 'data-item='));
     }
 
     public function test_a_stacked_room_that_is_not_on_the_map_is_refused_and_nothing_changes(): void

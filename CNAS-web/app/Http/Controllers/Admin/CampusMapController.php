@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ImportCampusMapRequest;
+use App\Services\CampusMap;
 use App\Services\CampusMapFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
@@ -15,9 +16,9 @@ use InvalidArgumentException;
  */
 class CampusMapController extends Controller
 {
-    public function index(): View
+    public function index(CampusMap $map): View
     {
-        return view('admin.map-data-page');
+        return view('admin.map-data-page', ['counts' => $map->counts()]);
     }
 
     public function export(CampusMapFile $file): Response

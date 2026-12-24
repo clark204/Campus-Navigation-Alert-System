@@ -1,16 +1,14 @@
-{{-- "Where people go" on the admin Overview: the top three rooms people start directions to, on the campus drawn by
-     resources/js/places-map.js (pointing at a room draws the walk to it), and how big the map is.
+{{-- "Where people go" on the admin Overview: the top three rooms people start directions to, on the campus map
+     (resources/js/overview-map.js; pointing at a room draws the walk to it), and how big the map is.
      Look: resources/css/overview.css. Needs $places (AdminAnalytics) and $mapCounts. --}}
 @use('Illuminate\Support\Str')
-<div class="people-go" data-map-url="{{ route('api.map') }}">
+<div class="people-go">
     <div class="flex items-baseline justify-between gap-4 px-5 pt-5">
         <h2 id="places-heading" class="font-semibold">Where people go</h2>
         <a href="{{ route('admin.map.index') }}" class="shrink-0 py-1 text-sm font-semibold underline decoration-secondary underline-offset-4 transition hover:decoration-white">Map data</a>
     </div>
 
-    <div data-places-map data-always>
-        <div class="places-campus" data-places-campus aria-hidden="true"><svg class="walk-map"></svg></div>
-    </div>
+    <div class="people-go-map" data-people-map data-map-url="{{ route('api.map') }}" role="region" aria-label="Map of the campus"></div>
 
     @if ($places['started'] === [])
         <p class="px-5 pb-5 text-sm text-white/75">No one has started directions to a room yet</p>

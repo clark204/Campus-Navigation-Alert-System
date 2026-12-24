@@ -1,5 +1,5 @@
-{{-- Portal "Saved places" (Portal\SavedPlacesController): the user's saved and recent places beside a map of the campus with a
-     pin for each, the walk there from the Entrance Gate and how long it takes (js/places-map.js, css/places.css). Without
+{{-- Portal "Saved places" (Portal\SavedPlacesController): the user's saved and recent places beside the campus map with a
+     dot for each, the walk there from the Entrance Gate and how long it takes (js/places-map.js, css/places.css). Without
      the map the list works the same. Places are saved with "Save" on the /navigate directions card or here from Recent;
      recent ones are added by its Start. --}}
 @extends('layout.portal-layout')

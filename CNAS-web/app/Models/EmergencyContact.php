@@ -103,6 +103,14 @@ class EmergencyContact extends Model
         });
     }
 
+    /**
+     * Whether people can see this contact: switched on, with a number to call.
+     */
+    public function isShown(): bool
+    {
+        return $this->is_visible && filled($this->phone);
+    }
+
     public function telHref(): string
     {
         return ContactDetails::telHref((string) $this->phone);

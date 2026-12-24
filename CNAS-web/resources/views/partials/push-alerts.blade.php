@@ -1,7 +1,7 @@
 {{-- "Turn on emergency alerts" (browser push) for this device. resources/js/alerts sets data-state:
      off | working | on | denied | unsupported | ios (iPhone/iPad Safari that hasn't added CNAS to the Home Screen).
      Hidden without JavaScript, since push needs it.
-     $variant: 'card' (Settings; the portal Home has its own small switch, partials/push-switch) or 'hero' (landing page, guests: a small dismissible prompt on the maroon hero
+     $variant: 'card' (portal Settings; 'row' is the same without its box, for the sheet of admin Settings; the portal Home has its own small switch, partials/push-switch) or 'hero' (landing page, guests: a small dismissible prompt on the maroon hero
      that hides once alerts are on or can't be turned on).
      $hideStates: states in which the section hides itself. --}}
 @php
@@ -15,7 +15,8 @@
     aria-labelledby="push-alerts-title-{{ $variant }}"
     @class([
         'group/push',
-        'rounded-2xl border border-border bg-surface p-5' => ! $hero,
+        'rounded-2xl border border-border bg-surface p-5' => $variant === 'card',
+        'border-t border-border pt-5' => $variant === 'row',
         'rounded-2xl border border-white/20 bg-white/10 p-4 text-white backdrop-blur-sm' => $hero,
     ])>
     <div class="flex flex-wrap items-start gap-x-4 gap-y-3">

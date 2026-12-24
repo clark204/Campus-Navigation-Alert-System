@@ -170,25 +170,25 @@ class PanoramaSharpCopiesTest extends TestCase
         $this->assertTrue(Storage::disk(PanoramaImages::ORIGINALS_DISK)->exists($photo->original_path));
     }
 
-    public function test_the_list_offers_replace_on_each_photo_and_for_many_at_once(): void
+    public function test_the_list_offers_replace_for_the_open_photo_and_for_many_at_once(): void
     {
-        $photo = $this->uploaded(2048);
+        $this->uploaded(2048);
 
         $this->actingAs($this->admin())->get(route('admin.panoramas.index'))
             ->assertOk()
             ->assertSee('data-open-replace', false)
             ->assertSee('data-replace-modal', false)
-            ->assertSee('action="'.route('admin.panoramas.replace', $photo).'"', false)
+            ->assertSee('data-replace-one', false)
             ->assertSee('data-replace-url="'.route('admin.panoramas.replace', ['panorama' => '__CODE__']).'"', false);
     }
 
-    public function test_the_list_button_goes_back_to_the_list_with_its_filters(): void
+    public function test_the_list_button_goes_back_to_the_list_with_this_photo_open(): void
     {
         $photo = $this->uploaded(2048);
 
         $this->actingAs($this->admin())
-            ->post(route('admin.panoramas.replace', ['panorama' => $photo, 'status' => 'hidden', 'page' => 2]), ['photo' => PanoramaFixture::upload('p1.jpg')])
-            ->assertRedirect(route('admin.panoramas.index', ['status' => 'hidden', 'page' => 2]))
+            ->post(route('admin.panoramas.replace', $photo), ['photo' => PanoramaFixture::upload('p1.jpg')])
+            ->assertRedirect(route('admin.panoramas.index')."#photo-{$photo->code}")
             ->assertSessionHas('status', "{$photo->name} has its new photo (2048×1024). Its position, north and visibility were kept.");
     }
 
@@ -200,7 +200,7 @@ class PanoramaSharpCopiesTest extends TestCase
         $this->actingAs($this->admin())
             ->from(route('admin.panoramas.index'))
             ->post(route('admin.panoramas.replace', $photo), ['photo' => PanoramaFixture::upload('p1.jpg', 3000, 1000)])
-            ->assertRedirect(route('admin.panoramas.index'))
+            ->assertRedirect(route('admin.panoramas.index')."#photo-{$photo->code}")
             ->assertSessionHasErrors('photo', errorBag: 'replace');
 
         $this->assertSame($image, $photo->refresh()->image_path);

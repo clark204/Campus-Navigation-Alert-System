@@ -47,32 +47,8 @@
 }
 @media (width >= 80rem) { .alert-kinds { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
-/* Where the active alert is: the campus of the Saved places map, with the danger zone and the affected buildings in red. */
-.alert-map {
-    margin-top: 1rem;
-    padding: 1.25rem;
-    overflow: clip;
-    border-radius: 1rem;
-    background: linear-gradient(115deg, #4A131F, #64202F 60%, #4A131F);
-    @media (scripting: none) { display: none; }
-
-    svg { width: 100%; height: auto; aspect-ratio: var(--ratio, 1.9); max-height: 20rem; opacity: 0; transition: opacity 0.4s; }
-    &.on svg { opacity: 1; }
-    [data-hit] { fill: #F2545B; stroke: #FFD9DA; }
-}
-.alert-zone { fill: rgb(255 92 99 / 0.35); stroke: #FFB3B6; stroke-width: 1; }
-.alert-spot { fill: #fff; stroke: var(--color-alarm); stroke-width: 2.4; }
-/* Three rings go out from the spot, then it rests. */
-.alert-ring {
-    fill: none;
-    stroke: #fff;
-    stroke-width: 1.4;
-    opacity: 0;
-    transform-box: fill-box;
-    transform-origin: center;
-    @media (prefers-reduced-motion: no-preference) { animation: alert-ring 1.4s 0.4s ease-out 3; }
-}
-@keyframes alert-ring { from { opacity: 0.9; scale: 0.15; } to { opacity: 0; scale: 1; } }
+/* Where an alert is (js/alert-map.js, css/campus-map.css). */
+.alert-map { height: clamp(15rem, min(42svh, 75vw), 24rem); margin-top: 1rem; @media (scripting: none) { display: none; } }
 
 /* The latest alerts on a line, newest first; each opens to what was sent and how it ended. */
 .alert-log {

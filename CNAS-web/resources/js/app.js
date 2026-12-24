@@ -1,5 +1,6 @@
 import { setUpPrivacyNotice } from './privacy-notice.js';
 import { initSidebar } from './sidebar.js';
+import { wireForms } from './forms.js';
 
 // Show/hide toggle for password inputs (login and register pages).
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
@@ -39,38 +40,8 @@ document.querySelectorAll('form[data-clear-errors]').forEach((form) => {
     });
 });
 
-// Ask before submitting forms that change something important (e.g. the current academic term). Registered before
-// data-submit-once so a cancelled confirm doesn't leave the submit button disabled. The message is read at submit
-// time, so scripts may update it (the alert send form does).
-document.querySelectorAll('form[data-confirm]').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-        if (!window.confirm(form.dataset.confirm)) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-        }
-    });
-});
-
-// Block double submits on forms that create something (the server is idempotent too). A button with
-// data-loading-text also shows a spinner ([data-submit-spinner]) and that text ([data-submit-label]) while the
-// request runs (the sign-in button).
-document.querySelectorAll('form[data-submit-once]').forEach((form) => {
-    const buttons = form.querySelectorAll('[type="submit"]');
-    const setBusy = (busy) => buttons.forEach((button) => {
-        button.disabled = busy;
-        const label = button.querySelector('[data-submit-label]');
-        if (!label || !button.dataset.loadingText) return;
-        label.dataset.idleText ??= label.textContent;
-        label.textContent = busy ? button.dataset.loadingText : label.dataset.idleText;
-        button.querySelector('[data-submit-spinner]')?.toggleAttribute('hidden', !busy);
-    });
-
-    form.addEventListener('submit', () => setBusy(true));
-    // Coming back with the Back button can restore the page as it was left (busy): make it usable again.
-    window.addEventListener('pageshow', (event) => {
-        if (event.persisted) setBusy(false);
-    });
-});
+// Forms that ask first (data-confirm) and forms that are sent once (data-submit-once).
+wireForms(document);
 
 // Registration "Edit name": while closed, the name fields are disabled so they aren't sent
 // and the server keeps the name split it read from the COR. Without JS they're always sent,
@@ -117,19 +88,27 @@ if (corImport) {
     import('./cor-import.js').then(({ initCorImport }) => initCorImport(corImport));
 }
 
-// Admin > Accounts: the create form (role fields, preview, password tools) and the Danger zone's typed confirmation.
-const accountCreate = document.querySelector('[data-account-create]');
-const accountDelete = document.querySelector('[data-account-delete]');
+// Admin > Concerns and Accounts: what is pressed in the list opens beside it, without a reload.
+const desk = document.querySelector('[data-desk]');
+if (desk) {
+    import('./desk.js').then(({ initDesk }) => initDesk(desk));
+}
+
+// Admin > Accounts: the search as you type and the open account's tools; and the form that creates one.
 const accountsSearch = document.querySelector('[data-accounts-search]');
-const temporaryPassword = document.querySelector('form[data-password-tools]');
-if (accountCreate || accountDelete || accountsSearch || temporaryPassword) {
-    import('./accounts.js').then(({ initAccountCreate, initAccountDelete, initAccountsSearch, initPasswordTools }) => {
+const accountCreate = document.querySelector('[data-account-create]');
+if (accountsSearch || accountCreate) {
+    import('./accounts.js').then(({ initAccountCreate, initAccountsSearch, initOpenAccount }) => {
         if (accountCreate) initAccountCreate(accountCreate);
-        if (accountDelete) initAccountDelete(accountDelete);
-        if (accountsSearch) initAccountsSearch(accountsSearch);
-        if (temporaryPassword) initPasswordTools(temporaryPassword);
+        if (!accountsSearch) return;
+        initAccountsSearch(accountsSearch);
+        initOpenAccount(desk);
+        document.addEventListener('desk:shown', () => initOpenAccount(desk));
     });
 }
+
+// Admin > Accounts and Settings: when the server refused a form, the first field to put right has the focus.
+[...document.querySelectorAll(':is([data-desk], [data-admin-settings], .folk-form) [aria-invalid="true"]')].find((field) => field.offsetParent)?.focus();
 
 // Admin "End alert": picking "All clear" or "False alarm" swaps in its message, unless the admin already wrote one.
 document.querySelectorAll('form[data-resolve-form]').forEach((form) => {
@@ -142,7 +121,7 @@ document.querySelectorAll('form[data-resolve-form]').forEach((form) => {
     });
 });
 
-// Admin "Send emergency alert": the map to drop the incident pin on.
+// "Send emergency alert": the campus to put the pin on, and the wording of each kind.
 const alertPicker = document.querySelector('[data-alert-picker]');
 if (alertPicker) {
     import('./alert-picker.js').then(({ initAlertPicker }) => initAlertPicker(alertPicker));
@@ -226,6 +205,10 @@ const settingsTabs = document.querySelector('[data-settings-tabs]');
 if (settingsTabs) {
     import('./settings-tabs.js').then(({ initSettingsTabs }) => initSettingsTabs(settingsTabs));
 }
+const adminSettings = document.querySelector('[data-admin-settings]');
+if (adminSettings) {
+    import('./admin-settings.js').then(({ initAdminSettings }) => initAdminSettings(adminSettings));
+}
 // Portal Settings: the motion (panels, the ID card, the alert drawings), the password rules and the spoken sample.
 const settingsLive = document.querySelector('[data-settings-live]');
 if (settingsLive) {
@@ -258,13 +241,13 @@ if (pushSubscribersLive) {
     import('./push-subscribers-live.js').then(({ initPushSubscribersLive }) => initPushSubscribersLive(pushSubscribersLive));
 }
 
-// Admin "Edit on map": every 360° photo pin, the selected photo's north and the "Save all" (desktop only).
+// Admin > 360° photos > Edit on the map: the photos as dots, the open photo and its north (big screens only).
 const panoramaMapEditor = document.querySelector('[data-panorama-map-editor]');
 if (panoramaMapEditor) {
     import('./panorama-map-editor.js').then(({ initPanoramaMapEditor }) => initPanoramaMapEditor(panoramaMapEditor));
 }
 
-// Admin lists (buildings, rooms, the assistant usage table): search as you type and 10 rows per page, all in the page (table-search.js).
+// Admin lists (the assistant usage table): search as you type and a few rows per page, all in the page (table-search.js).
 const searchableLists = document.querySelectorAll('[data-table-search-root]');
 if (searchableLists.length) {
     import('./table-search.js').then(({ initTableSearch }) => searchableLists.forEach(initTableSearch));
@@ -282,13 +265,13 @@ if (panoramasUpload) {
     import('./panoramas-upload.js').then(({ initPanoramasUpload }) => initPanoramasUpload(panoramasUpload));
 }
 
-// Admin "360° photos" list: "Replace photo" on each row, and "Replace photos" (many at once, matched by file name).
+// Admin "360° photos" list: "Replace photo" under the open photo, and "Replace photos" (many at once, matched by file name).
 const panoramasReplace = document.querySelector('[data-replace-modal]');
 if (panoramasReplace) {
     import('./panoramas-replace.js').then(({ initPanoramasReplace }) => initPanoramasReplace(panoramasReplace));
 }
 
-// Admin "360° photos" list: the preview of a photo, with its link arrows, in a modal.
+// Admin "360° photos" list: the campus with a dot for every photo, and the photo that is pressed, to look around in.
 const panoramasList = document.querySelector('[data-panoramas-list]');
 if (panoramasList) {
     import('./panoramas-list.js').then(({ initPanoramasList }) => initPanoramasList(panoramasList));
@@ -298,6 +281,18 @@ if (panoramasList) {
 const signInRoad = document.querySelector('[data-sign-in-road]');
 if (signInRoad) {
     import('./overview.js').then(({ initOverview }) => initOverview(signInRoad, document.querySelector('[data-people-go]')));
+}
+
+// Admin > Map data: the campus with the parts that are pressed lit up, and the file that is brought back.
+const mapData = document.querySelector('[data-map-data]');
+if (mapData) {
+    import('./map-data-page.js').then(({ initMapDataPage }) => initMapDataPage(mapData));
+}
+
+// Admin > Buildings, Admin > Rooms and their edit pages: the campus with the names on it, beside the list or the form.
+const buildings = document.querySelector('[data-buildings]');
+if (buildings) {
+    import('./buildings-page.js').then(({ initBuildingsPage }) => initBuildingsPage(buildings));
 }
 
 // Sign in and registration: the student walking on the campus map in the background.
@@ -335,12 +330,12 @@ const alertKinds = document.querySelector('[data-alert-kinds]');
 if (alertKinds && matchMedia('(width >= 64rem) and (hover: hover)').matches) {
     import('./alert-kinds.js').then(({ initAlertKinds }) => initAlertKinds(alertKinds));
 }
-// Emergency alerts: where the active alert is, and how long ago it was sent.
+// Emergency alerts and an alert's report: where the alert is, and how long ago the active one was sent.
 const alertSent = document.querySelector('[data-alert-sent]');
-if (alertSent) {
+const alertMap = document.querySelector('[data-alert-map]');
+if (alertSent || alertMap) {
     import('./alert-map.js').then(({ initAlertMap, initSentTime }) => {
-        initSentTime(alertSent);
-        const alertMap = document.querySelector('[data-alert-map]');
+        if (alertSent) initSentTime(alertSent);
         if (alertMap) initAlertMap(alertMap);
     });
 }

@@ -137,7 +137,7 @@
                     <label for="activity-search" class="sr-only">Search by name, student ID or email</label>
                     <input id="activity-search" type="search" name="q" value="{{ $activityFilters['q'] }}" maxlength="100"
                         placeholder="Name, student ID or email"
-                        class="w-56 rounded-lg border border-border bg-bg-light px-3 py-2 text-sm placeholder:text-text-muted/80 focus:border-secondary focus:bg-white focus:ring-4 focus:ring-secondary/20 focus:outline-none max-sm:flex-1">
+                        class="w-56 rounded-lg border border-border bg-bg-light px-3 py-2 text-sm placeholder:text-text-muted focus:border-secondary focus:bg-white focus:ring-4 focus:ring-secondary/20 focus:outline-none max-sm:flex-1">
                     <button type="submit" class="btn btn-primary min-h-10 rounded-lg px-4">Filter</button>
                     @if ($activityFilters['active'])
                         <a href="{{ route('admin.dashboard') }}#user-activity"

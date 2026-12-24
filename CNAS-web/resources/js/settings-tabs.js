@@ -1,4 +1,4 @@
-// Admin Settings tabs. The server opens the tab named in ?tab= (Contact details by default) and every tab is a plain
+// The tabs of Settings (admin and portals). The server opens the tab named in ?tab= (Contact details by default) and every tab is a plain
 // link, so the page works without JavaScript. With it, a tab switches without a reload, the URL follows (?tab=) so a
 // reload stays on the same tab, and the arrow keys, Home and End move between tabs.
 //
@@ -41,7 +41,8 @@ export function unsavedChangesMessage(tabNames) {
 export function initSettingsTabs(tablist) {
     const tabs = [...tablist.querySelectorAll('[role="tab"]')];
     const panelOf = (tab) => document.getElementById(tab.getAttribute('aria-controls'));
-    const forms = tabs.flatMap((tab) => [...panelOf(tab).querySelectorAll('form')]);
+    // Read again each time: the emergency contacts are put in place anew when one is moved (admin-settings.js).
+    const allForms = () => tabs.flatMap((tab) => [...panelOf(tab).querySelectorAll('form')]);
     const isFormDirty = (form) => [...form.querySelectorAll(TRACKED_FIELDS)].some(isFieldDirty);
     const tabOf = (form) => tabs.find((tab) => panelOf(tab).contains(form));
     const tabName = (tab) => tab.querySelector('[data-tab-label]').textContent.trim();
@@ -76,7 +77,7 @@ export function initSettingsTabs(tablist) {
     });
 
     const showDirtyTabs = () => {
-        const dirty = new Set(forms.filter(isFormDirty).map(tabOf));
+        const dirty = new Set(allForms().filter(isFormDirty).map(tabOf));
         for (const tab of tabs) tab.querySelector('[data-tab-dirty]').hidden = !dirty.has(tab);
     };
     document.addEventListener('input', showDirtyTabs);
@@ -87,7 +88,8 @@ export function initSettingsTabs(tablist) {
     document.addEventListener(
         'submit',
         (event) => {
-            const others = forms.filter((form) => form !== event.target && isFormDirty(form));
+            if (event.target.hasAttribute('data-in-place')) return; // Sent without a reload: nothing is lost.
+            const others = allForms().filter((form) => form !== event.target && isFormDirty(form));
             if (!others.length) return;
             const names = [...new Set(others.map((form) => tabName(tabOf(form))))];
             if (!window.confirm(unsavedChangesMessage(names))) {
@@ -102,7 +104,7 @@ export function initSettingsTabs(tablist) {
         if (!event.defaultPrevented) leaving = true;
     });
     window.addEventListener('beforeunload', (event) => {
-        if (leaving || !forms.some(isFormDirty)) return;
+        if (leaving || !allForms().some(isFormDirty)) return;
         event.preventDefault();
         event.returnValue = '';
     });

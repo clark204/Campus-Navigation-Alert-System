@@ -27,6 +27,11 @@ describe('landing page campus', () => {
         }
     });
 
+    test('meters on campus turn back into the coordinates they came from (the walk on the admin map)', () => {
+        const [lng, lat] = campus.toLngLat(campus.toMeters([124.5, 8.54]));
+        assert.ok(Math.abs(lng - 124.5) < 1e-9 && Math.abs(lat - 8.54) < 1e-9);
+    });
+
     test('a room upstairs ends its route on its own floor', () => {
         assert.equal(campus.routeTo(room('NEE 201')).points.at(-1)[2], 2);
     });

@@ -103,7 +103,11 @@ export function applyUpdate(doc, html, lastHtml) {
 export function initLivePage(marker, doc = document) {
     const fixedUrl = marker.dataset.liveUrl;
     // The last HTML swapped in per region, so an unchanged region is left alone (and screen readers stay quiet).
-    const lastHtml = new Map([...doc.querySelectorAll('[data-live-region][id]')].map((region) => [region.id, region.innerHTML]));
+    const lastHtml = new Map();
+    const remember = () => doc.querySelectorAll('[data-live-region][id]').forEach((region) => lastHtml.set(region.id, region.innerHTML));
+    remember();
+    // Another message or account was opened in place (desk.js).
+    doc.addEventListener('desk:shown', remember);
 
     const poller = startLivePoll({
         // A live page asks its own address as it is now (the accounts search and paging change it in place).

@@ -3,6 +3,6 @@
 <div class="min-w-0">
     <h1 class="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">{{ $title }}</h1>
     @if ($lead ?? null)
-        <p class="mt-1 text-sm text-text-muted tabular-nums">{{ $lead }}</p>
+        <p class="mt-1 text-sm text-pretty text-text-muted tabular-nums">{{ $lead }}</p>
     @endif
 </div>

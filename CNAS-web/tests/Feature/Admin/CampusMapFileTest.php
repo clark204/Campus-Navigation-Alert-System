@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\UserRole;
 use App\Models\Building;
+use App\Models\Path;
 use App\Models\User;
 use Database\Seeders\CampusMapSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -84,6 +85,23 @@ class CampusMapFileTest extends TestCase
         [, $library] = $this->feature($map, 'b8');
         $this->assertSame('Polygon', $library['geometry']['type']);
         $this->assertSame('the Library', $library['properties']['landmark_name']);
+    }
+
+    public function test_the_page_shows_how_many_of_each_part_are_on_the_map(): void
+    {
+        // A corridor upstairs is not a walkway people see on the map.
+        Path::factory()->onFloor(2)->create();
+
+        $this->actingAs($this->admin())->get(route('admin.map.index'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'data-state="ready"',
+                'data-part="building"', '<b>13</b> buildings',
+                'data-part="room"', '<b>29</b> rooms',
+                'data-part="walkway"', '<b>11</b> walkways',
+                'data-part="gate"', '<b>3</b> gates',
+                'data-part="stair"', '<b>2</b> stairs',
+            ], false);
     }
 
     public function test_the_export_leaves_photos_out(): void
@@ -185,5 +203,46 @@ class CampusMapFileTest extends TestCase
         $this->actingAs($this->admin())
             ->post(route('admin.map.import'), ['file' => UploadedFile::fake()->create('campus.json', 10)])
             ->assertSessionHasErrors(['file' => 'The map must be a .geojson file.']);
+    }
+
+    public function test_a_file_with_the_same_map_says_nothing_changed(): void
+    {
+        $file = $this->upload($this->exported());
+
+        $this->followingRedirects()->post(route('admin.map.import'), ['file' => $file])
+            ->assertOk()
+            ->assertSeeInOrder(['data-state="done"', 'Nothing changed', 'The shapes, floors and positions are the same as on the map.', 'Import another file'], false)
+            ->assertDontSee('The map is updated')
+            ->assertDontSee('data-item', false);
+    }
+
+    public function test_a_file_with_parts_left_out_says_nothing_changed_and_lists_them(): void
+    {
+        $map = json_decode($this->exported(), true);
+        [$index] = $this->feature($map, 'r28');
+        array_splice($map['features'], $index, 1);
+
+        $this->followingRedirects()->post(route('admin.map.import'), ['file' => $this->upload(json_encode($map))])
+            ->assertOk()
+            ->assertSeeInOrder(['Nothing changed', 'The shapes, floors and positions are the same as on the map.', 'Not in the file', 'Still on the map. Nothing was deleted.', 'data-item="r28"'], false)
+            ->assertDontSee('data-changed', false);
+
+        $this->assertDatabaseHas('rooms', ['code' => 'r28']);
+    }
+
+    public function test_a_refused_file_shows_its_problem_by_the_field_and_changes_nothing(): void
+    {
+        $map = json_decode($this->exported(), true);
+        [$index] = $this->feature($map, 'b8');
+        $map['features'][$index]['properties']['floors'] = 9;
+        [$last] = $this->feature($map, 's1');
+        unset($map['features'][$last]['properties']['kind']);
+
+        $this->from(route('admin.map.index'))->followingRedirects()
+            ->post(route('admin.map.import'), ['file' => $this->upload(json_encode($map))])
+            ->assertOk()
+            ->assertSeeInOrder(['data-state="ready"', 'data-bad', 'aria-invalid="true"', 'autofocus', 'id="file-error"', 'needs a kind: building, path, room or stair.'], false);
+
+        $this->assertNotSame(9, Building::firstWhere('code', 'b8')->floors);
     }
 }

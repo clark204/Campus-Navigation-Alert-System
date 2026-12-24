@@ -1,113 +1,145 @@
-{{-- One alert's report, opened from History on Admin > Alerts (AlertController::show): what was sent, how people answered,
-     every help request with where the person was and who helped (a still map, resources/js/alerts/help-map.js), and
-     the activity. Safety answers and help locations are deleted 30 days after the alert ends ($pruned). --}}
+{{-- One alert's report, opened from the past alerts (AlertController::show): how it ended and who answered, what happened
+     minute by minute, the full wording, and the phone with what people saw. In an emergency with calls for help also
+     every request with where the person was and who helped (a still map, resources/js/alerts/help-map.js). Safety answers
+     and help locations are deleted 30 days after the alert ends ($pruned). Look: resources/css/alert-report.css. --}}
 @extends('layout.admin-layout')
+@use('App\Enums\AlertLogAction')
 @use('App\Enums\AlertResolution')
-
-@php
-    $campusTime = fn ($time) => $time?->timezone('Asia/Manila')->format('M j, Y, g:i A');
-    $lasted = $alert->lastedLabel();
-@endphp
+@use('App\Models\SafetyCheck')
 
 @php
     $breadcrumbs = [['label' => $alert->title]];
+    $campus = fn ($time, string $format) => $time->copy()->timezone('Asia/Manila')->format($format);
+    $sentDay = $campus($alert->sent_at, 'l, F j, Y');
+    $outcome = $alert->resolution?->label() ?? 'Ended';
+    // Sending and ending come from the alert itself; the log has what was done in between.
+    $between = $alert->logs->reject(fn ($log) => in_array($log->action, [AlertLogAction::Sent, AlertLogAction::Resolved], true));
+    $answers = $safety ? array_filter([
+        ['safe', $safety['safe'], 'safe'],
+        ['help', $safety['need_help'], 'needed help'],
+        ['none', $safety['not_answered'], 'did not answer'],
+    ], fn (array $answer) => $answer[1] > 0 || $answer[0] === 'safe') : [];
 @endphp
 
 @section('title', $alert->title.' · Alert report')
 @section('heading', 'Emergency alerts')
 
 @section('content.admin')
-    <div class="flex min-w-0 flex-col gap-7">
-        <div>
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-text-muted">
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $alert->type->icon() }}" /></svg>
-                    {{ $alert->type->label() }}
-                </span>
-                @include('admin.severity-badge', ['level' => $alert->severity])
-                @if ($alert->is_drill)
-                    <span class="rounded-md bg-hazard/25 px-2 py-0.5 text-xs font-bold tracking-wide text-stone-800">Drill</span>
-                @endif
-                @if ($alert->isActive())
-                    <a href="{{ route('admin.alerts.index') }}#active-alert" class="inline-flex items-center gap-1.5 rounded-full bg-alarm px-2.5 py-0.5 text-xs font-semibold text-white hover:bg-alarm-deep">
-                        <span class="size-1.5 rounded-full bg-white" aria-hidden="true"></span>Active now. Manage it
-                    </a>
-                @else
-                    <span @class([
-                        'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                        'bg-safe-tint text-safe' => $alert->resolution === AlertResolution::AllClear,
-                        'bg-bg-light text-text-primary' => $alert->resolution !== AlertResolution::AllClear,
-                    ])>{{ $alert->resolution?->label() ?? 'Ended' }}</span>
-                @endif
+    <div class="flex min-w-0 flex-col gap-6">
+        <div class="flex min-w-0 items-center gap-4">
+            <span class="alert-log-icon alert-report-sign" style="--level: {{ $alert->severity->color() }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $alert->type->icon() }}" /></svg></span>
+            <div class="min-w-0">
+                <h1 class="text-2xl font-semibold tracking-tight text-primary wrap-anywhere sm:text-3xl">{{ $alert->title }}</h1>
+                <p class="mt-1 text-sm text-text-muted wrap-anywhere">
+                    {{ $alert->type->label() }} {{ $alert->is_drill ? 'drill' : 'alert' }}, {{ mb_strtolower($alert->severity->label()) }} level.
+                    {{ $alert->locationLabel() }}@if ($alert->danger_radius_m), {{ $alert->danger_radius_m }} m danger zone @endif
+                </p>
             </div>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-primary wrap-anywhere sm:text-3xl">{{ $alert->title }}</h1>
-            <p class="mt-1 text-sm text-text-muted wrap-anywhere">{{ $alert->locationLabel() }}@if ($alert->danger_radius_m), {{ $alert->danger_radius_m }} m danger zone @endif</p>
         </div>
 
-        <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border text-sm lg:grid-cols-4">
-            <div class="bg-surface p-4">
-                <dt class="text-xs text-text-muted">Sent</dt>
-                <dd class="mt-1 font-semibold">{{ $campusTime($alert->sent_at) }}</dd>
-                <dd class="text-xs text-text-muted wrap-anywhere">by {{ $alert->creator?->full_name ?? 'a deleted account' }}</dd>
-            </div>
-            <div class="bg-surface p-4">
-                <dt class="text-xs text-text-muted">Ended</dt>
-                @if ($alert->resolved_at)
-                    <dd class="mt-1 font-semibold">{{ $campusTime($alert->resolved_at) }}</dd>
-                    <dd class="text-xs text-text-muted wrap-anywhere">by {{ $alert->resolver?->full_name ?? 'a deleted account' }}</dd>
-                @else
-                    <dd class="mt-1 font-semibold text-alarm">Still active</dd>
-                @endif
-            </div>
-            <div class="bg-surface p-4">
-                <dt class="text-xs text-text-muted">Lasted</dt>
-                <dd class="mt-1 font-semibold tabular-nums">{{ $lasted ?? 'Ongoing' }}</dd>
-            </div>
-            <div class="bg-surface p-4">
-                <dt class="text-xs text-text-muted">Answers</dt>
-                @if ($safety)
-                    <dd class="mt-1 font-semibold tabular-nums"><span class="text-safe">{{ $safety['safe'] }} safe</span>@if ($safety['need_help'] > 0), <span class="text-alarm">{{ $safety['need_help'] }} needed help</span>@endif</dd>
-                    <dd class="text-xs text-text-muted tabular-nums">{{ $safety['not_answered'] }} did not answer</dd>
-                @elseif ($pruned)
-                    <dd class="mt-1 text-xs leading-relaxed text-text-muted">Deleted. Answers are kept for {{ \App\Models\SafetyCheck::RETENTION_DAYS }} days after an alert ends.</dd>
-                @else
-                    <dd class="mt-1 text-xs leading-relaxed text-text-muted">Not asked. Only emergencies ask “I’m safe”.</dd>
-                @endif
-            </div>
-        </dl>
+        <div class="alert-report">
+            <div class="alert-report-text">
+                <dl class="alert-facts">
+                    <div>
+                        <dt>Outcome</dt>
+                        @if ($alert->isActive())
+                            <dd @class(['text-alarm' => $alert->isEmergency()])>Active now</dd>
+                            <dd><a href="{{ route('admin.alerts.index') }}#active-alert" class="font-semibold text-primary underline underline-offset-2">Manage it</a></dd>
+                        @else
+                            <dd @class(['text-safe' => $alert->resolution === AlertResolution::AllClear])>{{ $outcome }}</dd>
+                        @endif
+                    </div>
+                    <div>
+                        <dt>Lasted</dt>
+                        <dd>{{ $alert->lastedLabel() ?? 'Still going' }}</dd>
+                    </div>
+                    <div class="alert-answers">
+                        <dt>Answers</dt>
+                        @if ($safety)
+                            @if ($safety['total'] > 0)
+                                <dd class="alert-bar" aria-hidden="true">
+                                    @foreach ($answers as [$key, $count])
+                                        @if ($count > 0) <span data-answer="{{ $key }}" style="flex-grow: {{ $count }}"></span> @endif
+                                    @endforeach
+                                </dd>
+                            @endif
+                            <dd class="alert-bar-words">
+                                @foreach ($answers as [$key, $count, $words])
+                                    <span data-answer="{{ $key }}">{{ number_format($count) }} {{ $words }}</span>
+                                @endforeach
+                            </dd>
+                            @if ($helpRequests->isEmpty()) <dd>No one asked for help.</dd> @endif
+                        @elseif ($pruned && $alert->isEmergency())
+                            <dd>Deleted. Answers are kept for {{ SafetyCheck::RETENTION_DAYS }} days after an alert ends.</dd>
+                        @else
+                            <dd>Not asked. Only an emergency asks “I’m safe”.</dd>
+                        @endif
+                    </div>
+                </dl>
 
-        <div class="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)]">
-            <section aria-labelledby="wording-heading" class="min-w-0 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-                <h2 id="wording-heading" class="text-lg font-semibold text-primary">What people saw</h2>
-                <div class="mt-4 space-y-4 text-sm leading-relaxed">
-                    @if (filled($alert->whatToDo()))
-                        <div><h3 class="mb-1 font-semibold">What to do now</h3><p class="font-semibold whitespace-pre-line wrap-anywhere">{{ $alert->whatToDo() }}</p></div>
-                    @endif
-                    <div><h3 class="mb-1 font-semibold">What is happening</h3><p class="whitespace-pre-line wrap-anywhere">{{ $alert->message }}</p></div>
-                    @if (filled($alert->instructions))
-                        <div><h3 class="mb-1 font-semibold">More instructions</h3><p class="whitespace-pre-line wrap-anywhere">{{ $alert->instructions }}</p></div>
-                    @endif
-                    @if ($alert->resolved_message)
-                        <div class="rounded-xl bg-bg-light p-3"><h3 class="mb-1 font-semibold">{{ $alert->resolution?->label() ?? 'All clear' }} message</h3><p class="whitespace-pre-line wrap-anywhere">{{ $alert->resolved_message }}</p></div>
-                    @endif
+                <div class="alert-report-parts">
+                    <section aria-labelledby="story-heading">
+                        <h2 id="story-heading">What happened</h2>
+                        <p class="text-sm text-text-muted">{{ $sentDay }}</p>
+                        <ol class="alert-story">
+                            <li>
+                                <time datetime="{{ $alert->sent_at->toIso8601String() }}">{{ $campus($alert->sent_at, 'g:i A') }}</time>
+                                <div><p>Sent to everyone</p><p>by {{ $alert->creator?->full_name ?? 'a deleted account' }}</p></div>
+                            </li>
+                            @foreach ($between as $log)
+                                <li>
+                                    <time datetime="{{ $log->created_at->toIso8601String() }}">{{ $campus($log->created_at, 'g:i A') }}</time>
+                                    <div><p>{{ $log->action->describe($log->detail) }}</p><p>by {{ $log->user?->full_name ?? 'a deleted account' }}</p></div>
+                                </li>
+                            @endforeach
+                            @if ($alert->resolved_at)
+                                <li data-end="{{ $alert->resolution?->value }}">
+                                    <time datetime="{{ $alert->resolved_at->toIso8601String() }}">{{ $campus($alert->resolved_at, 'g:i A') }}@if ($campus($alert->resolved_at, 'l, F j, Y') !== $sentDay) <span>{{ $campus($alert->resolved_at, 'M j') }}</span> @endif</time>
+                                    <div>
+                                        <p>Ended: {{ $outcome }}</p>
+                                        <p>by {{ $alert->resolver?->full_name ?? 'a deleted account' }}</p>
+                                        @if ($alert->resolved_message) <blockquote>{{ $alert->resolved_message }}</blockquote> @endif
+                                    </div>
+                                </li>
+                            @endif
+                        </ol>
+                    </section>
+
+                    <section aria-labelledby="wording-heading">
+                        <h2 id="wording-heading">Full wording</h2>
+                        <div class="alert-report-words">
+                            @if (filled($alert->whatToDo()))
+                                <h3>What to do now</h3><p>{{ $alert->whatToDo() }}</p>
+                            @endif
+                            <h3>What is happening</h3><p>{{ $alert->message }}</p>
+                            @if (filled($alert->instructions))
+                                <h3>More instructions</h3><p>{{ $alert->instructions }}</p>
+                            @endif
+                        </div>
+                    </section>
+
                 </div>
-            </section>
 
-            <section aria-labelledby="activity-heading" class="min-w-0 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-                <h2 id="activity-heading" class="text-lg font-semibold text-primary">Activity</h2>
-                <ol class="mt-4 space-y-3 border-l-2 border-border pl-4 text-sm">
-                    @foreach ($alert->logs as $log)
-                        <li class="relative">
-                            <span class="absolute top-1.5 -left-[1.4rem] size-2.5 rounded-full border-2 border-surface bg-primary/60" aria-hidden="true"></span>
-                            <p class="font-medium wrap-anywhere">{{ $log->action->describe($log->detail) }}</p>
-                            <p class="text-xs text-text-muted wrap-anywhere">{{ $campusTime($log->created_at) }}, {{ $log->user?->full_name ?? 'a deleted account' }}</p>
-                        </li>
-                    @endforeach
-                </ol>
-            </section>
+                {{-- The calls for help have their own map, with the place on it. --}}
+                @if ($alert->hasLocation() && $helpRequests->isEmpty())
+                    <section aria-labelledby="place-heading" class="alert-report-place">
+                        <h2 id="place-heading">{{ $alert->isActive() ? 'Where it is' : 'Where it was' }}</h2>
+                        <div class="alert-map" data-alert-map data-map-url="{{ route('api.map') }}" role="region" aria-label="Where the alert is on the campus map"
+                            data-buildings="{{ json_encode($alert->building_codes ?? []) }}"
+                            @if ($alert->hasPin()) data-lng="{{ $alert->longitude }}" data-lat="{{ $alert->latitude }}" data-radius="{{ $alert->danger_radius_m }}" @endif></div>
+                    </section>
+                @endif
+            </div>
+
+            <div class="alert-report-phone">
+                @include('admin.alert-phone-preview', [
+                    'type' => $alert->type, 'severity' => $alert->severity, 'drill' => $alert->is_drill, 'location' => $alert->locationLabel(),
+                    'title' => $alert->title, 'whatToDo' => $alert->whatToDo(), 'caption' => $alert->isActive() ? 'What people see' : 'What people saw',
+                ])
+            </div>
         </div>
 
-        @if ($safety)
+        @if ($helpRequests->isNotEmpty())
             @include('admin.alert-help-workspace', ['alert' => $alert, 'helpRequests' => $helpRequests, 'live' => false])
         @endif
     </div>

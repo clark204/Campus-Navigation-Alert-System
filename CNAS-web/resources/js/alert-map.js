@@ -1,8 +1,5 @@
-// Emergency alerts in the portal (portal/alerts-page): where the active alert is on a small map of the campus, and how long
-// ago it was sent. The page says both in words too.
-import { TILT, drawMap, lay, shape } from './campus-walk/draw.js';
-import { campusFrom } from './landing/campus-data.js';
-import { loadMapData } from './map-data.js';
+// Emergency alerts (portal/alerts-page, admin/alerts-page) and an alert's report: where the alert is on the campus map, and
+// how long ago it was sent. The page says both in words too.
 
 /** "just now", "4 minutes ago", "2 hours ago". */
 export function agoText(seconds) {
@@ -17,26 +14,17 @@ export function initSentTime(time) {
     setInterval(() => { time.textContent = agoText((Date.now() - sent) / 1000); }, 30_000);
 }
 
-export function initAlertMap(root) {
+export async function initAlertMap(root) {
     const { mapUrl, buildings, lng, lat, radius } = root.dataset;
-    loadMapData(mapUrl)
-        .then((data) => {
-            const campus = campusFrom(data);
-            const svg = root.querySelector('svg');
-            const { box } = drawMap(svg, campus);
-            root.style.setProperty('--ratio', box.w / box.h);
-            const hit = JSON.parse(buildings);
-            for (const roof of svg.querySelectorAll('.walk-roof')) roof.toggleAttribute('data-hit', hit.includes(roof.dataset.building));
-            if (lng) {
-                const [cx, cy] = lay(campus.toMeters([Number(lng), Number(lat)]));
-                // A circle on the ground, seen from the drawing's angle.
-                const zone = { cx, cy, rx: Number(radius), ry: Number(radius) * TILT };
-                svg.append(shape('ellipse', { class: 'alert-zone', ...zone }), shape('ellipse', { class: 'alert-ring', ...zone }), shape('circle', { class: 'alert-spot', cx, cy, r: 3 }));
-            }
-            root.classList.add('on');
-        })
-        .catch((error) => {
-            console.error('Campus map failed to load', error);
-            root.hidden = true;
-        });
+    try {
+        // Loaded only when there is a place to show: an alert for the whole campus has no map.
+        const { addAlertLayers, alertPin, createCampusMap } = await import('./campus-map.js');
+        const { map } = await createCampusMap(root, mapUrl);
+        const pin = lng ? [Number(lng), Number(lat)] : null;
+        addAlertLayers(map)({ affected: JSON.parse(buildings), pin, radius: Number(radius) });
+        if (pin) alertPin().setLngLat(pin).addTo(map);
+    } catch (error) {
+        console.error('Campus map failed to load', error);
+        root.hidden = true;
+    }
 }

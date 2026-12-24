@@ -53,6 +53,22 @@ class ConcernInbox
     }
 
     /**
+     * The page of its folder a concern is on, so the list beside an open conversation shows it.
+     */
+    public function pageOf(Concern $concern): int
+    {
+        $column = $concern->isResolved() ? 'resolved_at' : 'created_at';
+        $before = Concern::query()
+            ->when($concern->isResolved(), fn (Builder $query) => $query->resolved(), fn (Builder $query) => $query->open())
+            ->where(fn (Builder $query) => $query
+                ->where($column, '>', $concern->{$column})
+                ->orWhere(fn (Builder $same) => $same->where($column, $concern->{$column})->where('id', '>', $concern->id)))
+            ->count();
+
+        return intdiv($before, self::PER_PAGE) + 1;
+    }
+
+    /**
      * Concerns this admin hasn't opened yet (an unread "New message" notification).
      *
      * @return list<int>

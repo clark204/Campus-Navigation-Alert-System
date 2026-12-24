@@ -1,7 +1,7 @@
 // The campus drawn in an <svg>, seen from the gates and from above (colours: .walk-* in campus-walk.css). Shared by the moving
-// background of sign in (index.js) and the maps of Saved places (places-map.js) and the active alert (alert-map.js).
+// background of sign in and registration (index.js).
 const ROTATION = (130 * Math.PI) / 180; // the campus lies wide, with the gates in front
-export const TILT = 0.72;
+const TILT = 0.72;
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** One element of the drawing. */

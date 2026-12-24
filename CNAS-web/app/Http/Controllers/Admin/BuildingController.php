@@ -6,7 +6,7 @@ use App\Enums\BuildingType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateBuildingRequest;
 use App\Models\Building;
-use App\Services\CampusMap;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -16,29 +16,26 @@ use Illuminate\View\View;
  */
 class BuildingController extends Controller
 {
-    /** Buildings per page on the list. */
-    public const PAGE_SIZE = 10;
-
     public function index(): View
     {
-        $buildings = Building::query()
-            ->where('type', '!=', BuildingType::Campus)
-            ->get()
-            ->sortBy(fn (Building $building) => CampusMap::codeNumber($building->code))
-            ->values();
-
-        // Every row is in the page: the list searches and pages it in the browser (table-search.js).
-        return view('admin.buildings-page', [
-            'buildings' => $buildings,
-            'total' => $buildings->count(),
-        ]);
+        return view('admin.buildings-page', ['buildings' => $this->places()]);
     }
 
     public function edit(Building $building): View
     {
         abort_if($building->type === BuildingType::Campus, 404);
 
-        return view('admin.building-edit-page', ['building' => $building]);
+        $places = $this->places();
+
+        return view('admin.building-edit-page', [
+            'building' => $building->loadCount('rooms'),
+            'next' => $places->get($places->search(fn (Building $place): bool => $place->is($building)) + 1),
+            // Directions never say the name of an evacuation area.
+            'others' => $places->reject(fn (Building $place): bool => $place->is($building))->map(fn (Building $place): array => [
+                'name' => $place->name,
+                'spoken' => $place->type === BuildingType::Evacuation ? null : $place->landmark_name,
+            ])->values()->toBase(),
+        ]);
     }
 
     public function update(UpdateBuildingRequest $request, Building $building): RedirectResponse
@@ -47,6 +44,30 @@ class BuildingController extends Controller
 
         $building->update($request->validated());
 
-        return to_route('admin.buildings.index')->with('status', "{$building->name} was saved.");
+        // "Save and edit next" goes on to the next place; "Save" goes back to this one in the list, which shows it on the map.
+        $next = Building::query()->where('type', '!=', BuildingType::Campus)->firstWhere('code', $request->query('next'));
+        $to = $next ? to_route('admin.buildings.edit', $next) : to_route('admin.buildings.index')->withFragment("place-{$building->code}");
+
+        return $to->with('status', "{$building->name} was saved.");
+    }
+
+    /**
+     * Every place in the order of the list: buildings first, and in them the names people know ("Library Building")
+     * before the numbered ones ("Building 01").
+     *
+     * @return Collection<int, Building>
+     */
+    private function places(): Collection
+    {
+        $onTheGround = fn (Building $building): int => (int) ($building->type !== BuildingType::Building);
+        $numbered = fn (Building $building): int => (int) preg_match('/^Building \d+$/i', $building->name);
+
+        return Building::query()
+            ->where('type', '!=', BuildingType::Campus)
+            ->get()
+            ->sort(fn (Building $a, Building $b): int => $onTheGround($a) <=> $onTheGround($b)
+                ?: $numbered($a) <=> $numbered($b)
+                ?: strnatcasecmp($a->name, $b->name))
+            ->values();
     }
 }

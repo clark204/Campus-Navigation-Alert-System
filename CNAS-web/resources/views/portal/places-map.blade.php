@@ -1,9 +1,7 @@
-{{-- The campus with a pin for each place of the list beside it, and the walk to the one that is shown (js/places-map.js,
+{{-- The campus map with a dot for each place of the list beside it, and the walk to the one that is shown (js/places-map.js,
      css/places.css). For a .places with data-places around it and the list (Saved places, and the staff's Home). --}}
 <section class="places-map" aria-label="The place on the campus map" data-places-map>
-    <div class="places-campus" data-places-campus aria-hidden="true">
-        <svg class="walk-map"></svg>
-    </div>
+    <div class="places-campus" data-places-campus></div>
     <div class="places-about">
         <div class="min-w-0">
             <p class="font-semibold wrap-anywhere" data-places-name></p>

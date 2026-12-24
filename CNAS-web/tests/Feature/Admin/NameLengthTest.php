@@ -87,7 +87,7 @@ class NameLengthTest extends TestCase
 
         $this->actingAs($this->admin())->get(route('admin.panoramas.index'))
             ->assertOk()
-            ->assertSee('<p class="max-w-64 truncate font-semibold" title="'.e($long).'">', false);
+            ->assertSee('<b title="'.e($long).'">', false);
 
         $this->actingAs($this->admin())
             ->put(route('admin.panoramas.update', $photo), $this->photoFields($photo, 'Main walkway beside the library'))
@@ -103,7 +103,7 @@ class NameLengthTest extends TestCase
             ->put(route('admin.buildings.update', $library), ['name' => str_repeat('a', 61), 'landmark_name' => str_repeat('b', 41)])
             ->assertSessionHasErrors([
                 'name' => 'Keep the name to 60 characters or fewer.',
-                'landmark_name' => 'Keep the landmark name to 40 characters or fewer.',
+                'landmark_name' => 'Keep the name in directions to 40 characters or fewer.',
             ]);
 
         $this->actingAs($this->admin())

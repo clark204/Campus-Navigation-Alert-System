@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { passwordRules, springStep } from '../../resources/js/settings-live.js';
+import { passwordRules } from '../../resources/js/password-rules.js';
+import { springStep } from '../../resources/js/settings-live.js';
 
 describe('portal settings: the password rules', () => {
     it('ticks each rule on its own', () => {

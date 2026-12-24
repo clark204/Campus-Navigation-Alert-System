@@ -26,7 +26,8 @@ export function fillPhone(phone, { severity, type, typeLabel, isDrill = false, t
 
 export function initAlertWording(form) {
     const root = form.querySelector('[data-alert-wording]');
-    const preview = root?.querySelector('[data-phone-preview]');
+    const preview = form.querySelector('[data-phone-preview]');
+    const sendLabel = form.querySelector('[data-send-label]');
     if (!root || !preview) return;
 
     const title = form.elements.namedItem('title');
@@ -63,6 +64,8 @@ export function initAlertWording(form) {
             whatToDo: whatToDo.value.trim() || (level === 'emergency' ? 'Say what to do now' : ''),
             location: form.querySelector('[data-picker-location]')?.textContent.trim() ?? null,
         });
+
+        if (sendLabel) sendLabel.textContent = isDrill ? 'Send drill' : 'Send alert';
 
         // Required for an emergency only, like UpdateAlertRequest::wordingRules().
         whatToDo.required = level === 'emergency';

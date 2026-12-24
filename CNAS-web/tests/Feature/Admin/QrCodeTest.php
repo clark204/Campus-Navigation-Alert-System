@@ -62,10 +62,10 @@ class QrCodeTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.rooms.index'))
             ->assertOk()
-            ->assertSeeInOrder([route('admin.rooms.qr', $this->room('r1')), 'QR code', route('admin.rooms.edit', $this->room('r1'))], false);
+            ->assertSeeInOrder([route('admin.rooms.qr', $this->room('r1')), 'QR<span> code</span>', route('admin.rooms.edit', $this->room('r1'))], false);
         $this->actingAs($admin)->get(route('admin.buildings.index'))
             ->assertOk()
-            ->assertSeeInOrder([route('admin.buildings.qr', $this->library), 'QR code', route('admin.buildings.edit', $this->library)], false);
+            ->assertSeeInOrder([route('admin.buildings.qr', $this->library), 'QR<span> code</span>', route('admin.buildings.edit', $this->library)], false);
     }
 
     public function test_a_room_card_has_its_code_name_floor_and_navigate_link(): void

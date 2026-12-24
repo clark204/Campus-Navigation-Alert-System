@@ -1,0 +1,304 @@
+/* Buildings, Rooms and their edit pages (admin/buildings-page, admin/rooms-page, js/buildings-page.js): the same sheet as Map
+   data. The campus stays where it is, only what is beside it changes from page to page. data-on: the place that is
+   pressed, data-over: the one under the mouse, data-off: a sign that waits for room. */
+.bldg-fit { container: bldg-fit / inline-size; }
+.bldg {
+    --line: #565D64;
+    --lit: #F9E6B8;
+    --top: 4rem; /* the top bar */
+    --map: clamp(13rem, 36svh, 20rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+    background: var(--color-surface);
+    @container bldg-fit (width >= 54rem) {
+        overflow: clip;
+        height: max(35rem, 100svh - 13.25rem);
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(23rem, 34%, 31rem);
+    }
+}
+.bldg-campus {
+    /* Over the list the map stays under the top bar while the list goes by, so a press always shows. */
+    position: sticky;
+    top: var(--top);
+    display: flex;
+    min-width: 0;
+    @container bldg-fit (width < 54rem) {
+        z-index: 10;
+        height: var(--map);
+        overflow: clip;
+        border-bottom: 1px solid var(--color-border);
+        border-radius: 1rem 1rem 0 0;
+        scroll-margin-top: calc(var(--top) + 0.5rem);
+        /* On a phone on its side, and when the page is zoomed in, it would leave no room for the list. */
+        @media (height < 30rem) { position: relative; }
+        /* While someone types there, the keyboard takes the room of the map. */
+        .bldg:has(.bldg-search input:focus) & { position: relative; }
+    }
+}
+.bldg-map { flex: 1; min-width: 0; background: #d5e8c3; &[data-signed] .campus-map-name { display: none; } }
+
+/* On the map: that it is loading, then how many names wait for room, or that it can't load. */
+.bldg-note {
+    position: absolute;
+    top: 0.625rem;
+    left: 0.625rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 0.5rem;
+    background: rgb(255 255 255 / 0.94);
+    color: var(--color-text-primary);
+    font-size: 0.8125rem;
+    pointer-events: none;
+    &:empty { display: none; }
+    [data-failed] > & { position: static; padding: 0.875rem 1.125rem; background: none; font-size: 0.875rem; }
+}
+.bldg-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    container: bldg-panel / inline-size;
+    @container bldg-fit (width >= 54rem) { border-left: 1px solid var(--color-border); }
+}
+
+/* The map can't load, or there is no script to draw it: a sheet as wide as the words. */
+.bldg:has(> [data-failed]) {
+    grid-template: auto / minmax(0, 1fr);
+    height: auto;
+    max-width: 40rem;
+    .bldg-campus { position: static; height: auto; background: var(--color-bg-light); border-bottom: 1px solid var(--color-border); border-radius: 1rem 1rem 0 0; }
+    .bldg-map { display: none; }
+    .bldg-panel { border-left: 0; }
+    .bldg-row { scroll-margin-block: 6rem 1rem; }
+}
+@media (scripting: none) {
+    .bldg { grid-template: auto / minmax(0, 1fr); height: auto; max-width: 40rem; }
+    .bldg-panel { border-left: 0; }
+    .bldg .bldg-row { scroll-margin-block: 6rem 1rem; }
+    .bldg .bldg-campus, .bldg .bldg-search { display: none; }
+}
+
+/* The names on the campus. */
+.bldg-sign {
+    padding: 0.125rem 0.4375rem;
+    border-radius: 0.375rem;
+    background: rgb(255 255 255 / 0.94);
+    color: var(--color-primary);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgb(30 5 10 / 0.35);
+    pointer-events: none;
+    &[data-off] { visibility: hidden; }
+    &[data-over] { background: #F9E6B8; }
+    b { display: block; max-width: 11rem; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+    small { display: none; }
+
+    /* The pressed one: what students hear there. */
+    &[data-on] {
+        z-index: 3;
+        max-width: 17rem;
+        padding: 0.625rem 0.875rem 0.6875rem;
+        border-radius: 0.75rem;
+        background: var(--color-primary);
+        color: #fff;
+        font-size: 0.9375rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        box-shadow: 0 6px 20px rgb(30 5 10 / 0.35);
+        &::after { content: ''; position: absolute; top: 100%; left: calc(50% - 0.5rem); border: 0.5rem solid transparent; border-top-color: var(--color-primary); border-bottom: 0; }
+        b { max-width: none; }
+        small { display: block; margin-top: 0.125rem; color: #F3E3C0; font-size: 0.8125rem; line-height: 1.125rem; }
+    }
+}
+
+.bldg-search {
+    position: relative;
+    display: block;
+    padding: 1rem 1rem 0.75rem;
+    svg { position: absolute; top: 1.8125rem; left: 1.875rem; width: 1.125rem; height: 1.125rem; fill: none; stroke: var(--line); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+    input {
+        width: 100%;
+        height: 2.75rem;
+        padding: 0 0.875rem 0 2.625rem;
+        border: 1px solid var(--color-border);
+        border-radius: 0.625rem;
+        background: var(--color-bg-light);
+        font-size: 1rem; /* smaller makes iPhones zoom in */
+        scroll-margin-top: calc(var(--top) + 1rem);
+        @container bldg-fit (width >= 54rem) { font-size: 0.875rem; }
+        &::placeholder { color: var(--line); }
+        &:focus-visible { outline-offset: 0; }
+    }
+}
+.bldg-list {
+    flex: 1;
+    min-height: 0;
+    padding: 0 0.5rem 0.75rem;
+    @container bldg-fit (width >= 54rem) { overflow-y: auto; scrollbar-width: thin; > [data-group] { scroll-margin-top: 0; } }
+    > [data-group] { scroll-margin-top: calc(var(--top) + var(--map)); }
+
+    h3 {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.75rem 0.75rem 0.375rem;
+        color: var(--line);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        span { font-weight: 400; font-variant-numeric: tabular-nums; }
+    }
+}
+.bldg-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.75rem;
+    padding: 0.375rem 0.625rem 0.375rem 0.5rem;
+    border-radius: 0.75rem;
+    scroll-margin-block: calc(var(--top) + var(--map) + 0.75rem) 1rem;
+    transition: background-color 0.15s;
+    @container bldg-fit (width < 54rem) { @media (height < 30rem) { scroll-margin-block: calc(var(--top) + 0.75rem) 1rem; } }
+    @container bldg-fit (width >= 54rem) { scroll-margin-block: 3rem; }
+    &:hover:not(:has(:disabled)), &[data-over] { background: var(--color-bg-light); }
+    &[data-on] { background: var(--lit); }
+    &[data-on] .bldg-says { color: #5c4a1c; }
+}
+/* The name is the button; it lies under the two others over the whole row. */
+.bldg-name {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    &::after { content: ''; position: absolute; inset: 0; border-radius: 0.75rem; }
+    &:focus-visible { outline: none; &::after { outline: 2px solid var(--color-secondary); outline-offset: -2px; } }
+    /* Names of today fit; only one from before the limit can be longer than three lines. */
+    b { display: -webkit-box; overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+}
+.bldg-says {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.625rem;
+    color: var(--line);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    > span { min-width: 0; overflow-wrap: anywhere; }
+    svg { display: inline-block; width: 0.9375rem; height: 0.9375rem; margin-right: 0.25rem; vertical-align: -0.1875rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+}
+.bldg-block { display: block; flex: none; width: 2.5rem; height: 2.5rem; svg { width: 100%; height: 100%; } }
+.bldg-act {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-width: 2.5rem;
+    height: 2.5rem;
+    padding: 0 0.6875rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: border-color 0.15s, background-color 0.15s;
+    &:hover { border-color: var(--color-secondary); background: #FDF5E0; }
+    &:focus-visible { outline-offset: 1px; }
+    svg { width: 1.0625rem; height: 1.0625rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    & + & { margin-left: -0.25rem; }
+    /* Little room: only "QR". */
+    @container bldg-panel (width < 28rem) { svg, span > span { display: none; } }
+    @media (pointer: coarse) { min-width: 2.75rem; height: 2.75rem; }
+}
+.bldg-none {
+    padding: 2.5rem 1.5rem;
+    color: var(--line);
+    font-size: 0.875rem;
+    text-align: center;
+    button { min-height: 2.5rem; color: var(--color-primary); font-weight: 600; text-decoration: underline; text-decoration-color: var(--color-secondary); text-underline-offset: 3px; @media (pointer: coarse) { min-height: 2.75rem; } }
+}
+
+/* Editing: the same panel, and the sign on the map follows what is typed. */
+.bldg-edit {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-height: 0;
+    padding: 1rem 1.25rem 1.25rem;
+    @container bldg-fit (width >= 54rem) { overflow-y: auto; gap: 1.25rem; padding: 1.125rem 1.75rem 1.125rem; }
+}
+.bldg-back {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    margin: -0.5rem 0 -1rem -0.5rem;
+    padding: 0 0.625rem 0 0.25rem;
+    border-radius: 0.625rem;
+    color: var(--color-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    &:hover { background: var(--color-bg-light); }
+    &:focus-visible { outline-offset: 0; }
+    svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+}
+.bldg-edit-head {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    .bldg-block { width: 3.25rem; height: 3.25rem; }
+    > div { min-width: 0; }
+    h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+    p { color: var(--line); font-size: 0.875rem; }
+}
+.bldg-field {
+    > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; }
+    label { font-size: 0.875rem; font-weight: 600; }
+    input { scroll-margin-top: calc(var(--top) + var(--map) + 3rem); @container bldg-fit (width < 54rem) { font-size: 1rem; } }
+}
+.bldg-hint { margin-top: 0.5rem; color: var(--line); font-size: 0.8125rem; text-wrap: pretty; }
+/* Another place has this name too. */
+.bldg-clash {
+    &:not(:empty) { margin-top: 0.5rem; padding: 0.625rem 0.875rem; border-radius: 0.625rem; background: #FFE9A8; color: #4A3700; font-size: 0.8125rem; text-wrap: pretty; }
+}
+.bldg-heard {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 3.75rem;
+    padding: 0.625rem 0.625rem 0.625rem 1rem;
+    border-radius: 0.75rem;
+    background: #FDF5E0;
+    font-size: 0.875rem;
+    .bldg-field & { margin-top: 0.75rem; }
+    p { min-width: 0; overflow-wrap: anywhere; }
+    mark { background: none; color: var(--color-primary); font-weight: 600; }
+    button {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 0.375rem;
+        min-height: 2.5rem;
+        @media (pointer: coarse) { min-height: 2.75rem; }
+        padding: 0 0.75rem;
+        border-radius: 0.625rem;
+        color: var(--color-primary);
+        font-weight: 600;
+        &:hover { background: var(--lit); }
+        &:focus-visible { outline-offset: 0; }
+    }
+    svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+}
+.bldg-edit-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    .btn-primary { flex: 1; }
+    [formaction] { flex-basis: 100%; min-width: 0; > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+}

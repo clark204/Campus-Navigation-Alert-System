@@ -1,633 +1,521 @@
-// The admin "Edit on map" page: every 360° photo pin on the campus map for the floor in view. Click a pin to select its
-// photo; the side panel shows the photo's viewer (while "Line it up" is on, with an overlay of the walkways, their
-// links and the nearest gate), its name, floor, north and "Show to users". Drag a pin to move it (the links redraw as it moves).
-// Nothing is saved until "Save all" (or the selected photo's "Save"), which is one request. Desktop only.
+// Admin > 360° photos > Edit on the map (admin/panoramas-map-page, css/panorama-editor.css): every photo as a dot on the
+// campus, and beside it the open photo. A press on a dot opens its photo; only the gold dot, the open one, can be dragged.
+// North is set in steps, with a far place or with the walkways drawn on the ground. Nothing is saved until "Save", which
+// sends every change in one request; the bar lists the changed photos, each with its own way back.
 //
-// The state (saved photos, edits, selection) is in panorama-drafts.js; the overlay's maths is in panorama-overlay.js.
-import maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+// The state (saved photos, edits, which one is open) is in panorama-drafts.js; the maths of the drawn walkways is in
+// panorama-overlay.js. Without the map the photos can still be named, shown and hidden.
 import { loadMapData } from './map-data.js';
-import { COLORS } from './map-style.js';
+import { namedBuildings } from './navigation/ahead.js';
 import { buildGraph } from './navigation/graph.js';
-import { meters } from './navigation/geo.js';
-import {
-    changedCodes,
-    createDrafts,
-    discard,
-    hasUnsaved,
-    isChanged,
-    markSaved,
-    move,
-    payloadFor,
-    select,
-    setFloor,
-    setImage,
-    setName,
-    setNorth,
-    setVisible,
-} from './panorama-drafts.js';
-import { groundView, guessNorth, inView, nearestWalkBearing, overlayLines, walkSegments } from './panorama-overlay.js';
-import {
-    bearingBetween,
-    createNorthSpot,
-    distanceBetween,
-    normalize,
-    offset,
-    SPOT_TOO_CLOSE,
-    viewBearing,
-    northOffsetFrom,
-} from './panoramas.js';
+import { photoPlaceName } from './navigation/street-view.js';
+import { changedCodes, createDrafts, discard, floorsOf, hasUnsaved, isChanged, markSaved, move, payloadFor, refusal, select, setFloor, setImage, setName, setNorth, setVisible } from './panorama-drafts.js';
+import { guessNorth, inView, nearestWalkBearing, overlayLines, walkSegments } from './panorama-overlay.js';
 import { failureMessage } from './panorama-replace.js';
+import { nearestDot } from './panoramas-list.js';
+import { bearingBetween, distanceBetween, escapeHtml, MIN_SPOT_METERS, normalize, northOffsetFrom, offset, viewBearing, viewCone } from './panoramas.js';
 import { walkLinks } from './photo-links.js';
+import { showToast } from './toasts.js';
 
-const PATH_FLOOR = ['coalesce', ['get', 'floor'], 1];
 const RADIANS = Math.PI / 180;
-const CONE_METERS = 22;
-const CONE_HALF_ANGLE = 25;
-// A click this soon after a drag ends is the end of the drag, not a pick.
-const DRAG_CLICK_MS = 300;
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
-const empty = { type: 'FeatureCollection', features: [] };
-const CAMERA_ICON =
-    '<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const EQUATOR = 40075016; // meters
+const [GOLD, MAROON, RED] = ['#F0B429', '#581825', '#B3121B'];
+const LOOK_PX = 72;
+const ZOOM = 19;
+const AFTER_DRAG_MS = 300; // the end of a drag is also a click
+const none = { type: 'FeatureCollection', features: [] };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const big = matchMedia('(width >= 64rem)'); // css/panorama-editor.css .edit-small
 
 const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
-
-// Where the photo of a draft stands, in [lng, lat].
 const coordOf = (draft) => [draft.longitude, draft.latitude];
+const say = (title, body) => showToast({ title, body });
+const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ordinal = (n) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`; // floors stop at 10
 
-// The photos as the link code takes them (walkLinks): the drafts, so a dragged pin moves its links too.
-const pointsOf = (state) =>
-    [...state.drafts.values()].map((draft) => ({ id: draft.code, name: draft.name, floor: draft.floor, coord: coordOf(draft), northOffset: draft.north_offset }));
+/** The photos as the link code takes them (walkLinks): the drafts, so the links follow a dot that is moved. */
+const pointsOf = (state) => [...state.drafts.values()].map((draft) => ({ id: draft.code, name: draft.name, floor: draft.floor, coord: coordOf(draft), northOffset: draft.north_offset }));
 
-function pinElement(name) {
-    const element = document.createElement('button');
-    element.type = 'button';
-    element.setAttribute('aria-label', `Photo: ${name}`);
-    element.title = name;
-    element.className = 'grid size-8 cursor-grab place-items-center rounded-full border-2 border-white text-white shadow-md';
-    element.innerHTML = CAMERA_ICON;
-    return element;
+/** The words of the Save button. */
+export const saveWords = (count) => (count === 1 ? 'Save this change' : `Save ${count} photos`);
+
+/** The line on the map: which floor, how many photos, and how many people can't see. */
+export function floorWords(drafts, floor) {
+    const here = drafts.filter((draft) => draft.floor === floor);
+    const hidden = here.filter((draft) => !draft.is_visible).length;
+    return `${ordinal(floor)} floor, ${here.length} ${here.length === 1 ? 'photo' : 'photos'}${hidden ? `, ${hidden} not shown to users` : ''}`;
 }
 
-// Turns a pin's classes on or off one by one. Never set a pin's className after it is on the map: that removes
-// MapLibre's own marker classes, and without them every pin after the first is drawn in the wrong place.
-const setClasses = (element, names, on) => names.split(' ').forEach((name) => element.classList.toggle(name, on));
+/** What is drawn on the campus: draw({ photos, open, ways, sight }), look(shape), floor(number). */
+function addLayers(map) {
+    const add = (id, layers) => {
+        map.addSource(id, { type: 'geojson', data: none });
+        for (const layer of layers) map.addLayer({ source: id, ...layer });
+    };
+    const feature = (type, coordinates, properties = {}) => ({ type: 'Feature', properties, geometry: { type, coordinates } });
+    const collection = (features) => ({ type: 'FeatureCollection', features });
+    const [shown, changed] = [['get', 'shown'], ['get', 'changed']];
+    add('look', [{ id: 'look', type: 'fill', paint: { 'fill-color': GOLD, 'fill-opacity': 0.7, 'fill-outline-color': MAROON } }]);
+    add('ways', [{ id: 'ways', type: 'line', layout: { 'line-cap': 'round' }, paint: { 'line-color': MAROON, 'line-width': 2.5, 'line-dasharray': [0.1, 2] } }]);
+    add('photos', [
+        {
+            id: 'photos', type: 'circle',
+            paint: {
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 16.5, 3, 18, 5, 20, 8],
+                'circle-color': ['case', shown, MAROON, '#fff'],
+                'circle-stroke-width': ['case', changed, 4, 1.5],
+                'circle-stroke-color': ['case', changed, GOLD, shown, '#fff', MAROON],
+            },
+        },
+        { id: 'open-photo', type: 'circle', filter: ['get', 'open'], paint: { 'circle-radius': 10, 'circle-color': GOLD, 'circle-stroke-color': MAROON, 'circle-stroke-width': 3 } },
+    ]);
+    const only = (type) => ['==', ['geometry-type'], type];
+    add('sight', [
+        { id: 'sight', type: 'line', filter: only('LineString'), paint: { 'line-color': RED, 'line-width': 3 } },
+        { id: 'sight-end', type: 'circle', filter: only('Point'), paint: { 'circle-radius': 7, 'circle-color': RED, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } },
+    ]);
+    return {
+        draw({ photos, open, ways, sight }) {
+            map.getSource('photos').setData(collection(photos.map(({ coord, ...properties }) => feature('Point', coord, properties))));
+            map.getSource('ways').setData(collection(ways.map((to) => feature('LineString', [open, to]))));
+            map.getSource('sight').setData(sight ? collection([feature('LineString', [open, sight]), feature('Point', sight)]) : none);
+        },
+        look: (ring) => map.getSource('look').setData(ring ? feature('Polygon', [ring]) : none),
+        floor: (number) => map.setFilter('walkways', ['==', ['coalesce', ['get', 'floor'], 1], number]),
+    };
+}
 
-export async function initPanoramaMapEditor(root) {
-    const $ = (selector) => root.querySelector(selector);
-    const $$ = (selector) => [...root.querySelectorAll(selector)];
-    const saveUrl = root.dataset.saveUrl;
-    const mapContainer = $('[data-editor-map]');
-    const panel = $('[data-panel]');
-    const status = $('[data-editor-status]');
-    const saveAllButton = $('[data-save-all]');
-    const discardButton = $('[data-discard]');
-    const errorBox = $('[data-save-errors]');
-    const floorButtons = $$('[data-floor-button]');
+async function start(root) {
+    const part = (name) => root.querySelector(`[data-${name}]`);
+    const field = (name) => root.querySelector(`[data-field="${name}"]`);
+    const [campus, note, north, saveBar, wrong, overlay, failed] = ['map', 'note', 'north', 'save', 'save-wrong', 'overlay', 'photo-failed'].map(part);
     const initial = JSON.parse(root.dataset.points);
+    const back = document.querySelector('[data-back]');
+    const listUrl = back.href;
 
-    let state = createDrafts(initial);
-    state = select(state, root.dataset.selected || initial[0]?.code || null);
-    let floor = Number(root.dataset.floor) || 1;
-    let graph = null;
+    let state = select(createDrafts(initial), root.dataset.selected);
+    let floor = Number(root.dataset.floor) || 1; // the one on the map
     let map = null;
-    let markers = new Map();
+    let layers = null;
+    let graph = null;
+    let named = [];
+    let landmarks = {};
+    let links = new Map();
     let viewer = null;
-    let viewerCode = null;
-    let imageYaw = 0;
-    let lineUp = false;
-    let candidate = null; // the north the overlay draws while lining up
-    let spot = createNorthSpot();
-    let lastDragEnd = 0;
+    let yaw = 0; // where the photo is turned to, in its own degrees
+    let aim = null; // null, or how north is being set: 'place' or 'walkways'
+    let place = null; // the far place that was pressed on the map
+    let trial = 0; // the north that is tried with the walkways
     let saving = false;
 
-    const selected = () => (state.selected ? state.drafts.get(state.selected) : null);
+    const on = () => state.drafts.get(state.selected);
+    const codes = [...state.drafts.keys()];
+    const link = () => (links = graph ? walkLinks(graph, pointsOf(state), { landmarks }) : links);
 
-    // ---------- Status and toolbar
-    function renderToolbar() {
-        floorButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.floorButton) === floor)));
-        const count = changedCodes(state).length;
-        saveAllButton.disabled = count === 0 || saving;
-        saveAllButton.querySelector('[data-changed-count]').textContent = count ? `(${count})` : '';
-        discardButton.disabled = count === 0 || saving;
-        const draft = selected();
-        $('[data-discard-one]').disabled = !draft || !isChanged(state, draft.code) || saving;
-        $('[data-save-one]').disabled = !draft || !isChanged(state, draft.code) || saving;
-    }
-
-    const say = (text) => {
-        status.textContent = text;
+    // ---------- On the map.
+    const drawDots = () => layers?.draw({
+        photos: [...state.drafts.values()].filter((draft) => draft.floor === floor).map((draft) => ({ coord: coordOf(draft), shown: draft.is_visible, changed: isChanged(state, draft.code), open: draft.code === state.selected })),
+        open: coordOf(on()),
+        ways: on().floor === floor ? (links.get(state.selected) ?? []).map(({ id }) => coordOf(state.drafts.get(id))) : [],
+        sight: place,
+    });
+    // The gold part: which way the photo looks. Not while a far place is lined up, since north is not known then.
+    const drawLook = () => {
+        const facing = aim === 'walkways' ? trial : on().north_offset;
+        if (!layers) return;
+        if (facing === null || aim === 'place' || on().floor !== floor) return layers.look(null);
+        const { bearing, width } = viewCone(viewBearing(facing, yaw), viewer?.state.hFov ?? 80);
+        const coord = coordOf(on());
+        const meters = (LOOK_PX * EQUATOR * Math.cos(coord[1] * RADIANS)) / (512 * 2 ** map.getZoom());
+        layers.look([coord, ...Array.from({ length: 13 }, (_, i) => offset(coord, bearing + width * (i / 12 - 0.5), meters)), coord]);
     };
 
-    // ---------- Markers
-    // Pins for every photo (all floors, shown on the floor in view). Dragging one moves its draft.
-    function renderMarkers() {
-        for (const [code, marker] of markers) {
-            const draft = state.drafts.get(code);
-            const element = marker.getElement();
-            element.style.display = draft.floor === floor ? '' : 'none';
-            const isSelected = code === state.selected;
-            const changed = isChanged(state, code);
-            setClasses(element, 'bg-[#1a4fd1] ring-4 ring-[#1a4fd1]/40', isSelected);
-            setClasses(element, 'bg-[#5b3fd1]', !isSelected);
-            setClasses(element, 'outline-3 outline-amber-500', changed);
-            element.dataset.state = isSelected ? 'selected' : changed ? 'changed' : '';
-            element.title = `${draft.name}${changed ? ' (not saved)' : ''}`;
-        }
-    }
-
-    // ---------- The map layers: the links between photos, the cone of the selected photo, the north spot's line.
-    function linkLines() {
-        if (!graph) return empty;
-        const byId = new Map(pointsOf(state).map((p) => [p.id, p]));
-        const seen = new Set();
-        const features = [];
-        for (const [from, targets] of walkLinks(graph, [...byId.values()])) {
-            for (const link of targets) {
-                const key = [from, link.id].sort().join('|');
-                if (seen.has(key)) continue;
-                seen.add(key);
-                const [a, b] = [byId.get(from), byId.get(link.id)];
-                const mine = from === state.selected || link.id === state.selected;
-                features.push({
-                    type: 'Feature',
-                    properties: { mine },
-                    geometry: { type: 'LineString', coordinates: [a.coord, b.coord] },
-                });
-            }
-        }
-        return { type: 'FeatureCollection', features };
-    }
-
-    function coneShape() {
-        const draft = selected();
-        const north = draft?.north_offset;
-        if (!draft || north === null || north === undefined) return empty;
-        const facing = viewBearing(north, imageYaw);
-        const pin = coordOf(draft);
-        const ring = [pin];
-        for (let a = -CONE_HALF_ANGLE; a <= CONE_HALF_ANGLE; a += 5) ring.push(offset(pin, facing + a, CONE_METERS));
-        ring.push(pin);
-        return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
-    }
-
-    function spotLine() {
-        const draft = selected();
-        return draft && spot.spot ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [coordOf(draft), spot.spot] } } : empty;
-    }
-
-    function redrawMap() {
-        if (!map || !map.isStyleLoaded()) return;
-        map.getSource('links').setData(linkLines());
-        map.getSource('cone').setData(coneShape());
-        map.getSource('spot-line').setData(spotLine());
-        map.setFilter('walkways', ['==', PATH_FLOOR, floor]);
-    }
-
-    // ---------- The panel: the selected photo's details and north.
-    function fillPanel() {
-        const draft = selected();
-        $('[data-panel-empty]').hidden = Boolean(draft);
-        panel.hidden = !draft;
-        if (!draft) return;
-        $('[data-panel-title]').textContent = draft.name;
-        $('[data-panel-title]').title = draft.name;
-        $('[data-panel-code]').textContent = `${draft.code} · ${draft.floor === 1 ? '1st' : `${draft.floor}`} floor`;
-        $('[data-panel-coords]').textContent = `${draft.latitude.toFixed(6)}, ${draft.longitude.toFixed(6)}`;
-        setValue('[data-field="name"]', draft.name);
-        setValue('[data-field="floor"]', String(draft.floor));
-        setValue('[data-field="north"]', draft.north_offset === null ? '' : String(draft.north_offset));
-        const visible = $('[data-field="visible"]');
-        visible.checked = draft.is_visible;
-        visible.disabled = draft.north_offset === null;
-        $('[data-visible-why]').textContent = draft.north_offset === null ? 'Set north first.' : '';
-        $('[data-line-up]').setAttribute('aria-pressed', String(lineUp));
-        $('[data-looks-right]').hidden = !lineUp;
-        $('[data-centre-line]').hidden = lineUp;
-        $('[data-set-north]').disabled = !spot.spot || !viewer;
-    }
-
-    // Writes a field's value unless the user is typing in it (so the cursor does not jump).
-    function setValue(selector, value) {
-        const element = $(selector);
-        if (document.activeElement !== element && element.value !== value) {
-            element.value = value;
-            // The name's character counter (char-counter.js) follows values set from here too.
-            element.dispatchEvent(new Event('char-counter:refresh'));
-        }
-    }
-
-    function renderNorthStatus() {
-        const draft = selected();
-        const el = $('[data-north-status]');
-        if (!draft) return (el.textContent = '');
-        if (lineUp) return (el.textContent = 'Turn the drawn walkways with the arrows until they lie on the real ones, then press Looks right.');
-        if (!spot.spot) return (el.textContent = draft.north_offset === null ? 'Click a far building or the gate on the map, then turn the photo until it is on the red line in the photo.' : `North is ${draft.north_offset}°. Click a spot on the map to check it, or use Line it up.`);
-        el.textContent = `Spot ${Math.round(distanceBetween(coordOf(draft), spot.spot))} m away. Turn the photo until it is on the red line in the photo, then press the button.`;
-    }
-
-    // ---------- The overlay: the walkways near the pin, drawn on the ground as the photo is seen. Only while
-    // "Line it up" is on (with the candidate north); otherwise the photo is shown clean.
-    function redrawOverlay() {
-        const svg = $('[data-overlay]');
-        svg.replaceChildren();
-        const draft = selected();
-        if (!lineUp || !viewer || !draft || !graph) return;
-        const north = candidate;
-        if (north === null || north === undefined) return;
-        const width = viewerEl().clientWidth;
-        const height = viewerEl().clientHeight;
-        svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-        const pin = coordOf(draft);
-        const viewYaw = normalize(viewer.getPosition().yaw / RADIANS);
-        const toScreen = (yaw, pitch) => viewer.dataHelper.sphericalCoordsToViewerCoords({ yaw: yaw * RADIANS, pitch: pitch * RADIANS });
-
-        for (const line of overlayLines(pin, walkSegments(graph, pin, draft.floor), north)) {
+    // ---------- On the photo: the walkways near it, drawn on the ground.
+    const drawOverlay = () => {
+        overlay.replaceChildren();
+        if (aim !== 'walkways' || !viewer) return;
+        const { clientWidth: width, clientHeight: height } = part('viewer');
+        overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        const coord = coordOf(on());
+        for (const line of overlayLines(coord, walkSegments(graph, coord, on().floor), trial)) {
             let run = [];
-            const flush = () => {
-                if (run.length > 1) svg.append(svgElement('polyline', { points: run.map((p) => `${p.x},${p.y}`).join(' '), fill: 'none', stroke: '#ffffff', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.9 }));
+            const put = () => {
+                if (run.length > 1) {
+                    const drawn = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+                    drawn.setAttribute('points', run.map(({ x, y }) => `${x},${y}`).join(' '));
+                    overlay.append(drawn);
+                }
                 run = [];
             };
             for (const point of line) {
-                if (!inView(point.yaw, viewYaw)) {
-                    flush();
-                    continue;
-                }
-                const at = toScreen(point.yaw, point.pitch);
-                run.push(at);
+                if (inView(point.yaw, yaw)) run.push(viewer.dataHelper.sphericalCoordsToViewerCoords({ yaw: point.yaw * RADIANS, pitch: point.pitch * RADIANS }));
+                else put();
             }
-            flush();
+            put();
         }
+    };
 
-        // The photos this one links to, and the nearest gate, each labelled where it stands on the ground.
-        const labelled = [];
-        for (const link of walkLinks(graph, pointsOf(state)).get(draft.code) ?? []) {
-            const target = state.drafts.get(link.id);
-            if (target) labelled.push({ name: target.name, coord: coordOf(target) });
-        }
-        const gate = nearestGate(pin, draft.floor);
-        if (gate) labelled.push({ name: 'Gate', coord: gate });
-        for (const item of labelled) {
-            const view = groundView(bearingBetween(pin, item.coord), north, distanceBetween(pin, item.coord));
-            if (!inView(view.yaw, viewYaw)) continue;
-            const at = toScreen(view.yaw, view.pitch);
-            svg.append(svgElement('circle', { cx: at.x, cy: at.y, r: 6, fill: '#ffffff', stroke: '#5b3fd1', 'stroke-width': 2.5 }));
-            const label = svgElement('text', { x: at.x + 9, y: at.y + 4, 'font-size': 13, 'font-weight': 600, fill: '#ffffff', stroke: '#000000', 'stroke-width': 3, 'paint-order': 'stroke' });
-            label.textContent = item.name;
-            svg.append(label);
-        }
-    }
-
-    const viewerEl = () => $('[data-pano-viewer]');
-
-    // The nearest gate on the floor (walkway gates are on the ground floor), or null.
-    function nearestGate(pin, level) {
-        if (!graph) return null;
-        let best = null;
-        for (const edge of graph.edges.values()) {
-            if (edge.type !== 'gate' || graph.nodes.get(edge.a).floor !== level) continue;
-            for (const nodeId of [edge.a, edge.b]) {
-                const coord = graph.nodes.get(nodeId).coord;
-                const distance = meters(pin, coord);
-                if (!best || distance < best.distance) best = { distance, coord };
-            }
-        }
-        return best?.coord ?? null;
-    }
-
-    function svgElement(name, attributes) {
-        const element = document.createElementNS(SVG_NS, name);
-        for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
-        return element;
-    }
-
-    // ---------- The viewer (loaded once, when the first photo is selected).
-    async function showViewer(draft) {
-        if (!viewer) {
-            const [{ Viewer }] = await Promise.all([import('@photo-sphere-viewer/core'), import('@photo-sphere-viewer/core/index.css')]);
-            viewer = new Viewer({
-                container: viewerEl(),
-                panorama: draft.image,
-                navbar: ['zoom', 'fullscreen'],
-                loadingTxt: 'Loading photo…',
-                mousewheelCtrlKey: true,
-                touchmoveTwoFingers: true,
-                defaultPitch: -0.05,
-            });
-            viewer.addEventListener('position-updated', ({ position }) => {
-                imageYaw = normalize(position.yaw / RADIANS);
-                redrawOverlay();
-                redrawMap();
-            });
-            viewerCode = draft.code;
+    // ---------- Beside the map.
+    const turns = (words) => `<div class="turn" role="group" aria-label="${words}">${[[-5, 'M13 6l-6 6 6 6M18 6l-6 6 6 6'], [-1, 'm15 6-6 6 6 6'], [1, 'm9 6 6 6-6 6'], [5, 'm6 6 6 6-6 6M11 6l6 6-6 6']].map(([by, d]) => `<button type="button" class="bldg-act" data-turn="${by}" aria-label="${Math.abs(by)}° to the ${by < 0 ? 'left' : 'right'}">${icon(d)}</button>`).join('')}</div>`;
+    const drawNorth = () => {
+        const { north_offset: degrees } = on();
+        const isSet = degrees !== null;
+        part('fields').hidden = Boolean(aim);
+        part('line').hidden = aim !== 'place';
+        part('ask').hidden = aim !== 'place' || Boolean(place);
+        north.toggleAttribute('data-missing', !aim && !isSet);
+        if (!aim) {
+            north.innerHTML = `<p><b>${isSet ? 'North is set' : 'North is not set'}</b>${isSet ? 'Turn the photo. The gold part on the map should look the same way.' : 'People can’t see this photo until the map knows which way it looks.'}</p>
+                <button type="button" class="${isSet ? 'bldg-act' : 'btn btn-primary'}" data-aim="place" ${map ? '' : 'disabled'}>${isSet ? 'Set again' : 'Set north'}</button>`;
             return;
         }
-        if (viewerCode !== draft.code) {
-            viewerCode = draft.code;
-            viewer.setPanorama(draft.image, { showLoader: true });
-        }
-    }
-
-    // ---------- Changes of selection and state.
-    function render() {
-        renderToolbar();
-        renderMarkers();
-        fillPanel();
-        renderNorthStatus();
-        redrawOverlay();
-        redrawMap();
-        if (hasUnsaved(state)) saveAllButton.dataset.unsaved = '';
-        else delete saveAllButton.dataset.unsaved;
-    }
-
-    function choose(code) {
-        if (code === state.selected) return;
-        state = select(state, code);
-        showSelected();
-    }
-
-    // Opens the selected photo in the panel. Also run once at the start, for the photo the page opens with.
-    function showSelected() {
-        lineUp = false;
-        errorBox.hidden = true;
-        const draft = selected();
-        spot = createNorthSpot();
-        if (draft) {
-            const failed = $('[data-viewer-failed]');
-            failed.hidden = true;
-            showViewer(draft)
-                .then(() => {
-                    candidate = draft.north_offset ?? guessNorth(imageYaw, nearestWalkBearing(graph, coordOf(draft), draft.floor) ?? imageYaw);
-                    render();
-                })
-                .catch((error) => {
-                    console.error('The 360° photo could not be shown', error);
-                    failed.hidden = false;
-                });
-            say(`Selected ${draft.name}. ${draft.north_offset === null ? 'Set its north on the photo.' : 'Drag its pin to move it.'}`);
-        }
-        candidate = null;
-        render();
-    }
-
-    function apply(next) {
+        const way = (key, name) => `<button type="button" data-aim="${key}" aria-pressed="${aim === key}">${name}</button>`;
+        const away = place ? ` <b>${Math.round(distanceBetween(coordOf(on()), place))} m away.</b>` : '';
+        north.innerHTML = `<div class="folders" role="group" aria-label="How to set north">${way('place', 'With a far place')}${way('walkways', 'With the walkways')}</div>
+            ${aim === 'place'
+                ? `<ol class="steps"><li ${place ? 'data-done' : ''}>Press a far place on the map.${away}</li><li>Turn the photo until that place is on the red line.</li></ol>${turns('Turn the photo')}`
+                : `<p class="steps">Turn the white lines until they lie on the real walkways.</p>${turns('Turn the white lines')}`}
+            <div class="save"><button type="button" class="btn btn-primary" data-set ${viewer && (aim === 'walkways' || place) ? '' : 'disabled'}>${aim === 'place' ? 'It is on the line' : 'They match'}</button><button type="button" class="btn btn-soft" data-stop>Cancel</button></div>
+            <details class="more"><summary>Type the degrees</summary><div><div class="with-act"><input class="login-input" type="number" inputmode="decimal" min="0" max="360" step="0.01" aria-label="North in degrees" value="${degrees ?? ''}" data-degrees><button type="button" class="bldg-act" data-type>Use</button></div>${isSet ? '<button type="button" class="link" data-clear>Clear north and hide the photo</button>' : ''}</div></details>`;
+    };
+    const drawPanel = () => {
+        const draft = on();
+        const alone = graph && !(links.get(draft.code) ?? []).length;
+        const at = `${codes.indexOf(draft.code) + 1} of ${codes.length}`;
+        part('title').textContent = draft.name || 'No name';
+        part('where').textContent = alone ? 'Too far from a walkway, so no arrows lead here' : named.length ? `Near ${photoPlaceName({ id: draft.code, coord: coordOf(draft) }, named)}, ${at}` : `Photo ${at}`;
+        part('where').toggleAttribute('data-bad', Boolean(alone));
+        const [name, shown] = [field('name'), field('shown')];
+        if (name.value.trim() !== draft.name) name.value = draft.name; // a space that is being typed stays
+        name.setAttribute('aria-invalid', String(!draft.name));
+        part('name-wrong').hidden = Boolean(draft.name);
+        field('floor').value = draft.floor;
+        shown.checked = draft.is_visible;
+        shown.disabled = draft.north_offset === null;
+        part('shown-why').textContent = draft.north_offset === null ? 'Set north first.' : draft.is_visible ? 'People meet it on the campus map.' : 'Only you can see it.';
+    };
+    const drawSave = () => {
+        const changed = changedCodes(state);
+        const nameOf = (code) => escapeHtml(state.drafts.get(code).name || state.saved.get(code).name);
+        saveBar.innerHTML = changed.length
+            ? `<ul aria-label="Not saved yet">${changed.map((code) => `<li><button type="button" data-go="${code}">${nameOf(code)}</button><button type="button" data-undo="${code}" aria-label="Undo the changes of ${nameOf(code)}">${icon('M4 9h10.5a5.5 5.5 0 0 1 0 11H9M8 4 3.500 9 8 14')}</button></li>`).join('')}</ul>
+                ${changed.length > 1 ? '<button type="button" class="btn btn-soft" data-undo-all>Undo all</button>' : ''}<button type="button" class="btn btn-primary" data-save-all ${saving ? 'disabled' : ''}>${saving ? 'Saving…' : saveWords(changed.length)}</button>`
+            : '<p>Nothing to save.</p>';
+    };
+    const drawFloors = () => {
+        const floors = floorsOf(state);
+        const box = part('floors');
+        box.hidden = !map || floors.length < 2;
+        box.innerHTML = floors.map((each) => `<button type="button" data-to-floor="${each}" aria-pressed="${each === floor}">${ordinal(each)} floor</button>`).join('');
+        if (map) note.textContent = floorWords([...state.drafts.values()], floor);
+    };
+    const draw = () => {
+        drawDots();
+        drawLook();
+        drawOverlay();
+        drawNorth();
+        drawPanel();
+        drawSave();
+        drawFloors();
+    };
+    const apply = (next) => {
         state = next;
-        render();
-    }
+        draw();
+    };
 
-    // Moves a pin while it is dragged: the draft, its links and the overlay follow it.
-    function dragging(code, marker) {
-        const { lng, lat } = marker.getLngLat();
-        state = move(state, code, { latitude: round(lat, 8), longitude: round(lng, 8) });
-        if (code === state.selected) redrawOverlay();
-        redrawMap();
-        renderMarkers();
-    }
+    // ---------- Opening a photo.
+    const fly = (jump) => {
+        const [center, zoom] = [coordOf(on()), Math.max(map.getZoom(), ZOOM)];
+        map.easeTo({ center, zoom, pitch: 0, bearing: 0, duration: jump || calm.matches ? 0 : 600 });
+    };
+    const turned = () => {
+        drawLook();
+        drawOverlay();
+    };
+    let opening = 0;
+    const showPhoto = async () => {
+        const mine = ++opening;
+        const { image } = on();
+        const position = { yaw: yaw * RADIANS, pitch: -0.08 };
+        failed.hidden = true;
+        try {
+            if (!viewer) {
+                const [{ Viewer }] = await Promise.all([import('@photo-sphere-viewer/core'), import('@photo-sphere-viewer/core/index.css')]);
+                if (mine !== opening) return;
+                // The first photo is asked for with setPanorama too, so that it fails the same way.
+                viewer = new Viewer({ container: part('viewer'), navbar: false, loadingTxt: 'Loading photo', defaultZoomLvl: 20, mousewheelCtrlKey: true });
+                viewer.addEventListener('position-updated', ({ position: now }) => {
+                    yaw = normalize(now.yaw / RADIANS);
+                    turned();
+                });
+                viewer.addEventListener('zoom-updated', turned);
+                viewer.addEventListener('size-updated', turned);
+            }
+            await viewer.setPanorama(image, { position, transition: false, showLoader: true });
+            if (mine === opening) draw();
+        } catch (error) {
+            if (mine !== opening) return; // another photo was opened meanwhile
+            console.error('The 360° photo could not be shown', error);
+            failed.hidden = false;
+        }
+    };
+    const open = (code, { jump = false } = {}) => {
+        const was = on().north_offset;
+        const facing = was === null ? null : viewBearing(was, yaw);
+        state = select(state, code);
+        aim = null;
+        place = null;
+        floor = on().floor;
+        layers?.floor(floor);
+        // It keeps looking the same way; the first time, along the walkway.
+        const toward = (jump ? null : facing) ?? links.get(code)?.[0]?.bearing ?? 0;
+        yaw = on().north_offset === null ? 0 : normalize(toward + on().north_offset);
+        // A reload, and the way back, stay at this photo.
+        history.replaceState(history.state, '', `?${new URLSearchParams({ photo: code })}`);
+        back.href = `${listUrl}#photo-${code}`;
+        draw();
+        if (map) fly(jump);
+        return showPhoto();
+    };
+
+    // ---------- The map: a press on a dot opens it; only the gold dot can be dragged.
+    const dotAt = (point) => nearestDot([...state.drafts.values()].filter((draft) => draft.floor === floor).map((draft) => ({ code: draft.code, at: map.project(coordOf(draft)) })), point);
+    const isGold = (point) => !aim && dotAt(point)?.code === state.selected;
+    const wireMap = () => {
+        let dragging = false;
+        let dragged = 0;
+        const take = (event) => {
+            // The gold dot wins over a dot that lies under it.
+            if (aim || on().floor !== floor || !nearestDot([{ at: map.project(coordOf(on())) }], event.point)) return;
+            event.preventDefault(); // the map stays
+            dragging = true;
+        };
+        const drag = ({ point, lngLat }) => {
+            map.getCanvas().style.cursor = dragging ? 'grabbing' : aim === 'place' ? 'crosshair' : isGold(point) ? 'grab' : !aim && dotAt(point) ? 'pointer' : '';
+            if (!dragging) return;
+            dragged = Date.now();
+            state = move(state, state.selected, { latitude: lngLat.lat, longitude: lngLat.lng });
+            link();
+            drawDots();
+            drawLook();
+            drawPanel();
+        };
+        const drop = () => {
+            if (!dragging) return;
+            dragging = false;
+            draw();
+        };
+        for (const type of ['mousedown', 'touchstart']) map.on(type, take);
+        for (const type of ['mousemove', 'touchmove']) map.on(type, drag);
+        for (const type of ['mouseup', 'touchend', 'touchcancel']) window.addEventListener(type, drop);
+        map.on('click', ({ point, lngLat }) => {
+            if (Date.now() - dragged < AFTER_DRAG_MS) return;
+            if (aim === 'place') {
+                const to = [lngLat.lng, lngLat.lat];
+                if (distanceBetween(coordOf(on()), to) < MIN_SPOT_METERS) return say('Too close', 'Press a place farther away, like a building or the gate.');
+                place = to;
+                return draw();
+            }
+            const found = aim ? null : dotAt(point);
+            if (found && found.code !== state.selected) open(found.code);
+        });
+        map.on('zoom', drawLook);
+        map.on('resize', () => fly(true)); // after the map's own, which shows the whole campus
+    };
+    const startMap = async () => {
+        try {
+            const { createCampusMap } = await import('./campus-map.js');
+            const made = await createCampusMap(campus, root.dataset.mapUrl, { solid: true });
+            made.map.setLayoutProperty('rooms', 'visibility', 'none');
+            layers = addLayers(made.map);
+            layers.floor(floor);
+            map = made.map;
+            wireMap();
+            fly(true);
+            draw();
+        } catch (error) {
+            console.error('Campus map failed to load', error);
+            note.textContent = 'The map can’t load right now, so photos can’t be moved or turned to north. Reload the page to try again.';
+            campus.closest('.bldg-campus').setAttribute('data-mapless', '');
+        }
+    };
 
     // ---------- Saving.
-    async function save(codes) {
+    const save = async () => {
+        const [sent, changed] = [state, changedCodes(state)];
+        const nameless = changed.find((code) => !state.drafts.get(code).name);
+        if (nameless) {
+            if (nameless !== state.selected) open(nameless);
+            else if (aim) stop();
+            return field('name').focus();
+        }
         saving = true;
-        renderToolbar();
-        errorBox.hidden = true;
+        wrong.hidden = true;
+        drawSave();
+        let refused = null;
         try {
-            const response = await fetch(saveUrl, {
+            const response = await fetch(root.dataset.saveUrl, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
-                body: JSON.stringify({ photos: payloadFor(state, codes) }),
+                body: JSON.stringify({ photos: payloadFor(state, changed) }),
             });
             if (response.ok) {
-                state = markSaved(state, codes);
-                say(`Saved ${codes.length === 1 ? 'the photo' : `${codes.length} photos`}.`);
-                render();
-                return;
+                state = markSaved(state, changed, sent);
+                say(`${changed.length === 1 ? sent.drafts.get(changed[0]).name : `${changed.length} photos`} saved.`);
+            } else if (response.status === 422) {
+                refused = refusal(sent, changed, (await response.json()).errors);
+            } else {
+                refused = { text: response.status === 419 || response.status === 401 ? 'Nothing was saved: you were signed out. Sign in again in another tab, then reload this page.' : 'Nothing was saved: the server had a problem. Your changes are still here. Try again.' };
             }
-            if (response.status === 422) {
-                const body = await response.json();
-                const order = payloadFor(state, codes).map((p) => p.code);
-                const lines = Object.entries(body.errors ?? {}).map(([key, messages]) => {
-                    const match = key.match(/^photos\.(\d+)\./);
-                    const code = match ? order[Number(match[1])] : null;
-                    const name = code ? state.drafts.get(code)?.name : null;
-                    if (code && state.drafts.get(code)) state = select(state, code);
-                    return name ? `${name}: ${messages[0]}` : messages[0];
-                });
-                errorBox.textContent = `Nothing was saved. ${lines.join(' ')}`;
-                errorBox.hidden = false;
-                render();
-                return;
-            }
-            throw new Error(`HTTP ${response.status}`);
-        } catch (error) {
-            console.error('Saving the photos failed', error);
-            errorBox.textContent = 'The photos could not be saved. Check your connection and try again. Your changes are still here.';
-            errorBox.hidden = false;
-        } finally {
-            saving = false;
-            renderToolbar();
+        } catch {
+            refused = { text: 'Nothing was saved: the server can’t be reached. Your changes are still here. Check the connection, then save again.' };
         }
-    }
+        saving = false;
+        draw();
+        if (!refused) return north.closest('.spot').querySelector('[data-step="1"]').focus({ preventScroll: true });
+        wrong.textContent = refused.text;
+        wrong.hidden = false;
+        if (refused.code && refused.code !== state.selected) open(refused.code);
+        part('save-all')?.focus();
+    };
 
-    // ---------- Map.
-    async function createMap() {
-        const data = await loadMapData(root.dataset.mapUrl);
-        graph = buildGraph(data);
-        map = new maplibregl.Map({
-            container: mapContainer,
-            style: {
-                version: 8,
-                sources: {
-                    buildings: { type: 'geojson', data: data.buildings },
-                    paths: { type: 'geojson', data: data.paths },
-                    links: { type: 'geojson', data: empty },
-                    cone: { type: 'geojson', data: empty },
-                    'spot-line': { type: 'geojson', data: empty },
-                },
-                layers: [
-                    { id: 'ground', type: 'background', paint: { 'background-color': COLORS.ground } },
-                    { id: 'campus', type: 'fill', source: 'buildings', filter: ['==', ['get', 'type'], 'campus'], paint: { 'fill-color': COLORS.campus } },
-                    { id: 'buildings', type: 'fill', source: 'buildings', filter: ['==', ['get', 'type'], 'building'], paint: { 'fill-color': COLORS.building, 'fill-outline-color': '#7f3229' } },
-                    {
-                        id: 'walkways',
-                        type: 'line',
-                        source: 'paths',
-                        filter: ['==', PATH_FLOOR, floor],
-                        layout: { 'line-cap': 'round', 'line-join': 'round' },
-                        paint: { 'line-color': COLORS.walkway, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 16, 2, 20, 14] },
-                    },
-                    { id: 'cone', type: 'fill', source: 'cone', paint: { 'fill-color': '#5b3fd1', 'fill-opacity': 0.25 } },
-                    {
-                        id: 'links',
-                        type: 'line',
-                        source: 'links',
-                        paint: { 'line-color': '#5b3fd1', 'line-width': ['case', ['get', 'mine'], 2.5, 1.5], 'line-opacity': ['case', ['get', 'mine'], 0.9, 0.45] },
-                    },
-                    { id: 'spot-line-casing', type: 'line', source: 'spot-line', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6 } },
-                    { id: 'spot-line', type: 'line', source: 'spot-line', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#dc2626', 'line-width': 3 } },
-                ],
-            },
-            center: state.selected ? coordOf(selected()) : undefined,
-            zoom: 18,
-            minZoom: 15.5,
-            maxZoom: 21.5,
-            attributionControl: false,
-            dragRotate: false,
-            pitchWithRotate: false,
-        });
-        map.touchZoomRotate.disableRotation();
-        await new Promise((resolve) => map.once('load', resolve));
-
-        for (const draft of state.drafts.values()) {
-            const element = pinElement(draft.name);
-            const marker = new maplibregl.Marker({ element, draggable: true }).setLngLat(coordOf(draft)).addTo(map);
-            marker.on('dragstart', () => (element.dataset.dragging = ''));
-            marker.on('drag', () => dragging(draft.code, marker));
-            marker.on('dragend', () => {
-                delete element.dataset.dragging;
-                lastDragEnd = Date.now();
-                const { lng, lat } = marker.getLngLat();
-                state = move(state, draft.code, { latitude: round(lat, 8), longitude: round(lng, 8) });
-                say(`Moved ${draft.name}. ${isChanged(state, draft.code) ? 'Save all to keep the new position.' : ''}`.trim());
-                render();
-            });
-            element.addEventListener('click', (event) => {
-                if (Date.now() - lastDragEnd < DRAG_CLICK_MS) return;
-                event.stopPropagation();
-                choose(draft.code);
-            });
-            markers.set(draft.code, marker);
-        }
-
-        // A click on the map (not on a pin) picks the north spot for the selected photo.
-        map.on('click', (event) => {
-            const draft = selected();
-            if (!draft || Date.now() - lastDragEnd < DRAG_CLICK_MS) return;
-            const picked = spot.pick(coordOf(draft), [event.lngLat.lng, event.lngLat.lat]);
-            if (!picked.ok) {
-                say(SPOT_TOO_CLOSE);
-                render();
-                return;
-            }
-            say('Spot picked.');
-            render();
-        });
-        renderMarkers();
-        redrawMap();
-    }
-
-    // ---------- Wiring.
-    floorButtons.forEach((button) =>
-        button.addEventListener('click', () => {
-            floor = Number(button.dataset.floorButton);
-            render();
-        }),
-    );
-    $('[data-field="name"]').addEventListener('change', (event) => apply(setName(state, state.selected, event.target.value)));
-    $('[data-field="floor"]').addEventListener('change', (event) => {
-        apply(setFloor(state, state.selected, Number(event.target.value)));
-        floor = Number(event.target.value);
-        render();
-    });
-    $('[data-field="north"]').addEventListener('change', (event) => {
-        apply(setNorth(state, state.selected, event.target.value));
-        lineUp = false;
-    });
-    $('[data-field="visible"]').addEventListener('change', (event) => apply(setVisible(state, state.selected, event.target.checked)));
-    $('[data-clear-north]').addEventListener('click', () => {
-        apply(setNorth(state, state.selected, ''));
-        spot = createNorthSpot();
-        lineUp = false;
-        candidate = null;
-    });
-    $$('[data-nudge]').forEach((button) =>
-        button.addEventListener('click', () => {
-            const step = Number(button.dataset.nudge);
-            if (!viewer) return;
-            if (lineUp) {
-                candidate = normalize((candidate ?? 0) + step);
-                redrawOverlay();
-                return;
-            }
-            const { pitch } = viewer.getPosition();
-            viewer.rotate({ yaw: (imageYaw + step) * RADIANS, pitch });
-        }),
-    );
-    $('[data-line-up]').addEventListener('click', () => {
-        const draft = selected();
-        if (!draft) return;
-        lineUp = !lineUp;
-        if (lineUp) candidate = draft.north_offset ?? candidate ?? guessNorth(imageYaw, nearestWalkBearing(graph, coordOf(draft), draft.floor) ?? imageYaw);
-        render();
-    });
-    $('[data-looks-right]').addEventListener('click', () => {
-        const draft = selected();
-        if (!draft || candidate === null) return;
-        apply(setNorth(state, draft.code, round(candidate, 2)));
-        lineUp = false;
-        say(`North set to ${round(candidate, 2)}°.`);
-    });
-    $('[data-set-north]').addEventListener('click', () => {
-        const draft = selected();
-        if (!draft || !spot.spot) return;
-        apply(setNorth(state, draft.code, round(northOffsetFrom(imageYaw, bearingBetween(coordOf(draft), spot.spot)), 2)));
-        say(`North set to ${selected().north_offset}°. Check it against another spot, then save.`);
-    });
-    saveAllButton.addEventListener('click', () => save(changedCodes(state)));
-    discardButton.addEventListener('click', () => {
-        apply(discard(state));
-        spot = createNorthSpot();
-        lineUp = false;
-        say('Discarded every change.');
-    });
-    $('[data-save-one]').addEventListener('click', () => state.selected && save([state.selected]));
-
-    // "Replace photo": a new shot of the selected spot. Only the photo changes on the server; edits not saved yet stay.
-    const replaceInput = $('[data-editor-replace]');
-    const replaceLabel = $('[data-editor-replace-label]');
-    replaceInput.addEventListener('change', async () => {
-        const file = replaceInput.files[0];
+    // A new shot of the open photo goes to the server at once. Changes that are not saved yet stay.
+    const replace = async (input) => {
+        const [file] = input.files;
+        if (!file) return;
         const code = state.selected;
-        if (!file || !code) return;
-        replaceLabel.textContent = 'Replacing…';
-        replaceInput.disabled = true;
+        const label = part('replace-label');
         const body = new FormData();
         body.append('photo', file);
+        label.textContent = 'Replacing…';
+        input.disabled = true;
         try {
-            const response = await fetch(root.dataset.replaceUrl.replace('__CODE__', encodeURIComponent(code)), {
-                method: 'POST',
-                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
-                body,
-            });
+            const response = await fetch(root.dataset.replaceUrl.replace('__CODE__', encodeURIComponent(code)), { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() }, body });
             const answer = await response.json().catch(() => null);
-            if (!response.ok) {
-                say(`The photo was not replaced: ${failureMessage(response.status, answer)}`);
-                return;
+            if (response.ok) {
+                state = setImage(state, code, answer.image);
+                if (code === state.selected) showPhoto();
+                say(answer.message);
+            } else {
+                say('The photo was not replaced', failureMessage(response.status, answer));
             }
-            state = setImage(state, code, answer.image);
-            if (viewer && viewerCode === code) viewer.setPanorama(answer.image, { showLoader: true });
-            say(answer.message);
         } catch {
-            say('The photo was not replaced: no connection to the server. Check the connection and try again.');
-        } finally {
-            replaceLabel.textContent = 'Replace photo';
-            replaceInput.disabled = false;
-            replaceInput.value = '';
+            say('The photo was not replaced', 'The server can’t be reached. Check the connection and try again.');
+        }
+        label.textContent = 'Replace photo';
+        input.disabled = false;
+        input.value = '';
+    };
+
+    // ---------- The buttons.
+    const setTo = (degrees) => {
+        aim = null;
+        place = null;
+        apply(setNorth(state, state.selected, degrees));
+        north.querySelector('[data-aim]').focus();
+    };
+    const stop = () => {
+        aim = null;
+        place = null;
+        draw();
+        north.querySelector('[data-aim]').focus();
+    };
+    const undo = (code) => {
+        state = discard(state, code);
+        wrong.hidden = true;
+        link();
+        floor = on().floor;
+        layers?.floor(floor);
+        draw();
+        say(code ? 'Undone.' : 'All changes are undone.');
+        (part('undo') ?? root.querySelector('[data-step="1"]')).focus({ preventScroll: true });
+    };
+    const presses = {
+        step: (by) => open(codes[(codes.indexOf(state.selected) + Number(by) + codes.length) % codes.length]),
+        go: open,
+        undo,
+        'undo-all': () => undo(null),
+        'save-all': save,
+        retry: showPhoto,
+        'to-floor'(number) {
+            floor = Number(number);
+            layers.floor(floor);
+            draw();
+            part('floors').querySelector('[aria-pressed="true"]').focus();
+        },
+        aim(way) {
+            if (floor !== on().floor) presses['to-floor'](on().floor);
+            aim = way;
+            place = null;
+            trial = on().north_offset ?? guessNorth(yaw, nearestWalkBearing(graph, coordOf(on()), on().floor) ?? yaw);
+            draw();
+            north.querySelector(`[data-aim="${way}"]`).focus();
+        },
+        stop,
+        turn(by) {
+            if (!viewer) return;
+            if (aim === 'walkways') {
+                trial = normalize(trial + Number(by));
+                return turned();
+            }
+            viewer.rotate({ yaw: (yaw + Number(by)) * RADIANS, pitch: viewer.getPosition().pitch });
+        },
+        set() {
+            setTo(aim === 'place' ? northOffsetFrom(yaw, bearingBetween(coordOf(on()), place)) : trial);
+            say('North is set.', 'Turn the photo to check it, then save.');
+        },
+        type() {
+            const typed = part('degrees');
+            if (typed.value === '' || !typed.checkValidity()) return typed.reportValidity();
+            setTo(typed.value);
+        },
+        clear: () => setTo(''),
+    };
+    root.addEventListener('click', ({ target }) => {
+        const button = target.closest('button');
+        for (const [name, press] of Object.entries(presses)) {
+            const value = button?.getAttribute(`data-${name}`);
+            if (value !== null && value !== undefined) return press(value);
         }
     });
-    $('[data-discard-one]').addEventListener('click', () => {
-        apply(discard(state, state.selected));
-        lineUp = false;
-        say('Discarded this photo\'s changes.');
+    root.addEventListener('keydown', ({ key, target }) => {
+        if (key === 'Escape' && aim) stop();
+        if (key === 'Enter' && target.matches('[data-degrees]')) presses.type();
     });
-
-    // Leaving with changes that are not saved asks first.
+    field('name').addEventListener('input', ({ target }) => {
+        state = setName(state, state.selected, target.value);
+        drawDots();
+        drawPanel();
+        drawSave();
+    });
+    field('floor').addEventListener('change', ({ target }) => {
+        state = setFloor(state, state.selected, target.value);
+        floor = on().floor;
+        link();
+        layers?.floor(floor);
+        draw();
+    });
+    field('shown').addEventListener('change', ({ target }) => apply(setVisible(state, state.selected, target.checked)));
+    part('replace').addEventListener('change', ({ target }) => replace(target));
     window.addEventListener('beforeunload', (event) => {
-        if (!hasUnsaved(state)) return;
-        event.preventDefault();
-        event.returnValue = '';
+        if (hasUnsaved(state)) event.preventDefault();
     });
 
-    await createMap();
-    showSelected();
+    draw();
+    // First the walkways: they say which way the first photo looks. The photo does not wait for the map to be drawn.
+    const data = await loadMapData(root.dataset.mapUrl).catch(() => null);
+    if (data) {
+        graph = buildGraph(data);
+        landmarks = data.landmarks;
+        named = namedBuildings(data.buildings, landmarks);
+        link();
+    }
+    open(state.selected, { jump: true });
+    startMap();
+}
+
+/** Only on a big screen: on a small one the page says so, and nothing is loaded for it. */
+export function initPanoramaMapEditor(root) {
+    if (big.matches) start(root);
+    else big.addEventListener('change', () => start(root), { once: true });
 }

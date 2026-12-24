@@ -1,5 +1,5 @@
 // Replacing photos on the admin 360° photos list (the rules are in panorama-replace.js):
-// - each row's "Replace photo" picks one file and sends the row's form straight away;
+// - "Replace photo" under the open photo picks one file and sends its form straight away;
 // - "Replace photos" opens a dialog: pick many files, see which photo each replaces (p3.jpg → pn3), then they are sent
 //   one by one, each with its own result, and "Done" shows the list again.
 // Positions, north, names, links and visibility are kept by the server.
@@ -16,13 +16,19 @@ const STATUS_CLASS = {
 
 const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
-// A row's own "Replace photo": the file picker is inside a label; picking a file sends the form.
-function initRowButtons(root) {
+// The open photo's own "Replace photo": the file picker is inside a label; picking a file sends the form.
+function initReplaceOne(root, { maxBytes, tooBig }) {
     root.querySelectorAll('form[data-replace-one]').forEach((form) => {
         const input = form.querySelector('input[type="file"]');
         const label = form.querySelector('[data-replace-label]');
         input.addEventListener('change', () => {
             if (!input.files.length) return;
+            // Bigger than post_max_size, it would end on an error page.
+            if (input.files[0].size > maxBytes) {
+                form.closest('[data-bar]').querySelector('[data-unsaved]').textContent = tooBig;
+                input.value = '';
+                return;
+            }
             label.textContent = 'Replacing…';
             form.setAttribute('aria-busy', 'true');
             form.submit();
@@ -31,8 +37,6 @@ function initRowButtons(root) {
 }
 
 export function initPanoramasReplace(modal) {
-    initRowButtons(document);
-
     const input = modal.querySelector('[data-replace-files]');
     const list = modal.querySelector('[data-replace-rows]');
     const note = modal.querySelector('[data-replace-summary]');
@@ -40,6 +44,7 @@ export function initPanoramasReplace(modal) {
     const trigger = document.querySelector('[data-open-replace]');
     const points = JSON.parse(modal.dataset.points);
     const limits = { maxBytes: Number(modal.dataset.maxBytes), tooBig: modal.dataset.tooBig };
+    initReplaceOne(document, limits);
     const urlFor = (code) => modal.dataset.replaceUrl.replace('__CODE__', encodeURIComponent(code));
 
     let rows = [];

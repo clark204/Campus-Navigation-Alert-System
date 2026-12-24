@@ -33,12 +33,32 @@ class AccountController extends Controller
     /** Header the live search (resources/js/accounts.js) sends to get only the results part of the page. */
     public const RESULTS_HEADER = 'X-Accounts-Results';
 
-    public function __construct(private AccountAdministration $accounts) {}
+    /** People listed beside the list while no account is open, of each kind. */
+    private const NOW_SHOWN = 8;
+
+    public function __construct(private AccountAdministration $accounts, private LiveUpdates $live) {}
 
     /**
-     * Live (LiveUpdates): new sign-ups, changes to accounts and the online count, for the filters and page shown.
+     * The list, who is online now and who can send alerts.
      */
-    public function index(Request $request, LiveUpdates $live): View|Response
+    public function index(Request $request): View|Response
+    {
+        return $this->sheet($request);
+    }
+
+    /**
+     * One account, beside the list (with the same filters, or the page the account is on).
+     */
+    public function show(Request $request, User $user): View|Response
+    {
+        return $this->sheet($request, $user);
+    }
+
+    /**
+     * Live (LiveUpdates): new sign-ups, changes to accounts and the online count, for the filters and page shown. The
+     * open account itself is not part of it, so what is being typed there is kept.
+     */
+    private function sheet(Request $request, ?User $account = null): View|Response
     {
         $role = UserRole::tryFrom((string) $request->query('role'));
         $trustedOnly = $request->boolean('trusted');
@@ -46,27 +66,70 @@ class AccountController extends Controller
 
         // Before the list query, so an unchanged poll costs one small query. The live search (RESULTS_HEADER) isn't live.
         if (! $request->hasHeader(self::RESULTS_HEADER)) {
-            $unchanged = $live->watch($request, [...LiveUpdates::table(User::query()), LiveUpdates::aggregate(User::query()->online(), 'count(*)')]);
+            $unchanged = $this->live->watch($request, [...LiveUpdates::table(User::query()), LiveUpdates::aggregate(User::query()->online(), 'count(*)')]);
             if ($unchanged) {
                 return $unchanged;
             }
         }
 
+        $filters = array_filter(['role' => $role?->value, 'trusted' => $trustedOnly ? 1 : null, 'q' => $search]);
         $accounts = self::listQuery($role, $trustedOnly, $search)
-            ->paginate(self::PER_PAGE)
-            ->withQueryString();
+            ->paginate(self::PER_PAGE, page: $account && ! $filters ? self::pageOf($account) : null)
+            ->withPath(route('admin.accounts.index'))
+            ->appends($filters);
 
         // The live search swaps in only the list, its summary and the pages (no layout).
-        $results = ['accounts' => $accounts, 'role' => $role, 'trustedOnly' => $trustedOnly, 'search' => $search];
+        $results = ['accounts' => $accounts, 'account' => $account, 'filters' => $filters, 'role' => $role, 'trustedOnly' => $trustedOnly, 'search' => $search];
         if ($request->hasHeader(self::RESULTS_HEADER)) {
             return view('admin.accounts-results', $results);
         }
 
+        $byRole = fn (Builder $query): Collection => $query->toBase()->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role');
+
         return view('admin.accounts-page', [
             ...$results,
-            'countsByRole' => User::query()->toBase()->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role'),
+            'countsByRole' => $byRole(User::query()),
+            'onlineByRole' => $byRole(User::query()->online()),
             'trustedCount' => self::trusted(User::query())->count(),
+            ...($account ? $this->details($request->user(), $account) : [
+                'onlineNow' => User::query()->with('program')->online()->latest('last_seen_at')->latest('id')->limit(self::NOW_SHOWN)->get(),
+                'trustedPeople' => self::trusted(User::query())->with('program')->orderBy('first_name')->orderBy('id')->limit(self::NOW_SHOWN)->get(),
+            ]),
         ]);
+    }
+
+    /**
+     * What the open account shows besides its own columns.
+     *
+     * @return array{signInCount: int, alertsSent: int, deletes: array<string, int>, canDelete: bool}
+     */
+    private function details(User $admin, User $account): array
+    {
+        $account->loadMissing(['program.college', 'latestLoginActivity']);
+
+        return [
+            'signInCount' => $account->loginActivities()->count(),
+            'alertsSent' => Alert::query()->where('created_by', $account->id)->count(),
+            'deletes' => $this->accounts->deletionPreview($account),
+            'canDelete' => $this->accounts->canDelete($admin, $account),
+        ];
+    }
+
+    /**
+     * The page of the whole list (listQuery without filters) an account is on.
+     */
+    private static function pageOf(User $account): int
+    {
+        $sameTime = fn (Builder $query) => $query->where('created_at', $account->created_at)->where('id', '>', $account->id);
+        $before = User::query()
+            ->when(
+                $account->created_at,
+                fn (Builder $query) => $query->where(fn (Builder $newer) => $newer->where('created_at', '>', $account->created_at)->orWhere($sameTime)),
+                fn (Builder $query) => $query->where(fn (Builder $dated) => $dated->whereNotNull('created_at')->orWhere($sameTime)),
+            )
+            ->count();
+
+        return intdiv($before, self::PER_PAGE) + 1;
     }
 
     /**
@@ -112,19 +175,6 @@ class AccountController extends Controller
     public function password(SetTemporaryPasswordRequest $request, User $user): RedirectResponse
     {
         return back()->with('status', $this->accounts->setTemporaryPassword($user, $request->validated('password')));
-    }
-
-    public function show(Request $request, User $user): View
-    {
-        $user->loadMissing(['program.college', 'latestLoginActivity']);
-
-        return view('admin.account-page', [
-            'account' => $user,
-            'signInCount' => $user->loginActivities()->count(),
-            'alertsSent' => Alert::query()->where('created_by', $user->id)->count(),
-            'deletes' => $this->accounts->deletionPreview($user),
-            'canDelete' => $this->accounts->canDelete($request->user(), $user),
-        ]);
     }
 
     public function edit(User $user): View

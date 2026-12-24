@@ -1,6 +1,6 @@
-// Admin > Accounts: the "Create account" form (fields that follow the role, the live preview card, Generate / Show /
-// Copy for the temporary password) and the Danger zone's type-the-email check before deleting. The server checks
-// everything again; without JavaScript every field shows and the forms still work.
+// Admin > Accounts: the search that runs as you type, the open account's temporary password (Make one / Show / Copy) and
+// its type-the-email check before deleting, and the "Create account" form (fields that follow the role, the live preview).
+// The server checks everything again; without JavaScript every field shows and the forms still work.
 
 // No look-alike characters (0/O, 1/l/I), so the password can be read out or written down.
 const LETTERS = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -59,30 +59,39 @@ export function withSearch(href, query) {
 const LIVE_SEARCH_DELAY_MS = 250;
 
 // Admin > Accounts: the search runs as you type. The server sends back only the list and its pages
-// (X-Accounts-Results), which replace the old ones; the address bar and the filter links follow the search. The pages
-// load the same way. If a request fails, the browser goes to the page normally.
+// (X-Accounts-Results), which replace the old ones; the address bar and the filter links follow the search. It asks the
+// page's own address, so an account that is open stays open. Filters, pages and accounts are opened by desk.js, which
+// says so (desk:shown). If a request fails, the browser goes to the page normally.
 export function initAccountsSearch(form, fetchImpl = (...args) => fetch(...args)) {
     const input = form.elements.namedItem('q');
     const results = document.querySelector('[data-accounts-results]');
-    const busy = form.querySelector('[data-search-busy]');
+    const desk = form.closest('[data-desk]');
     let timer = 0;
     let controller = null;
+    const stop = () => {
+        clearTimeout(timer);
+        controller?.abort();
+        controller = null;
+    };
 
     const load = async (url) => {
-        controller?.abort();
-        controller = new AbortController();
-        results.setAttribute('aria-busy', 'true');
-        busy.hidden = false;
+        stop();
+        const mine = (controller = new AbortController());
+        desk.setAttribute('aria-busy', 'true');
         try {
             const response = await fetchImpl(url, {
                 headers: { [form.dataset.resultsHeader]: '1', Accept: 'text/html' },
                 credentials: 'same-origin',
-                signal: controller.signal,
+                signal: mine.signal,
             });
-            if (!response.ok) throw new Error(`Accounts: HTTP ${response.status}`);
+            if (!response.ok || response.redirected) throw new Error(`Accounts: HTTP ${response.status}`);
+            const html = await response.text();
+            if (mine.signal.aborted) return;
             // Our own server's Blade output for this same list (every value escaped), from this page's own URL.
-            results.innerHTML = await response.text();
+            results.innerHTML = html;
+            results.scrollTop = 0;
             history.replaceState(null, '', url);
+            document.dispatchEvent(new CustomEvent('desk:address'));
             document.querySelectorAll('[data-keeps-search]').forEach((link) => {
                 link.href = withSearch(link.getAttribute('href'), input.value);
             });
@@ -90,10 +99,10 @@ export function initAccountsSearch(form, fetchImpl = (...args) => fetch(...args)
             if (error.name !== 'AbortError') window.location.assign(url);
             return;
         }
-        results.removeAttribute('aria-busy');
-        busy.hidden = true;
+        controller = null;
+        desk.removeAttribute('aria-busy');
     };
-    const search = () => load(listUrl(form.action, Object.fromEntries(new FormData(form))));
+    const search = () => load(listUrl(window.location.pathname, Object.fromEntries(new FormData(form))));
 
     input.addEventListener('input', () => {
         clearTimeout(timer);
@@ -101,22 +110,27 @@ export function initAccountsSearch(form, fetchImpl = (...args) => fetch(...args)
     });
     form.addEventListener('submit', (event) => {
         event.preventDefault();
-        clearTimeout(timer);
         search();
     });
     results.addEventListener('click', (event) => {
-        const link = event.target.closest('a');
-        if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        if (link.matches('[data-clear-search]')) {
-            event.preventDefault();
-            input.value = '';
-            search();
-            input.focus();
-        } else if (link.closest('nav[aria-label="Pages"]')) {
-            event.preventDefault();
-            load(link.href).then(() => results.closest('section').scrollIntoView({ block: 'start', behavior: 'smooth' }));
-        }
+        if (!event.target.closest('[data-clear-search]') || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        input.value = '';
+        search();
+        input.focus();
     });
+    document.addEventListener('desk:shown', () => {
+        stop();
+        if (document.activeElement !== input) input.value = new URL(window.location.href).searchParams.get('q') ?? '';
+    });
+}
+
+/** The open account's tools, on load and each time another account is opened in place. */
+export function initOpenAccount(root) {
+    const password = root.querySelector('form[data-password-tools]');
+    const deleteForm = root.querySelector('form[data-account-delete]');
+    if (password) initPasswordTools(password);
+    if (deleteForm) initAccountDelete(deleteForm);
 }
 
 export function initAccountCreate(form) {
@@ -145,12 +159,13 @@ export function initAccountCreate(form) {
         const last = field('last_name').value;
         const name = [first, field('middle_name').value, last].map((part) => part.trim()).filter(Boolean).join(' ');
         preview('initials').textContent = initialsOf(first, last);
+        preview('initials').dataset.role = role;
         preview('name').textContent = name || 'New account';
         preview('role').textContent = roleLabels[role] ?? '';
-        preview('email').textContent = field('email').value.trim() || '—';
-        preview('school_id').textContent = field('school_id').value.trim() || '—';
+        preview('email').textContent = field('email').value.trim() || 'Not yet';
+        preview('school_id').textContent = field('school_id').value.trim() || 'None';
         const program = field('program_code');
-        preview('program_code').textContent = !program.disabled && program.value ? program.selectedOptions[0].textContent.trim() : '—';
+        preview('program_code').textContent = !program.disabled && program.value ? program.selectedOptions[0].textContent.trim() : 'None';
         const trusted = field('trusted_for_alerts');
         preview('trusted').hidden = !(trusted && !trusted.disabled && trusted.checked);
     };
@@ -162,7 +177,7 @@ export function initAccountCreate(form) {
 }
 
 /**
- * Temporary password tools (Create account, and "Set temporary password" on an account page): Generate fills it in
+ * Temporary password tools (Create account, and "Forgot their password" on an open account): Make one fills it in
  * and shows it, Show toggles it, Copy puts it on the clipboard. Without JavaScript the buttons stay hidden and the
  * field still works.
  */
@@ -182,13 +197,13 @@ export function initPasswordTools(form) {
     generateButton.addEventListener('click', () => {
         password.value = generatePassword();
         setShown(true);
-        status.textContent = 'Password generated. Copy it before you save.';
+        status.textContent = 'Made one. Copy it before you save.';
         password.dispatchEvent(new Event('input', { bubbles: true }));
     });
     showButton.addEventListener('click', () => setShown(password.type === 'password'));
     copyButton.addEventListener('click', async () => {
         if (!password.value) {
-            status.textContent = 'Type or generate a password first.';
+            status.textContent = 'Type a password or make one first.';
             return;
         }
         try {
@@ -208,7 +223,7 @@ export function initAccountDelete(form) {
     };
     input.addEventListener('input', sync);
     sync();
-    // Opening the Danger zone puts the cursor in the box.
+    // Opening "Delete this account" puts the cursor in the box.
     form.closest('details')?.addEventListener('toggle', (event) => {
         if (event.target.open) input.focus();
     });

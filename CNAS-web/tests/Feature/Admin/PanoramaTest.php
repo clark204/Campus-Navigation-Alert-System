@@ -74,13 +74,34 @@ class PanoramaTest extends TestCase
     }
 
     /**
-     * The list page's row for one photo.
+     * The list as a person reads it: the names of the photos under each heading, with what is still wrong with them.
+     *
+     * @return array<string, list<string>>
      */
-    private function row(string $html, string $code): string
+    private function photosByHeading(): array
     {
-        $this->assertSame(1, preg_match('/data-panorama-row="'.$code.'".*?<\/tr>/s', $html, $match), "row {$code}");
+        $html = $this->actingAs($this->admin())->get(route('admin.panoramas.index'))->assertOk()->getContent();
+        $groups = [];
+        foreach (array_slice(explode('<div data-group>', $html), 1) as $group) {
+            preg_match('/<h3>(.*?)<span data-count>(\d+)</', $group, $heading);
+            preg_match_all('/<li data-place="(pn\d+)".*?<\/li>/s', $group, $tiles, PREG_SET_ORDER);
+            $this->assertCount((int) $heading[2], $tiles, $heading[1]);
+            foreach ($tiles as [$tile, $code]) {
+                $groups[$heading[1]][] = preg_match('/<em>(.*?)<\/em>/', $tile, $needs) ? "{$code}: {$needs[1]}" : $code;
+            }
+        }
 
-        return $match[0];
+        return $groups;
+    }
+
+    /**
+     * The photos as the page hands them to its script, by code.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function photosOnThePage(): array
+    {
+        return $this->actingAs($this->admin())->get(route('admin.panoramas.index'))->assertOk()->viewData('photos')->keyBy('code')->all();
     }
 
     public function test_only_admins_can_open_or_change_the_photos(): void
@@ -101,36 +122,93 @@ class PanoramaTest extends TestCase
         $this->actingAs($this->admin())->get(route('admin.panoramas.index'))->assertOk()->assertSee('360° photos');
     }
 
-    public function test_the_list_shows_every_photo_in_code_order_with_its_badges(): void
+    public function test_the_list_puts_photos_to_check_first_then_hidden_ones_then_the_others_by_building(): void
     {
         // A walkway along latitude 8.5412; 0.0002° of latitude is about 22 m.
         Path::factory()->create(['line' => [[124.7480, 8.5412], [124.7486, 8.5412]]]);
-        Panorama::factory()->visible()->create(['code' => 'pn10', 'name' => 'On the walkway', 'latitude' => 8.54121, 'longitude' => 124.7483]);
-        Panorama::factory()->create(['code' => 'pn2', 'name' => 'Under the trees', 'latitude' => 8.5414, 'longitude' => 124.7483]);
-        Panorama::factory()->withNorth()->create(['code' => 'pn3', 'name' => 'Upstairs', 'floor' => 2]);
+        Building::factory()->create(['name' => 'Library', 'outline' => [[[124.7480, 8.5413], [124.7481, 8.5413], [124.7481, 8.5414], [124.7480, 8.5414], [124.7480, 8.5413]]]]);
+        Building::factory()->create(['name' => 'Court', 'outline' => [[[124.7485, 8.5413], [124.7486, 8.5413], [124.7486, 8.5414], [124.7485, 8.5414], [124.7485, 8.5413]]]]);
+        $onTheWalkway = ['latitude' => 8.5412, 'longitude' => 124.7480];
+        Panorama::factory()->visible()->create(['code' => 'pn1', 'name' => 'Point 10', ...$onTheWalkway]);
+        Panorama::factory()->visible()->create(['code' => 'pn2', 'name' => 'Point 9', ...$onTheWalkway]);
+        Panorama::factory()->visible()->create(['code' => 'pn3', 'name' => 'Point 8', ...$onTheWalkway, 'longitude' => 124.7486]);
+        Panorama::factory()->withNorth()->create(['code' => 'pn4', 'name' => 'Point 7', ...$onTheWalkway]);
+        Panorama::factory()->create(['code' => 'pn5', 'name' => 'Point 6', ...$onTheWalkway]);
+        Panorama::factory()->visible()->create(['code' => 'pn6', 'name' => 'Point 5', ...$onTheWalkway, 'latitude' => 8.5414]);
+        Panorama::factory()->withNorth()->create(['code' => 'pn7', 'name' => 'Point 4', ...$onTheWalkway, 'floor' => 2]);
 
-        $html = $this->actingAs($this->admin())->get(route('admin.panoramas.index'))
+        $this->assertSame([
+            'To check' => ['pn7: No walkway on this floor', 'pn6: 22 m from a walkway', 'pn5: North not set'],
+            'Hidden from users' => ['pn4'],
+            'Near Court' => ['pn3'],
+            'Near Library' => ['pn2', 'pn1'],
+        ], $this->photosByHeading());
+    }
+
+    public function test_a_photo_says_where_it_is_and_can_be_searched_by_its_name_code_place_and_state(): void
+    {
+        Path::factory()->create(['line' => [[124.7480, 8.5412], [124.7486, 8.5412]]]);
+        // Around the photo: a photo inside a building is near that one, not the one whose wall is closest.
+        Building::factory()->create(['name' => 'Hall', 'outline' => [[[124.7470, 8.5402], [124.7490, 8.5402], [124.7490, 8.5422], [124.7470, 8.5422], [124.7470, 8.5402]]]]);
+        Building::factory()->create(['name' => 'Court', 'outline' => [[[124.74801, 8.5413], [124.7481, 8.5413], [124.7481, 8.5414], [124.74801, 8.5414], [124.74801, 8.5413]]]]);
+        Panorama::factory()->visible()->create(['code' => 'pn1', 'name' => 'Main Gate', 'latitude' => 8.5412, 'longitude' => 124.7480]);
+        Panorama::factory()->create(['code' => 'pn2', 'name' => 'Trees', 'latitude' => 8.5414, 'longitude' => 124.7480]);
+        Panorama::factory()->withNorth()->create(['code' => 'pn3', 'name' => 'Upstairs', 'latitude' => 8.5412, 'longitude' => 124.7480, 'floor' => 2]);
+
+        $photos = $this->photosOnThePage();
+
+        $this->assertSame('Near Hall, pn1', $photos['pn1']['where']);
+        $this->assertSame('main gate pn1 near hall shown', $photos['pn1']['search']);
+        $this->assertSame('22 m from a walkway, pn2', $photos['pn2']['where']);
+        $this->assertSame('trees pn2 near hall north not set 22 m from a walkway hidden', $photos['pn2']['search']);
+        $this->assertSame('No walkway on this floor, 2nd floor, pn3', $photos['pn3']['where']);
+    }
+
+    public function test_the_map_says_how_many_photos_people_can_see(): void
+    {
+        Panorama::factory()->visible()->create();
+        $legend = fn (): string => trim(preg_replace('/\s+/', ' ', strip_tags(Str::betweenFirst($this->listing(), 'data-legend hidden>', '</p>'))));
+        $this->assertSame('The photo is shown to users', $legend());
+
+        Panorama::factory()->visible()->create();
+        $this->assertSame('All 2 photos are shown to users', $legend());
+
+        Panorama::factory()->withNorth()->create();
+        $this->assertSame('2 shown to users 1 not shown', $legend());
+    }
+
+    public function test_the_actions_under_the_open_photo_are_real_forms_and_links(): void
+    {
+        Panorama::factory()->visible()->create();
+
+        $html = $this->listing();
+
+        foreach (['visibility', 'replace', 'destroy'] as $action) {
+            $this->assertMatchesRegularExpression('/<form method="POST"[^>]*data-url="'.preg_quote(route("admin.panoramas.{$action}", '__CODE__'), '/').'"/', $html);
+        }
+        $this->assertStringContainsString('data-url="'.route('admin.panoramas.map', ['photo' => '__CODE__']).'"', $html);
+    }
+
+    public function test_without_photos_the_page_says_how_to_add_the_first_one(): void
+    {
+        $this->actingAs($this->admin())->get(route('admin.panoramas.index'))
             ->assertOk()
-            ->assertSeeInOrder(['Under the trees', 'Upstairs', 'On the walkway'])
-            ->getContent();
+            ->assertSee('No 360° photos yet')
+            ->assertSee('data-open-upload', false)
+            ->assertDontSee('data-photos', false)
+            ->assertDontSee('data-open-replace', false);
+    }
 
-        $onWalkway = $this->row($html, 'pn10');
-        $this->assertStringContainsString('Shown', $onWalkway);
-        $this->assertStringNotContainsString('North not set', $onWalkway);
-        $this->assertStringNotContainsString('Check position', $onWalkway);
-        $this->assertMatchesRegularExpression('/>\s*Hide</', $onWalkway);
+    public function test_without_a_campus_map_the_empty_page_sends_the_admin_to_map_data(): void
+    {
+        Building::query()->delete();
+        CampusMap::forgetPayload();
 
-        $underTrees = $this->row($html, 'pn2');
-        $this->assertStringContainsString('Hidden', $underTrees);
-        $this->assertStringContainsString('North not set', $underTrees);
-        $this->assertStringContainsString('Check position', $underTrees);
-        $this->assertStringContainsString('22 m from a walkway', $underTrees);
-        $this->assertMatchesRegularExpression('/<button type="submit" disabled/', $underTrees);
-
-        $upstairs = $this->row($html, 'pn3');
-        $this->assertStringContainsString('Check position', $upstairs);
-        $this->assertStringContainsString('no walkway on this floor', $upstairs);
-        $this->assertDoesNotMatchRegularExpression('/<button type="submit" disabled/', $upstairs);
+        $this->actingAs($this->admin())->get(route('admin.panoramas.index'))
+            ->assertOk()
+            ->assertSee('there is no map yet')
+            ->assertSee(route('admin.map.index'), false)
+            ->assertDontSee('data-open-upload', false);
     }
 
     public function test_an_uploaded_photo_is_added_hidden_at_its_gps_position(): void
@@ -269,7 +347,7 @@ class PanoramaTest extends TestCase
         $this->assertSame([], $this->apiCodes());
 
         $this->actingAs($this->admin())->patch(route('admin.panoramas.visibility', $photo), ['is_visible' => '1'])
-            ->assertRedirect(route('admin.panoramas.index'))
+            ->assertRedirect(route('admin.panoramas.index')."#photo-{$photo->code}")
             ->assertSessionHas('status', 'Gate is now shown to users.');
         $this->assertSame([$photo->code], $this->apiCodes());
 
@@ -317,6 +395,14 @@ class PanoramaTest extends TestCase
         $this->assertSame(124.7482424, $points[1]['longitude']);
     }
 
+    public function test_without_photos_the_edit_map_says_what_to_do_first(): void
+    {
+        $this->actingAs($this->admin())->get(route('admin.panoramas.map'))
+            ->assertOk()
+            ->assertSee('No photos yet')
+            ->assertDontSee('data-panorama-map-editor', false);
+    }
+
     public function test_the_route_debug_list_gives_admins_every_photo_with_why_it_may_be_skipped(): void
     {
         Panorama::factory()->visible(45)->create(['code' => 'pn2', 'name' => 'Walkway']);
@@ -352,75 +438,9 @@ class PanoramaTest extends TestCase
             ->assertSee('data-dbg="panoramas"', false)->assertDontSee('data-dbg-panoramas=', false);
     }
 
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function listing(array $query = []): string
+    private function listing(): string
     {
-        return $this->actingAs($this->admin())->get(route('admin.panoramas.index', $query))->assertOk()->getContent();
-    }
-
-    /** The codes of the rows on a list page, in order. */
-    private function rowCodes(string $html): array
-    {
-        preg_match_all('/data-panorama-row="(pn\d+)"/', $html, $matches);
-
-        return $matches[1];
-    }
-
-    public function test_the_list_shows_five_photos_a_page_with_pagination(): void
-    {
-        foreach (range(1, 6) as $number) {
-            Panorama::factory()->create(['code' => "pn{$number}", 'name' => "Photo {$number}"]);
-        }
-
-        $first = $this->listing();
-        $this->assertSame(['pn1', 'pn2', 'pn3', 'pn4', 'pn5'], $this->rowCodes($first));
-        $this->assertStringContainsString('6 photos', $first);
-
-        $second = $this->listing(['page' => 2]);
-        $this->assertSame(['pn6'], $this->rowCodes($second));
-    }
-
-    public function test_the_list_searches_by_name_or_code(): void
-    {
-        Panorama::factory()->create(['code' => 'pn1', 'name' => 'Main gate']);
-        Panorama::factory()->create(['code' => 'pn2', 'name' => 'Library']);
-        Panorama::factory()->create(['code' => 'pn3', 'name' => 'Gate house']);
-
-        $this->assertSame(['pn1', 'pn3'], $this->rowCodes($this->listing(['q' => 'GATE'])));
-        $this->assertSame(['pn2'], $this->rowCodes($this->listing(['q' => 'pn2'])));
-        $this->assertStringContainsString('No photos match this search or filter.', $this->listing(['q' => 'nowhere']));
-    }
-
-    public function test_the_list_filters_by_status(): void
-    {
-        Path::factory()->create(['line' => [[124.7480, 8.5412], [124.7486, 8.5412]]]);
-        // On the walkway, shown.
-        Panorama::factory()->visible()->create(['code' => 'pn1', 'latitude' => 8.54121, 'longitude' => 124.7483]);
-        // Under the trees: hidden, no north, 22 m from the walkway.
-        Panorama::factory()->create(['code' => 'pn2', 'latitude' => 8.5414, 'longitude' => 124.7483]);
-        // Upstairs, no walkway there: hidden, north set, check position.
-        Panorama::factory()->withNorth()->create(['code' => 'pn3', 'floor' => 2]);
-
-        $this->assertSame(['pn1'], $this->rowCodes($this->listing(['status' => 'shown'])));
-        $this->assertSame(['pn2', 'pn3'], $this->rowCodes($this->listing(['status' => 'hidden'])));
-        $this->assertSame(['pn2'], $this->rowCodes($this->listing(['status' => 'no_north'])));
-        $this->assertSame(['pn2', 'pn3'], $this->rowCodes($this->listing(['status' => 'check'])));
-        $this->assertSame(['pn1', 'pn2', 'pn3'], $this->rowCodes($this->listing(['status' => 'all'])));
-        $this->assertSame(['pn1', 'pn2', 'pn3'], $this->rowCodes($this->listing(['status' => 'unknown'])));
-    }
-
-    public function test_the_list_keeps_the_search_and_filter_across_pages(): void
-    {
-        foreach (range(1, 7) as $number) {
-            Panorama::factory()->create(['code' => "pn{$number}", 'name' => $number <= 6 ? "Gate {$number}" : 'Library']);
-        }
-
-        $html = $this->listing(['q' => 'gate']);
-        $this->assertStringContainsString('q=gate', $html);
-        $this->assertSame(['pn1', 'pn2', 'pn3', 'pn4', 'pn5'], $this->rowCodes($html));
-        $this->assertSame(['pn6'], $this->rowCodes($this->listing(['q' => 'gate', 'page' => 2])));
+        return $this->actingAs($this->admin())->get(route('admin.panoramas.index'))->assertOk()->getContent();
     }
 
     /**
@@ -520,20 +540,6 @@ class PanoramaTest extends TestCase
         $this->get(route('admin.panoramas.map'))->assertRedirect(route('login'));
         $this->actingAs($student)->get(route('admin.panoramas.map'))->assertForbidden();
         $this->actingAs($this->admin())->get(route('admin.panoramas.map'))->assertOk()->assertSee('data-panorama-map-editor', false);
-    }
-
-    public function test_the_list_is_headed_all_photos_with_the_count(): void
-    {
-        Panorama::factory()->create(['code' => 'pn1']);
-        Panorama::factory()->create(['code' => 'pn2']);
-
-        $html = $this->actingAs($this->admin())->get(route('admin.panoramas.index'))
-            ->assertOk()
-            ->assertSee('All photos')
-            ->assertSee('(2 in total)')
-            ->getContent();
-
-        $this->assertStringNotContainsString('>Photo points <', $html);
     }
 
     public function test_the_upload_form_is_in_a_dialog_opened_from_the_page_button(): void

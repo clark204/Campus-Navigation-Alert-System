@@ -241,7 +241,7 @@ class MobileAppDownloadTest extends TestCase
             ->assertSee('Download APK');
     }
 
-    public function test_admin_settings_show_the_card_above_the_link_setting_only_when_enabled(): void
+    public function test_admin_settings_show_the_card_with_the_link_setting_only_when_enabled(): void
     {
         $admin = $this->admin();
 
@@ -253,7 +253,7 @@ class MobileAppDownloadTest extends TestCase
         $this->enable();
         $this->actingAs($admin)->withHeader('User-Agent', self::DESKTOP)->get(route('admin.settings', ['tab' => 'mobile-app']))
             ->assertOk()
-            ->assertSeeInOrder(['id="app-card-title"', 'Scan with your Android phone', 'APK download link'], false)
+            ->assertSeeInOrder(['APK download link', 'id="app-card-title"', 'Scan with your Android phone'], false)
             ->assertSee('value="'.self::APK.'"', false);
     }
 }

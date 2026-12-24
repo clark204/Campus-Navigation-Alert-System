@@ -64,7 +64,7 @@ class AcademicTermTest extends TestCase
         $this->actingAs($this->admin())->get(SettingsController::tabUrl('academic-term'))
             ->assertOk()
             ->assertSee('id="academic-term" role="tabpanel" aria-labelledby="tab-academic-term"', false)
-            ->assertSeeInOrder(['Current term', 'AY 2026-2027, 1st Semester', 'All terms'])
+            ->assertSeeInOrder(['data-now', 'AY 2026-2027, 1st Semester', 'Current term', 'Add a term'])
             ->assertSee('AY 2025-2026, 2nd Semester')
             ->assertSee('data-confirm="Set AY 2025-2026, 2nd Semester as current? Students can then only register with a COR for this term."', false);
     }
