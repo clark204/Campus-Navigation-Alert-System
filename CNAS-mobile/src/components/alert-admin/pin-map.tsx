@@ -4,7 +4,7 @@ import Svg, { Circle, Polygon } from 'react-native-svg';
 
 import { svgPoints, useCampusMap, type CampusMap } from '@/lib/campus-map';
 import { colors, type } from '@/theme';
-import { DestinationPin } from '../navigation/map-layers';
+import { DangerSpot } from '../navigation/map-layers';
 import { useMapFrame, ZoomableMap, type MapFrame } from '../zoomable-map';
 
 type Position = [number, number];
@@ -14,16 +14,13 @@ type Props = {
   radius: number | null;
   buildingCodes: string[];
   onTap: (position: Position, map: CampusMap) => void;
-  /** Space kept free at the top and bottom (the header and the sheet). */
-  top: number;
-  bottom: number;
 };
 
 /**
  * The incident map of the send form: the zoomable campus map; a tap drops the pin. The danger zone is a red circle and
  * the affected buildings are filled red, like the web picker (alert-picker.js).
  */
-export function PinMap({ pin, radius, buildingCodes, onTap, top, bottom }: Props) {
+export function PinMap({ pin, radius, buildingCodes, onTap }: Props) {
   const { map, loading } = useCampusMap();
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const onLayout = (event: LayoutChangeEvent) => {
@@ -34,7 +31,7 @@ export function PinMap({ pin, radius, buildingCodes, onTap, top, bottom }: Props
   return (
     <View style={styles.fill} onLayout={onLayout}>
       {map && size ? (
-        <Inner map={map} width={size.width} height={size.height} pin={pin} radius={radius} buildingCodes={buildingCodes} onTap={onTap} top={top} bottom={bottom} />
+        <Inner map={map} width={size.width} height={size.height} pin={pin} radius={radius} buildingCodes={buildingCodes} onTap={onTap} />
       ) : (
         <View style={styles.center}>
           {loading ? <ActivityIndicator color={colors.primary} size="large" /> : <Text style={type.body}>The map hasn’t loaded. Check your internet connection.</Text>}
@@ -44,20 +41,16 @@ export function PinMap({ pin, radius, buildingCodes, onTap, top, bottom }: Props
   );
 }
 
-function Inner({ map, width, height, pin, radius, buildingCodes, onTap, top, bottom }: Props & { map: CampusMap; width: number; height: number }) {
-  const frame = useMapFrame(map, width, height, top, bottom);
-  const [dropKey, setDropKey] = useState(0);
+function Inner({ map, width, height, pin, radius, buildingCodes, onTap }: Props & { map: CampusMap; width: number; height: number }) {
+  const frame = useMapFrame(map, width, height, 12, 12);
   if (!frame) return null;
   return (
     <ZoomableMap
       map={map}
       frame={frame}
-      onTap={(position) => {
-        setDropKey((key) => key + 1);
-        onTap(position, map);
-      }}
+      onTap={(position) => onTap(position, map)}
       overlay={<Danger map={map} frame={frame} pin={pin} radius={radius} buildingCodes={buildingCodes} />}>
-      {pin && <DestinationPin frame={frame} coord={pin} dropKey={dropKey} color={colors.alarm} />}
+      {pin && <DangerSpot frame={frame} coord={pin} />}
     </ZoomableMap>
   );
 }
@@ -80,6 +73,6 @@ function Danger({ map, frame, pin, radius, buildingCodes }: { map: CampusMap; fr
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: '#d5e8c3' },
+  fill: { flex: 1, backgroundColor: colors.field },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
 });

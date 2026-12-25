@@ -31,6 +31,15 @@ export async function firstHelpFix(): Promise<{ fix: HelpFix | null; denied: boo
   }
 }
 
+/** Ask to use the phone's location for "Share my location". */
+export async function allowLocation(): Promise<boolean> {
+  try {
+    return (await Location.requestForegroundPermissionsAsync()).status === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * While `open` (this user's "I need help" on an active emergency, not yet helped): watch the position when `share`
  * (only while the app is open; no background location) and post it to /api/alerts/{id}/help/ping every PING_MS
@@ -61,18 +70,6 @@ export function useHelpTracker({
     let fix: HelpFix | null = null;
     let stopWatching = () => {};
 
-    if (share) {
-      watchLocation(
-        ({ coords }) => {
-          fix = { latitude: coords.latitude, longitude: coords.longitude, accuracy: Number.isFinite(coords.accuracy) ? Math.round(coords.accuracy) : null };
-        },
-        () => {},
-      ).then(({ stop }) => {
-        if (cancelled) stop();
-        else stopWatching = stop;
-      });
-    }
-
     const ping = async () => {
       try {
         const result = await api<{ help: HelpState | null }>(`/alerts/${alertId}/help/ping`, { method: 'POST', body: share && fix ? fix : {} });
@@ -82,6 +79,21 @@ export function useHelpTracker({
         // Offline for a moment: try again at the next ping.
       }
     };
+    if (share) {
+      watchLocation(
+        ({ coords }) => {
+          const first = fix === null;
+          fix = { latitude: coords.latitude, longitude: coords.longitude, accuracy: Number.isFinite(coords.accuracy) ? Math.round(coords.accuracy) : null };
+          // The first position goes right away: the request itself was sent without waiting for one.
+          if (first && !cancelled) ping();
+        },
+        () => {},
+      ).then(({ stop }) => {
+        if (cancelled) stop();
+        else stopWatching = stop;
+      });
+    }
+
     const timer = setInterval(ping, PING_MS);
 
     return () => {

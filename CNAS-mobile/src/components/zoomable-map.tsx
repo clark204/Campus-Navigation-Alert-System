@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { useAlerts } from '@/lib/alerts';
 import { affectedCodes, buildingLabel, centroid, projectionFor, type CampusMap, type Projection } from '@/lib/campus-map';
-import { fonts } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { CampusSvg } from './campus-svg';
 
 export const MIN_SCALE = 1;
@@ -106,6 +106,10 @@ type Props = {
   onUserMove?: () => void;
   /** Ground walkways fade while an upper floor is shown. */
   walkwayOpacity?: number;
+  /** The building picked or walked to, in gold. */
+  lit?: string | null;
+  /** Where pins stand: names keep clear of them. */
+  avoid?: Position[];
   /** The part of the screen the camera centers in (between the cards); the frame's by default. */
   viewport?: { top: number; bottom: number };
   /**
@@ -120,7 +124,7 @@ type Props = {
 };
 
 /** The campus map: pinch to zoom, drag to pan, double-tap to zoom in or back out, building names. */
-export function ZoomableMap({ map, frame, overlay, children, camera, onUserMove, walkwayOpacity = 1, viewport, onTap, rotatable = false, rotation: sharedRotation }: Props) {
+export function ZoomableMap({ map, frame, overlay, children, camera, onUserMove, walkwayOpacity = 1, lit, avoid, viewport, onTap, rotatable = false, rotation: sharedRotation }: Props) {
   const { banner } = useAlerts();
   const { width, height, projection, viewBox } = frame;
   const half = useMemo(() => ({ x: width / 2, y: height / 2 }), [width, height]);
@@ -135,6 +139,8 @@ export function ZoomableMap({ map, frame, overlay, children, camera, onUserMove,
   const tx = useDerivedValue(() => px.get() - half.x - scale.get() * turn(cx.get() - half.x, cy.get() - half.y, rotation.get()).x);
   const ty = useDerivedValue(() => py.get() - half.y - scale.get() * turn(cx.get() - half.x, cy.get() - half.y, rotation.get()).y);
   const start = useSharedValue({ scale: 1, dx: 0, dy: 0 });
+  // Where the camera last put everything in view: a double tap goes back to it.
+  const rest = useSharedValue({ scale: 1, cx: half.x, cy: half.y, px: half.x, py: half.y });
   const moved = () => onUserMove?.();
 
   // Keep some of the map on screen however far it is dragged: the screen point (x, y) for the pivot, held so the map's
@@ -183,15 +189,16 @@ export function ZoomableMap({ map, frame, overlay, children, camera, onUserMove,
     numberOfTaps: 2,
     onActivate: (event) => {
       scheduleOnRN(moved);
-      if (scale.get() > 1.5) {
-        scale.set(withTiming(1));
-        cx.set(withTiming(half.x));
-        cy.set(withTiming(half.y));
-        px.set(withTiming(half.x));
-        py.set(withTiming(half.y));
+      const home = rest.get();
+      if (scale.get() > home.scale * 1.5) {
+        scale.set(withTiming(home.scale));
+        cx.set(withTiming(home.cx));
+        cy.set(withTiming(home.cy));
+        px.set(withTiming(home.px));
+        py.set(withTiming(home.py));
         return;
       }
-      const next = 2.5;
+      const next = Math.min(MAX_SCALE, home.scale * 2.5);
       const { dx, dy } = offsetAt(event.x, event.y);
       const d = turn(dx, dy, rotation.get());
       scale.set(withTiming(next));
@@ -246,6 +253,7 @@ export function ZoomableMap({ map, frame, overlay, children, camera, onUserMove,
       const room = { w: width - SIDE_PADDING * 4, h: Math.max(freeBottom - freeTop - SIDE_PADDING * 2, 80) };
       next = Math.min(MAX_SCALE * 0.8, Math.max(MIN_SCALE, Math.min(room.w / Math.max(maxX - minX, 1), room.h / Math.max(maxY - minY, 1))));
     }
+    if ('fit' in camera) rest.set({ scale: next, cx: point.x, cy: point.y, px: target.x, py: target.y });
     const timing = { duration: camera.duration ?? 600, easing: Easing.out(Easing.cubic) };
     scale.set(withTiming(next, timing));
     rotation.set(withTiming(angle, timing));
@@ -261,15 +269,26 @@ export function ZoomableMap({ map, frame, overlay, children, camera, onUserMove,
     transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { rotate: `${rotation.get()}deg` }, { scale: scale.get() }],
   }));
 
+  const avoidKey = JSON.stringify(avoid);
   const labels = useMemo(
     () =>
       placeLabels(
         map.buildings
           .filter((b) => b.type !== 'campus')
-          .map((b) => ({ id: b.id, name: buildingLabel(map, b), at: frame.metersToScreen(centroid(projection, b.ring)), area: area(projection, b.ring) })),
+          .map((b) => ({
+            id: b.id,
+            name: buildingLabel(map, b),
+            field: b.type === 'evacuation',
+            at: frame.metersToScreen(centroid(projection, b.ring)),
+            wide: widest(projection, b.ring) * frame.k,
+            first: b.id === lit || affectedCodes(banner).includes(b.id),
+          })),
         rotatable,
+        (avoid ?? []).map(frame.toScreen),
       ),
-    [map, frame, projection, rotatable],
+    // `avoid` is a new list at every render; its points say when it changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [map, frame, projection, rotatable, lit, banner, avoidKey],
   );
 
   const transform = useMemo(() => ({ scale, rotation, tx, ty, half }), [scale, rotation, tx, ty, half]);
@@ -279,14 +298,14 @@ export function ZoomableMap({ map, frame, overlay, children, camera, onUserMove,
       <GestureDetector gesture={gesture}>
         <View style={StyleSheet.absoluteFill} collapsable={false}>
           <Animated.View style={[StyleSheet.absoluteFill, mapStyle]}>
-            <CampusSvg map={map} projection={projection} viewBox={viewBox} width={width} height={height} affected={affectedCodes(banner)} walkwayOpacity={walkwayOpacity} />
+            <CampusSvg map={map} projection={projection} viewBox={viewBox} width={width} height={height} affected={affectedCodes(banner)} lit={lit} walkwayOpacity={walkwayOpacity} />
             {overlay}
           </Animated.View>
 
           {labels.map((label) => (
             <Anchored key={label.id} at={label.at} showAt={label.showAt}>
               <View style={styles.labelBox}>
-                <Text style={styles.label} numberOfLines={1}>
+                <Text style={[styles.label, label.field && styles.labelField]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                   {label.name}
                 </Text>
               </View>
@@ -300,40 +319,46 @@ export function ZoomableMap({ map, frame, overlay, children, camera, onUserMove,
 }
 
 const LABEL_HEIGHT = 16;
-const LABEL_MAX_WIDTH = 120;
+const LABEL_MAX_WIDTH = 130;
 const labelWidth = (name: string) => Math.min(name.length * 6.6 + 6, LABEL_MAX_WIDTH);
+// The space a pin takes: names keep out of it.
+const PIN_SPACE = { width: 40, height: 60 };
 
-/** Square meters of an outline (shoelace), to give bigger buildings their name first. */
-function area(projection: Projection, ring: [number, number][]): number {
+/** How far an outline reaches, in meters: its name shows once it about fits on it. */
+function widest(projection: Projection, ring: [number, number][]): number {
   const points = ring.map(projection.project);
-  let sum = 0;
-  for (let i = 0; i < points.length - 1; i++) sum += points[i][0] * points[i + 1][1] - points[i + 1][0] * points[i][1];
-  return Math.abs(sum / 2);
+  return Math.max(...points.flatMap((p) => points.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))), 1);
 }
 
+type LabelItem = { id: string; name: string; field: boolean; at: Point; wide: number; first: boolean };
+
 /**
- * The zoom from which each name shows, so names never sit on top of each other: bigger buildings first, and a name
- * waits until the zoom pulls it clear of every name already showing at that zoom. Names stay upright when the map
- * turns, so on a map that can turn (`rotating`) two names must be clear in any direction: their distance apart counts,
- * against their widths.
+ * The zoom from which each name shows: once it about fits on its building, and so names never sit on top of each other
+ * or under a pin (`pins`, screen points). The picked building goes first, then the bigger ones; a name waits until the
+ * zoom pulls it clear of every name already showing at that zoom. Names stay upright when the map turns, so on a map
+ * that can turn (`rotating`) two names must be clear in any direction: their distance apart counts, against their widths.
  */
-function placeLabels(items: { id: string; name: string; at: Point; area: number }[], rotating = false) {
-  const placed: { id: string; name: string; at: Point; width: number; showAt: number }[] = [];
-  for (const item of [...items].sort((a, b) => b.area - a.area)) {
-    const width = labelWidth(item.name);
-    let showAt = 1;
-    for (const other of placed) {
-      const dx = Math.abs(item.at.x - other.at.x);
-      const dy = Math.abs(item.at.y - other.at.y);
-      // At zoom s the two centers are s × (dx, dy) apart; they stop overlapping once either gap is wide enough.
-      const separateAt = rotating
-        ? (width + other.width) / 2 / Math.max(Math.hypot(dx, dy), 1e-6)
-        : Math.min(dx > 0 ? (width + other.width) / 2 / dx : Infinity, dy > 0 ? LABEL_HEIGHT / dy : Infinity);
-      if (other.showAt < separateAt) showAt = Math.max(showAt, separateAt);
-    }
-    placed.push({ ...item, width, showAt: Math.min(showAt, MAX_SCALE) });
-  }
-  return placed;
+function placeLabels(items: LabelItem[], rotating: boolean, pins: Point[]) {
+  type Placed = { at: Point; width: number; height: number; showAt: number };
+  const taken: Placed[] = pins.map((at) => ({ at, ...PIN_SPACE, showAt: 0 }));
+  return [...items]
+    .sort((a, b) => Number(b.first) - Number(a.first) || b.wide - a.wide)
+    .map((item) => {
+      const width = labelWidth(item.name);
+      let showAt = Math.max(1, width / (item.wide * 1.25));
+      for (const other of taken) {
+        const dx = Math.abs(item.at.x - other.at.x);
+        const dy = Math.abs(item.at.y - other.at.y);
+        // At zoom s the two centers are s × (dx, dy) apart; they stop overlapping once either gap is wide enough.
+        const separateAt = rotating
+          ? (width + other.width) / 2 / Math.max(Math.hypot(dx, dy), 1e-6)
+          : Math.min(dx > 0 ? (width + other.width) / 2 / dx : Infinity, dy > 0 ? (LABEL_HEIGHT + other.height) / 2 / dy : Infinity);
+        if (other.showAt < separateAt) showAt = Math.max(showAt, separateAt);
+      }
+      taken.push({ at: item.at, width, height: LABEL_HEIGHT, showAt });
+      return { ...item, showAt };
+    })
+    .filter((item) => item.showAt < MAX_SCALE);
 }
 
 type AnchoredProps = {
@@ -375,12 +400,13 @@ const styles = StyleSheet.create({
   labelBox: { width: LABEL_MAX_WIDTH, alignItems: 'center' },
   label: {
     fontFamily: fonts.semibold,
-    fontSize: 12,
-    lineHeight: 15,
-    color: '#1C1917',
+    fontSize: 12.5,
+    lineHeight: 16,
+    color: colors.white,
     textAlign: 'center',
-    textShadowColor: 'rgba(255,255,255,0.95)',
-    textShadowRadius: 3,
+    textShadowColor: colors.primary,
+    textShadowRadius: 4,
     textShadowOffset: { width: 0, height: 0 },
   },
+  labelField: { color: '#123F1C', textShadowColor: '#CFE9C6' },
 });

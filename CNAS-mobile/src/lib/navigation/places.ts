@@ -1,12 +1,12 @@
-import { ordinal, type Navigation, type Place, type RouteOptions } from './engine';
+import type { IconName } from '@/components/icon';
+import { findRoute, ordinal, type Navigation, type Place, type Route } from './engine';
 
 /**
  * Where a trip goes. `targets` is one graph node or a set of them (the nearest reachable one wins, router.js).
  * - place: a gate or a room, as on the web's destination picker
  * - building: its nearest ground-floor door
- * - evacuation (next step, CNAS-web navigation/evacuation.js): the edge of the evacuation area, with `options` keeping
- *   the route off walkways in the danger zone and no pin at the end (the area itself is highlighted)
- * `options` is asked again on every reroute, so it can follow an alert that changes.
+ * - evacuation (safety.ts): the edge of the evacuation area, with its own `findRoute` that keeps off the danger, and no
+ *   pin at the end (the area itself is green)
  */
 export type Destination = {
   kind: 'place' | 'building' | 'evacuation';
@@ -15,11 +15,23 @@ export type Destination = {
   name: string;
   targets: string | Set<string>;
   place?: Place;
-  options?: () => RouteOptions;
+  /** Finds the way itself, from a graph node (the route to safety). */
+  findRoute?: (start: string) => Route | null;
   showPin?: boolean;
 };
 
-export type SearchResult = { key: string; title: string; detail: string; icon: 'pin' | 'home' | 'map'; destination: Destination };
+/** What a place is, as the finder's chips name it. */
+export type PlaceKind = 'classroom' | 'lab' | 'office' | 'cr' | 'gate';
+export const PLACE_KINDS: { value: PlaceKind; title: string; icon: IconName }[] = [
+  { value: 'classroom', title: 'Classrooms', icon: 'users' },
+  { value: 'lab', title: 'Labs', icon: 'screen' },
+  { value: 'office', title: 'Offices', icon: 'home' },
+  { value: 'cr', title: 'CR', icon: 'walk' },
+  { value: 'gate', title: 'Gates', icon: 'flag' },
+];
+
+/** `kind` is null for a building, and for a room without a known type. */
+export type SearchResult = { key: string; title: string; detail: string; kind: PlaceKind | null; destination: Destination };
 
 const ROOM_WORDS: Record<string, string> = {
   classroom: 'classroom room',
@@ -45,10 +57,10 @@ export function buildingName(navigation: Navigation, buildingId: string | undefi
 
 export const placeDestination = (place: Place): Destination => ({ kind: 'place', id: place.id, name: place.name, targets: place.nodeId, place });
 
-/** What a place is shown as under its name: "2nd floor · Engineering Building", "Gate". */
+/** What a place is shown as under its name: "2nd floor, Engineering Building", "Gate". */
 export function placeDetail(navigation: Navigation, place: Place): string {
   if (place.kind === 'gate') return 'Gate';
-  return [place.floor > 1 ? `${ordinal(place.floor)} floor` : 'Ground floor', buildingName(navigation, place.buildingId)].filter(Boolean).join(' · ');
+  return [place.floor > 1 ? `${ordinal(place.floor)} floor` : 'Ground floor', buildingName(navigation, place.buildingId)].filter(Boolean).join(', ');
 }
 
 const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -65,10 +77,11 @@ function index(navigation: Navigation): Entry[] {
 
   for (const place of navigation.places) {
     const building = buildingName(navigation, place.buildingId) ?? '';
-    const type = ROOM_WORDS[roomType.get(place.id) ?? ''] ?? '';
+    const roomKind = roomType.get(place.id) ?? '';
+    const type = ROOM_WORDS[roomKind] ?? '';
     const detail = placeDetail(navigation, place);
     entries.push({
-      result: { key: place.id, title: place.name, detail, icon: place.kind === 'gate' ? 'map' : 'pin', destination: placeDestination(place) },
+      result: { key: place.id, title: place.name, detail, kind: place.kind === 'gate' ? 'gate' : roomKind in ROOM_WORDS ? (roomKind as PlaceKind) : null, destination: placeDestination(place) },
       name: normalize(place.name),
       words: normalize(`${place.name} ${building} ${type} ${place.kind === 'gate' ? 'gate entrance exit' : ''} ${place.floor > 1 ? `${ordinal(place.floor)} floor` : 'ground floor'}`),
     });
@@ -86,8 +99,8 @@ function index(navigation: Navigation): Entry[] {
       result: {
         key: `building:${id}`,
         title: name,
-        detail: `Building · ${rooms} ${rooms === 1 ? 'room' : 'rooms'}`,
-        icon: 'home',
+        detail: `Building, ${rooms} ${rooms === 1 ? 'room' : 'rooms'}`,
+        kind: null,
         destination: { kind: 'building', id, name: navigation.data.landmarks.buildings[id]?.trim() || name, targets: new Set(doors) },
       },
       name: normalize(name),
@@ -120,38 +133,60 @@ export function searchPlaces(navigation: Navigation, query: string, limit = 30):
     .map(({ entry }) => entry.result);
 }
 
-export type ResultGroup = { title: string; results: SearchResult[] };
+// The Entrance Gate (the web's DEFAULT_START).
+const DEFAULT_START = 'p1';
 
-/**
- * Every place, with nothing typed: the same list and order as the web's start and destination pickers (main.js
- * fillPicker): Gates, then each building's rooms (buildings by name; rooms by floor, then name).
- */
-export function browsePlaces(navigation: Navigation): ResultGroup[] {
-  const byKey = new Map(index(navigation).map((entry) => [entry.result.key, entry.result]));
-  const resultFor = (place: Place) => byKey.get(place.id)!;
-  const gates = navigation.places.filter((p) => p.kind === 'gate').map(resultFor);
+/** Where a trip starts until the person picks another place. */
+export const startPlace = (navigation: Navigation): Place | null =>
+  navigation.placeById.get(DEFAULT_START) ?? navigation.places.find((place) => place.kind === 'gate') ?? null;
 
-  const byBuilding = new Map<string | undefined, Place[]>();
-  for (const place of navigation.places) {
-    if (place.kind !== 'room') continue;
-    byBuilding.set(place.buildingId, [...(byBuilding.get(place.buildingId) ?? []), place]);
-  }
-  const buildings = [...byBuilding].map(([id, rooms]) => ({
-    title: buildingName(navigation, id) ?? 'Other rooms',
-    results: rooms
-      .sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name, undefined, { numeric: true }))
-      .map(resultFor),
-  }));
-  buildings.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
-  return [...(gates.length ? [{ title: 'Gates', results: gates }] : []), ...buildings];
+// Rooms many people look for. A name the map doesn't have is left out.
+const QUICK = ['NEE 201', 'ComLab 1', 'IT Faculty Office'];
+
+/** Three rooms to go to with one tap, on Welcome and Home. */
+export function quickPlaces(navigation: Navigation): Place[] {
+  const rooms = navigation.places.filter((place) => place.kind === 'room');
+  const known = QUICK.map((name) => rooms.find((room) => room.name === name)).filter((room): room is Place => room !== undefined);
+  return [...known, ...rooms.filter((room) => !known.includes(room))].slice(0, QUICK.length);
 }
 
-/** A few places to start from with nothing typed: the buildings, by name. */
-export function suggestedPlaces(navigation: Navigation): SearchResult[] {
+/** The walk from the gate to a place: Welcome's picture, and "1 min walk" beside a room. */
+export function routeFromGate(navigation: Navigation, place: Place): Route | null {
+  const start = startPlace(navigation);
+  return start && findRoute(navigation.graph, start.nodeId, place.nodeId);
+}
+
+const distances = new WeakMap<Navigation, Map<string, Map<string, number>>>();
+
+/** How far every place is on foot from `start`, in meters, by result key. Worked out once for each start. */
+export function metersFrom(navigation: Navigation, start: Place): Map<string, number> {
+  const known = distances.get(navigation) ?? new Map<string, Map<string, number>>();
+  distances.set(navigation, known);
+  let meters = known.get(start.id);
+  if (!meters) {
+    meters = new Map();
+    for (const { result } of index(navigation)) {
+      const route = findRoute(navigation.graph, start.nodeId, result.destination.targets);
+      if (route) meters.set(result.key, route.length);
+    }
+    known.set(start.id, meters);
+  }
+  return meters;
+}
+
+/** Every room and gate, nearest first: what the finder shows before anything is typed. */
+export function nearestPlaces(navigation: Navigation, meters: Map<string, number>): SearchResult[] {
   return index(navigation)
-    .filter((entry) => entry.result.destination.kind === 'building')
+    .filter((entry) => entry.result.destination.kind === 'place')
     .map((entry) => entry.result)
-    .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+    .sort((a, b) => (meters.get(a.key) ?? Infinity) - (meters.get(b.key) ?? Infinity) || a.title.localeCompare(b.title, undefined, { numeric: true }));
+}
+
+/** A building's rooms, by floor and name. */
+export function roomsIn(navigation: Navigation, buildingId: string): Place[] {
+  return navigation.places
+    .filter((place) => place.kind === 'room' && place.buildingId === buildingId)
+    .sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
 /**

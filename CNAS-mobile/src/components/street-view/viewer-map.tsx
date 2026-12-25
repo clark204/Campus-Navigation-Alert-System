@@ -131,11 +131,11 @@ function PhotoSpot({ at, coneBearing, coneWidth }: { at: { x: number; y: number 
 }
 
 const styles = StyleSheet.create({
-  box: { flex: 1, backgroundColor: '#d5e8c3', overflow: 'hidden' },
+  box: { flex: 1, backgroundColor: colors.field, overflow: 'hidden' },
   spot: { width: CONE, height: CONE, alignItems: 'center', justifyContent: 'center' },
   // The cone's tip is the box's middle (the dot), so rotating the box turns it around the dot.
   cone: { position: 'absolute', top: 0, left: 0, width: CONE, height: CONE },
   dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 3, borderColor: colors.white, backgroundColor: STREET_VIEW_BLUE, elevation: 3, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
   miss: { position: 'absolute', top: 10, alignSelf: 'center', borderRadius: 16, backgroundColor: 'rgba(23,23,23,0.85)', paddingHorizontal: 12, paddingVertical: 6 },
-  missText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.white },
+  missText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, color: colors.white },
 });

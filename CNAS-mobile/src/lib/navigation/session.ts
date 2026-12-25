@@ -52,6 +52,7 @@ import {
 } from './engine';
 import { watchCompass, type LocationStatus } from './location';
 import type { Destination } from './places';
+import { NO_SAFE_ROUTE } from './safety';
 import { startStepSensor, type StepSensor } from './steps';
 import { voice } from './voice';
 
@@ -108,11 +109,14 @@ export function hereStart(navigation: Navigation, coord: LngLat): Start | null {
 
 export const placeStart = (place: Place): Start => ({ kind: 'place', name: place.name, nodeId: place.nodeId, place });
 
+const routeTo = (navigation: Navigation, start: string, to: Destination): Route | null =>
+  to.findRoute ? to.findRoute(start) : findRoute(navigation.graph, start, to.targets);
+
 /** The route and its directions, like updatePlan in main.js. */
 export function planRoute(navigation: Navigation, from: Start, to: Destination): { plan: Plan } | { error: string } {
   if (from.kind === 'place' && to.kind === 'place' && from.place.id === to.id) return { error: 'You are already there. Pick a different destination.' };
-  const route = findRoute(navigation.graph, from.nodeId, to.targets, to.options?.());
-  if (!route) return { error: to.options ? 'No safe route between these places while the emergency alert is active.' : 'No walkable route between these places has been mapped yet.' };
+  const route = routeTo(navigation, from.nodeId, to);
+  if (!route) return { error: to.kind === 'evacuation' ? NO_SAFE_ROUTE : 'No walkable route between these places has been mapped yet.' };
   const maneuvers = buildManeuvers(route, navigation.graph, {
     landmarks: navigation.data.landmarks,
     buildings: navigation.data.buildings,
@@ -248,7 +252,7 @@ export class NavigationSession {
     this.planner = createPromptPlanner(plan.maneuvers);
     const opening = this.planner.next(0);
     // Voice follows the Account tab's "Voice directions" (off by default) for each trip. The route to safety must
-    // speak whatever that setting says: when it is added, it starts the trip with alwaysOn (kind 'evacuation').
+    // speak whatever that setting says, so it starts the trip with alwaysOn.
     voice.startTrip({ alwaysOn: plan.to.kind === 'evacuation' });
     voice.say([`Starting navigation to ${plan.to.name}`, legIntro(this.legs, this.legs[0]), plan.maneuvers[0].now, opening?.text].filter(Boolean).join('. '));
 
@@ -445,7 +449,7 @@ export class NavigationSession {
       tracker.filter.reset(tracker.position());
       return;
     }
-    const route = findRoute(this.navigation.graph, place.nodeId, this.plan.to.targets, this.plan.to.options?.());
+    const route = routeTo(this.navigation, place.nodeId, this.plan.to);
     if (!route) {
       voice.say(NO_REROUTE_TEXT);
       this.showRerouteNote(NO_REROUTE_TEXT);
@@ -470,7 +474,7 @@ export class NavigationSession {
     // The new directions start from the way the person faces (or name a landmark when that is unknown).
     const heading = this.currentHeading();
     const start = attachPoint(this.navigation.graph, here);
-    const route = start ? findRoute(this.navigation.graph, start.nodeId, this.plan.to.targets, this.plan.to.options?.()) : null;
+    const route = start ? routeTo(this.navigation, start.nodeId, this.plan.to) : null;
     if (!route) {
       this.tracker.graceFixes = REROUTE_GRACE_FIXES * 3;
       voice.say(NO_REROUTE_TEXT);

@@ -58,7 +58,7 @@ Read this before touching /admin/settings, the footer contact details, emergency
 - No staff alert requests (decided 2026-11-23: trusted staff send directly), and users can't reply on a concern, so those aren't reports.
 
 ## Mobile app Settings (built 2026-11-23)
-Admin tabs: Dashboard, Map, Concerns, Accounts, Settings (My account with Sign out is inside Settings). `Api\Admin\SettingsController` (admin only) with the web's requests and messages: `GET/POST /api/admin/academic-terms`, `POST …/{term}/current`; `GET/PUT /api/admin/contact-details`; `GET/POST /api/admin/emergency-contacts`, `PUT/DELETE …/{id}`, `PATCH …/{id}/move {direction}` (`MoveEmergencyContactRequest`, shared with the web), `PATCH …/{id}/visibility`; `GET /api/admin/system-status` (the same checks, read-only); `GET /api/admin/mobile-app` (read-only). My account is the shared `/api/account`. Map data, photos and QR codes are "Open on the website" links. Tests: `Api/AdminSettingsApiTest.php`.
+Admin tabs: Overview, Map, Concerns, Accounts, Settings. My account, with Sign out, opens from the name at the top of Overview and from Settings. `Api\Admin\SettingsController` (admin only) with the web's requests and messages: `GET/POST /api/admin/academic-terms`, `POST …/{term}/current`; `GET/PUT /api/admin/contact-details`; `GET/POST /api/admin/emergency-contacts`, `PUT/DELETE …/{id}`, `PATCH …/{id}/move {direction}` (`MoveEmergencyContactRequest`, shared with the web), `PATCH …/{id}/visibility`; `GET /api/admin/system-status` (the same checks, read-only); `GET /api/admin/mobile-app` (read-only). My account is the shared `/api/account`. Map data, photos and QR codes are "Open on the website" links. Tests: `Api/AdminSettingsApiTest.php`.
 
 ## Admin dashboard (analytics, built 2026-11-23)
 - `App\Services\AdminAnalytics::summary()` is the one source for the web overview (`Admin\DashboardController`, `admin/dashboard-page`) and the app's dashboard (`GET /api/admin/dashboard`, admin only, plus `term_warning`). Counts only, never anyone's details. Campus days (Asia/Manila).
@@ -71,7 +71,7 @@ Admin tabs: Dashboard, Map, Concerns, Accounts, Settings (My account with Sign o
   - Recent sign-ups and User activity (with its filters) stay below.
 - The last emergency's `answered` counts accounts only, since it is out of `accounts`. Guests' calls for help are still in `need_help`.
 - Gotcha: a live update replaces what is inside the road and the map card. `overview.js` sets them up again (same day chosen, no second walk), so keep `data-live-region` on the outer sections.
-- App: the tiles and charts (`components/admin/analytics.tsx`, tap a day), kept on the phone for offline reading. Its chart colors: website `#A8323F`, app `#A87A10`, checked together with the dataviz palette validator.
+- App (`components/admin/analytics.tsx`, redesigned 2026-12-25): one thing after another. The things to check, the last 7 days as a road (tap a day), and the top 5 places on the real map. Kept on the phone for offline reading. Students by college and concerns by topic are only on the website.
 
 ## Where the code is
 - Controllers: `Admin\SettingsController` (page), `ContactDetailsController`, `EmergencyContactController`, `SystemStatusController`, `Api\EmergencyContactController`, and the shared `AccountController` for My account (the portal settings use it too, see portal.md; its rules are in `App\Services\AccountChanges`, which the app's API uses too)

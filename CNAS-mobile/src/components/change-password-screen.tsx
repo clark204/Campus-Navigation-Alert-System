@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Text } from 'react-native';
 
-import { BackLink, Body, Button, Field, Notice, Screen, Title } from './ui';
+import { Body, Button, Field, Notice, Screen, Title } from './ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { User } from '@/lib/types';
 import { useToast } from '@/lib/toasts';
+import { type } from '@/theme';
 
 type Errors = { current_password?: string; password?: string; general?: string };
 
@@ -50,19 +52,20 @@ export function ChangePasswordScreen({ forced = false }: { forced?: boolean }) {
   };
 
   return (
-    <Screen>
-      {!forced && <BackLink label="Account" />}
-      <Title>{forced ? 'Set a new password' : 'Change password'}</Title>
-      <Body muted>
-        {user?.must_change_password
-          ? 'You signed in with a temporary password from the administrator. Enter it below, then choose your own. You can use the app once it’s done; emergency alerts still reach you meanwhile.'
-          : 'You’ll be signed out everywhere else, including the website. This phone stays signed in.'}
-      </Body>
+    <Screen
+      title={forced ? undefined : 'Change password'}
+      foot={<Button title="Save new password" loadingTitle="Saving…" loading={busy} grow onPress={save} />}>
+      {forced && <Title>Set a new password</Title>}
+      {user?.must_change_password ? (
+        <Body muted>
+          You signed in with a temporary password from the administrator. Type it below, then choose your own. Emergency alerts already work while you do this.
+        </Body>
+      ) : null}
 
       {errors.general ? <Notice tone="error">{errors.general}</Notice> : null}
 
       <Field
-        label={user?.must_change_password ? 'Temporary password' : 'Current password'}
+        label={user?.must_change_password ? 'Temporary password' : 'Password now'}
         password
         value={current}
         onChangeText={setCurrent}
@@ -93,7 +96,7 @@ export function ChangePasswordScreen({ forced = false }: { forced?: boolean }) {
         returnKeyType="done"
         onSubmitEditing={save}
       />
-      <Button title={forced ? 'Set new password' : 'Change password'} loadingTitle="Saving…" loading={busy} onPress={save} />
+      <Text style={type.small}>You stay signed in here and are signed out everywhere else, including the website.</Text>
       {forced && <Button title="Sign out" variant="link" onPress={signOut} />}
     </Screen>
   );

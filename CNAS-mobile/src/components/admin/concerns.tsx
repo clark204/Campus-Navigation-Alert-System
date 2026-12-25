@@ -1,38 +1,47 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
 
-import { useReportArrivals } from '@/lib/admin-reports';
-import { useLiveRefresh } from '@/lib/live-refresh';
 import { campusDateTime, concernsStore, type ConcernConversation, type ConcernPage, type ConcernRow } from '@/lib/admin';
+import { useReportArrivals } from '@/lib/admin-reports';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { useLiveRefresh } from '@/lib/live-refresh';
+import { lettersOf } from '@/lib/roles';
 import { useToast } from '@/lib/toasts';
-import { colors, fonts, radius, space, type } from '@/theme';
-import { Chips } from '../alert-admin/parts';
-import { BackLink, Body, Button, Checkbox, Field, Notice, Screen, Title } from '../ui';
+import { colors, fonts, space, type } from '@/theme';
+import { faceRole } from '../alert-admin/help-requests';
+import { Chip, ChipSlide, Face, Paper, Row, Sides, Tag } from '../pieces';
+import { Say, WriteBar } from '../talk';
+import { Body, Button, Checkbox, Notice, Screen, Title } from '../ui';
+import { waited } from './analytics';
+
+type Folder = 'open' | 'resolved';
 
 /**
- * Admin > Concerns, the app's inbox (GET /api/admin/concerns, the web's ConcernInbox): Open and Resolved, newest first,
- * new ones in bold with a gold dot (this admin hasn't opened them). Tap one to read and reply.
+ * Admin > Concerns, the app's inbox (GET /api/admin/concerns, the web's ConcernInbox): those waiting for an answer with
+ * how long they have waited, and the answered ones. New ones (this admin hasn't opened them) are lit. Press one to read
+ * and answer.
  */
 export function ConcernsTab() {
-  const [status, setStatus] = useState<'open' | 'resolved'>('open');
+  const [status, setStatus] = useState<Folder>('open');
   const [page, setPage] = useState<ConcernPage | null>(null);
   const [extra, setExtra] = useState<ConcernRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const latest = useRef<Folder>('open');
 
   const load = useCallback(
-    (folder: 'open' | 'resolved') =>
+    (folder: Folder) =>
       api<ConcernPage>(`/admin/concerns${folder === 'resolved' ? '?status=resolved' : ''}`).then(
         (next) => {
+          // The waiting ones are also the tab's count.
+          if (folder === 'open') concernsStore.set(next);
+          if (folder !== latest.current) return;
           setPage(next);
           setExtra([]);
           setError(null);
-          // The Open folder is also the tab badge.
-          if (folder === 'open') concernsStore.set(next);
         },
-        (failure) => setError(errorMessage(failure)),
+        (failure) => folder === latest.current && setError(errorMessage(failure)),
       ),
     [],
   );
@@ -63,62 +72,70 @@ export function ConcernsTab() {
   return (
     <Screen onRefresh={live.refresh} refreshing={live.refreshing}>
       <Title>Concerns</Title>
-      <Chips
-        label="Folder"
+      <Sides
         value={status}
         onChange={(folder) => {
+          if (folder === status) return;
+          latest.current = folder;
           setStatus(folder);
           setPage(null);
+          setExtra([]);
+          setError(null);
           load(folder);
         }}
-        options={[
-          { value: 'open', label: `Open${page ? ` ${page.meta.open_count}` : ''}` },
-          { value: 'resolved', label: `Resolved${page ? ` ${page.meta.resolved_count}` : ''}` },
+        items={[
+          { value: 'open', title: `Waiting${page ? ` ${page.meta.open_count}` : ''}` },
+          { value: 'resolved', title: `Answered${page ? ` ${page.meta.resolved_count}` : ''}` },
         ]}
       />
       {error && <Notice tone="error">{error}</Notice>}
       {!page && !error && <ActivityIndicator color={colors.primary} />}
-      {page && rows.length === 0 && (
-        <Body muted>{status === 'open' ? 'Nothing open. New messages from Help & contact and the website footer show here.' : 'Nothing resolved yet.'}</Body>
-      )}
+      {page && rows.length === 0 && <Body muted>{status === 'open' ? 'No one is waiting for an answer.' : 'Concerns you mark as done are kept here.'}</Body>}
       {rows.length > 0 && (
-        <View style={styles.list}>
+        <Paper>
           {rows.map((row, index) => (
-            <Pressable
-              key={row.id}
-              onPress={() => router.push({ pathname: '/admin/concern', params: { id: String(row.id) } })}
-              accessibilityRole="button"
-              accessibilityLabel={`${row.unread ? 'New. ' : ''}${row.sender ?? 'Visitor'}, ${row.topic_label}. ${row.message}`}
-              style={({ pressed }) => [styles.row, index > 0 && styles.divider, row.unread && styles.unread, pressed && styles.pressed]}>
-              <View style={[styles.dot, !row.unread && styles.dotRead]} />
-              <View style={styles.flex}>
-                <View style={styles.rowHead}>
-                  <Text style={[styles.sender, row.unread && styles.bold]} numberOfLines={1}>
-                    {row.sender ?? 'Visitor'}
-                    {row.reply_count > 0 ? <Text style={type.small}>{`  ${row.reply_count + 1}`}</Text> : null}
-                  </Text>
-                  <Text style={type.small}>{campusDateTime(row.sent_at)}</Text>
-                </View>
-                <View style={styles.rowHead}>
-                  <View style={styles.topic}>
-                    <Text style={styles.topicText}>{row.topic_short}</Text>
-                  </View>
-                  {row.reply_count > 0 && <Text style={type.small}>Replied</Text>}
-                </View>
-                <Text style={[styles.preview, row.unread && { color: colors.text }]} numberOfLines={2}>
-                  {row.message}
-                </Text>
-              </View>
-            </Pressable>
+            <ConcernItem key={row.id} row={row} first={index === 0} />
           ))}
-        </View>
+        </Paper>
       )}
       {page && current < page.meta.last_page && <Button title="Show older" variant="quiet" loading={loadingMore} loadingTitle="Loading…" onPress={more} />}
     </Screen>
   );
 }
 
-/** One concern: the message, who sent it, the replies, and the reply box ("Mark as resolved" ticked, like the web). */
+function ConcernItem({ row, first }: { row: ConcernRow; first: boolean }) {
+  const sender = row.sender ?? 'Visitor';
+  const when = row.status === 'open' ? waited(row.sent_at) : campusDateTime(row.resolved_at).split(',')[0];
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/admin/concern', params: { id: String(row.id) } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${row.unread ? 'New. ' : ''}${sender}, ${row.topic_label}, ${when}. ${row.message}`}
+      style={({ pressed }) => [styles.item, !first && styles.line, row.unread && styles.lit, pressed && styles.pressed]}>
+      <Face letters={lettersOf(sender)} role={row.sender ? 'student' : 'guest'} />
+      <View style={styles.words}>
+        <View style={styles.between}>
+          <Text style={[type.row, styles.flex]} numberOfLines={1}>
+            {sender}
+          </Text>
+          <Text style={styles.when}>{when}</Text>
+        </View>
+        <Text style={styles.message} numberOfLines={2}>
+          {row.message}
+        </Text>
+        <View style={styles.tags}>
+          <Tag title={row.topic_short} tone="plain" />
+          {row.unread && <Tag title="New" />}
+          {row.status === 'open' && row.reply_count > 0 && <Text style={type.small}>You answered, still open</Text>}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+const READY = ['We fixed it, please check.', 'We are looking at it.', 'Thank you for telling us.'];
+
+/** One concern: who it is from, the talk, ready answers, and the box to write in. */
 export function ConcernScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [concern, setConcern] = useState<ConcernConversation | null>(null);
@@ -126,12 +143,12 @@ export function ConcernScreen() {
   const [reply, setReply] = useState('');
   const [resolve, setResolve] = useState(true);
   const [replyError, setReplyError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const toast = useToast();
   const [busy, setBusy] = useState<'reply' | 'status' | null>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const toast = useToast();
 
-  // Opening it marks it read for this admin, so the badge goes down. Live like the list: another admin's reply or
-  // "Resolved" shows without leaving; the reply being written is kept (its own state).
+  // Opening it marks it read for this admin, so the badge goes down. Live like the list: another admin's reply or "done"
+  // shows without leaving; the answer being written is kept (its own state).
   const live = useLiveRefresh(
     useCallback(
       () =>
@@ -150,13 +167,13 @@ export function ConcernScreen() {
   const send = async () => {
     setBusy('reply');
     setReplyError(null);
-    setNotice(null);
     try {
       const result = await api<{ message: string; data: ConcernConversation }>(`/admin/concerns/${id}/replies`, { method: 'POST', body: { message: reply, resolve } });
       setConcern(result.data);
       toast(result.message);
       setReply('');
       concernsStore.load(true);
+      setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 100);
     } catch (failure) {
       setReplyError(failure instanceof ApiError ? (failure.field('message') ?? failure.message) : errorMessage(failure));
     } finally {
@@ -167,120 +184,100 @@ export function ConcernScreen() {
   const toggle = async () => {
     if (!concern) return;
     setBusy('status');
-    setNotice(null);
     try {
       const result = await api<{ message: string; data: ConcernConversation }>(`/admin/concerns/${id}/${concern.status === 'open' ? 'resolve' : 'reopen'}`, { method: 'PATCH' });
       setConcern(result.data);
       toast(result.message);
       concernsStore.load(true);
     } catch (failure) {
-      setNotice(errorMessage(failure));
+      setError(errorMessage(failure));
     } finally {
       setBusy(null);
     }
   };
 
+  if (!concern) {
+    return <Screen title="Concern">{error ? <Notice tone="error">{error}</Notice> : <ActivityIndicator color={colors.primary} />}</Screen>;
+  }
+
+  const sender = concern.sender ?? 'Visitor';
+  const account = concern.account;
+  const waiting = concern.status === 'open';
+
   return (
-    <Screen onRefresh={live.refresh} refreshing={live.refreshing}>
-      <BackLink label="Concerns" />
+    <Screen
+      title="Concern"
+      scrollRef={scroll}
+      onRefresh={live.refresh}
+      refreshing={live.refreshing}
+      action={
+        <View style={styles.action}>
+          <Button title={waiting ? 'Mark as done' : 'Open again'} variant="link" disabled={busy !== null} onPress={toggle} />
+        </View>
+      }
+      foot={
+        <View style={styles.foot}>
+          <ChipSlide>
+            {READY.map((text) => (
+              <Chip key={text} title={text.replace(/\.$/, '')} label={`Use the answer: ${text}`} onPress={() => setReply(text)} />
+            ))}
+          </ChipSlide>
+          {replyError && <Notice tone="error">{replyError}</Notice>}
+          <WriteBar value={reply} onChange={setReply} onSend={send} placeholder="Write your answer" label="Your answer" busy={busy === 'reply'} maxLength={5000} />
+          {waiting && (
+            <Checkbox checked={resolve} onChange={setResolve}>
+              This answers it, mark it as done
+            </Checkbox>
+          )}
+        </View>
+      }>
       {error && <Notice tone="error">{error}</Notice>}
-      {!concern && !error && <ActivityIndicator color={colors.primary} />}
-      {concern && (
-        <>
-          <View style={styles.subjectRow}>
-            <View style={styles.flex}>
-              <Title>{concern.topic_label}</Title>
-            </View>
-            <View style={[styles.status, concern.status === 'resolved' ? styles.statusResolved : styles.statusOpen]}>
-              <Text style={[styles.statusText, { color: concern.status === 'resolved' ? colors.safe : colors.primary }]}>{concern.status === 'resolved' ? 'Resolved' : 'Open'}</Text>
-            </View>
-          </View>
-
-          <View style={styles.message}>
-            <Text style={styles.from}>{concern.sender ?? 'Visitor'}</Text>
-            <Text style={type.small}>
-              {[concern.email, concern.account?.role, concern.account?.school_id, concern.account?.college].filter(Boolean).join(', ')}
+      <Paper>
+        <Row
+          first
+          icon={<Face letters={lettersOf(sender)} role={account ? faceRole(account.role) : 'guest'} />}
+          title={sender}
+          detail={account ? [account.role, account.school_id, account.college].filter(Boolean).join(', ') : concern.email}
+          onPress={account ? () => router.push({ pathname: '/admin/account-view', params: { id: String(account.id) } }) : undefined}
+        />
+      </Paper>
+      <View style={styles.between}>
+        <View style={styles.tags}>
+          <Tag title={concern.topic_label} tone="plain" />
+          {!waiting && <Tag title="Done" tone="green" />}
+        </View>
+        <Text style={styles.when}>{campusDateTime(concern.sent_at)}</Text>
+      </View>
+      <View style={styles.talk}>
+        <Say>{concern.message}</Say>
+        {concern.replies.map((item) => (
+          <View key={item.id} style={styles.answer}>
+            <Say me>{item.message}</Say>
+            <Text style={[type.small, styles.by]}>
+              {item.by ?? 'An administrator'}, {campusDateTime(item.sent_at)}
             </Text>
-            <Text style={type.small}>{campusDateTime(concern.sent_at)}</Text>
-            <Text style={styles.messageText}>{concern.message}</Text>
           </View>
-
-          {concern.replies.map((item) => (
-            <View key={item.id} style={styles.reply}>
-              <Text style={styles.replyFrom}>
-                {item.by ?? 'An administrator'} to {concern.sender ?? concern.email}
-              </Text>
-              <Text style={type.small}>{campusDateTime(item.sent_at)}</Text>
-              <Text style={styles.messageText}>{item.message}</Text>
-            </View>
-          ))}
-
-          {notice && <Notice tone="error">{notice}</Notice>}
-
-          <View style={styles.replyBox}>
-            <Text style={type.label}>To {concern.email}</Text>
-            <Field
-              label="Your reply"
-              value={reply}
-              onChangeText={(text) => {
-                setReply(text);
-                setReplyError(null);
-              }}
-              multiline
-              maxLength={5000}
-              autoCorrect
-              placeholder="Write your reply…"
-              style={styles.multiline}
-              error={replyError ?? undefined}
-              hint={concern.account ? 'It is emailed and also shows in their portal.' : 'It is emailed to them.'}
-            />
-            {concern.status === 'open' && (
-              <Checkbox checked={resolve} onChange={setResolve}>
-                Mark as resolved
-              </Checkbox>
-            )}
-            <Button title="Send reply" loadingTitle="Sending…" loading={busy === 'reply'} disabled={busy !== null} onPress={send} />
-          </View>
-
-          <Button
-            title={concern.status === 'open' ? 'Mark as resolved without replying' : 'Reopen'}
-            variant="quiet"
-            loading={busy === 'status'}
-            loadingTitle="Saving…"
-            disabled={busy !== null}
-            onPress={toggle}
-          />
-        </>
-      )}
+        ))}
+      </View>
+      <Text style={type.small}>{account ? `Your answer is emailed to ${concern.email}, and shows in their portal.` : `Your answer is emailed to ${concern.email}.`}</Text>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  list: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', gap: 10, paddingHorizontal: space.md, paddingVertical: 12 },
-  divider: { borderTopWidth: 1, borderTopColor: colors.border },
-  unread: { backgroundColor: '#FFFCF3', borderLeftWidth: 4, borderLeftColor: colors.primary, paddingLeft: space.md - 4 },
-  pressed: { backgroundColor: '#F3EEE8' },
-  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6, backgroundColor: colors.secondary },
-  dotRead: { backgroundColor: 'transparent' },
-  rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  sender: { flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.text },
-  bold: { fontFamily: fonts.bold },
-  topic: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: '#F3ECEA', marginVertical: 3 },
-  topicText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.primary },
-  preview: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.muted },
-  subjectRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  status: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  statusOpen: { backgroundColor: '#F6EDD3' },
-  statusResolved: { backgroundColor: colors.safeTint },
-  statusText: { fontFamily: fonts.semibold, fontSize: 13 },
-  message: { gap: 4, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  from: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
-  messageText: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24, color: colors.text, marginTop: 4 },
-  reply: { gap: 2, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderLeftWidth: 4, borderLeftColor: colors.secondary },
-  replyFrom: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
-  replyBox: { gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  multiline: { minHeight: 120, textAlignVertical: 'top', paddingTop: 14, paddingBottom: 14, lineHeight: 24 },
+  flex: { flex: 1, minWidth: 0 },
+  item: { flexDirection: 'row', gap: 12, paddingHorizontal: space.md, paddingVertical: 14 },
+  line: { borderTopWidth: 1, borderTopColor: colors.border },
+  lit: { backgroundColor: colors.lit },
+  pressed: { backgroundColor: colors.tint },
+  words: { flex: 1, minWidth: 0, gap: 4 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  when: { ...type.small, fontVariant: ['tabular-nums'] },
+  message: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.text },
+  tags: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+  action: { paddingRight: 12 },
+  foot: { flex: 1, gap: 8 },
+  talk: { gap: 12 },
+  answer: { gap: 4 },
+  by: { textAlign: 'right' },
 });

@@ -12,7 +12,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AlertOverlays, EmergencyPill } from '@/components/alert-overlays';
+import { AlertOverlays, AlertStrip } from '@/components/alert-overlays';
 import { AlertToasts } from '@/components/alert-toasts';
 import { AlertsPrompt } from '@/components/alerts-prompt';
 import { Intro } from '@/components/intro';
@@ -68,14 +68,17 @@ function App({ fontsReady }: { fontsReady: boolean }) {
 
   return (
     <IntroDoneContext value={introDone}>
-      {loaded && <RootNavigator />}
+      {loaded && (
+        // During an emergency a red strip sits above the screens (after Dismiss), and they start below it.
+        <AlertStrip>
+          <RootNavigator />
+        </AlertStrip>
+      )}
       {/* Once, after the intro: why the app asks to send notifications, then the phone's own question. */}
       {loaded && introDone && needsPrompt && <AlertsPrompt />}
       {!introDone && <Intro ready={loaded} fontsReady={fontsReady} urgent={takeover !== null} onDone={finishIntro} />}
-      {/* Floating over every screen, never part of a layout: the red pill after an emergency's takeover, and the toasts
-          (app messages, warnings, advisories, "All clear"). */}
-      {loaded && <AlertToasts />}
-      {loaded && introDone && <EmergencyPill />}
+      {/* Over every screen, never part of a layout: a warning's popup and the toasts (app messages, advisories, "All clear"). */}
+      {loaded && introDone && <AlertToasts />}
       {loaded && introDone && <ToastHost />}
     </IntroDoneContext>
   );
@@ -83,15 +86,14 @@ function App({ fontsReady }: { fontsReady: boolean }) {
 
 /**
  * Which screens exist depends on the session (Expo Router protected routes), like the website's areas:
- * - guests: Welcome, Sign in, Register, Forgot password, the campus map and Alerts
+ * - guests: their tabs (app/(guest): Welcome, the campus map and Alerts), Sign in, Register and Forgot password
  * - guests and both signed-in areas: Navigate (walking directions); each area also has its own Alerts screen
  *   (campus-alerts: the current alert and the last 30 days)
  * - signed in with a temporary password from the administrator: Set a new password, first and with no way around it
  *   (the server refuses everything else until then; emergencies still take over, AlertOverlays is outside the Stack)
  * - signed in with an unverified email: Verify email (until "Skip for now")
- * - the admin: the admin layout (app/admin: Dashboard, Map, Account tabs)
- * - students, faculty and staff: the portal (app/portal: Home, Map, Account tabs, and the pages they open: My schedule,
- *   Saved places, Help & contact, Notifications, Change password and email)
+ * - the admin: the admin layout (app/admin: its tabs and the pages they open)
+ * - students, faculty and staff: the portal (app/portal: its tabs and the pages they open)
  *
  * An area's pages live inside its folder, not at the root: a root screen allowed for the portal could win the redirect
  * after a sign-in (it did: Help & contact opened instead of Home).
@@ -111,12 +113,10 @@ function RootNavigator() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={user === null}>
-        <Stack.Screen name="index" />
+        <Stack.Screen name="(guest)" />
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="register" />
         <Stack.Screen name="forgot-password" />
-        <Stack.Screen name="map" />
-        <Stack.Screen name="campus-alerts" />
       </Stack.Protected>
       <Stack.Protected guard={mustChangePassword}>
         <Stack.Screen name="set-password" />

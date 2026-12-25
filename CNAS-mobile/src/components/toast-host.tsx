@@ -7,6 +7,7 @@ import { useAlerts } from '@/lib/alerts';
 import { TOAST_GAP, useToasts, type Toast } from '@/lib/toasts';
 import { colors, fonts, radius, space } from '@/theme';
 import { Icon, type IconName } from './icon';
+import { Kind, type KindLevel } from './pieces';
 import { TAB_BAR_HEIGHT } from './tab-options';
 
 const ENTER_MS = 250;
@@ -30,7 +31,7 @@ export function ToastHost() {
   }, [takeoverOpen, clear]);
 
   if (takeoverOpen || toasts.length === 0) return null;
-  const aboveTabs = segments.includes('(tabs)');
+  const aboveTabs = segments.includes('(tabs)') || segments.includes('(guest)');
   const bottom = (aboveTabs ? TAB_BAR_HEIGHT + insets.bottom : insets.bottom) + space.md;
 
   return (
@@ -52,22 +53,12 @@ function useReduceMotion() {
   return reduce;
 }
 
-type Look = { icon: IconName; iconBg: string; iconColor: string; edge: string | null; kindColor: string };
-
-function lookOf(toast: Toast, icon: IconName | null): Look {
-  switch (toast.tone) {
-    case 'alertWarning':
-      return { icon: icon ?? 'other', iconBg: colors.warning, iconColor: colors.white, edge: colors.warning, kindColor: '#C2410C' };
-    case 'alertAdvisory':
-      return { icon: icon ?? 'other', iconBg: colors.advisory, iconColor: colors.advisoryText, edge: '#EAB308', kindColor: '#854D0E' };
-    case 'alertClear':
-      return { icon: 'clear', iconBg: colors.safe, iconColor: colors.white, edge: colors.safe, kindColor: colors.safe };
-    case 'warning':
-      return { icon: 'other', iconBg: 'rgba(197,155,39,0.2)', iconColor: colors.primary, edge: null, kindColor: colors.primary };
-    default:
-      return { icon: 'check', iconBg: colors.safeTint, iconColor: colors.safe, edge: null, kindColor: colors.safe };
-  }
-}
+const LOOKS: Record<Toast['tone'], { icon: IconName; level: KindLevel }> = {
+  alertAdvisory: { icon: 'other', level: 'advisory' },
+  alertClear: { icon: 'check', level: 'clear' },
+  warning: { icon: 'other', level: 'warning' },
+  success: { icon: 'check', level: 'clear' },
+};
 
 function ToastCard({ toast, reduceMotion, onClose }: { toast: Toast; reduceMotion: boolean; onClose: () => void }) {
   const [shown] = useState(() => new Animated.Value(0));
@@ -91,25 +82,22 @@ function ToastCard({ toast, reduceMotion, onClose }: { toast: Toast; reduceMotio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const look = lookOf(toast, toast.icon ?? null);
+  const look = LOOKS[toast.tone];
   // Slide and fade; fade only with Reduce motion on.
   const translateY = reduceMotion ? 0 : shown.interpolate({ inputRange: [0, 1], outputRange: [16, 0] });
 
   return (
-    <Animated.View style={[styles.toast, look.edge && { borderLeftWidth: 5, borderLeftColor: look.edge }, { opacity: shown, transform: [{ translateY }] }]}>
+    <Animated.View style={[styles.toast, { opacity: shown, transform: [{ translateY }] }]}>
       <Pressable
         onPress={toast.onPress ? () => (toast.onPress?.(), exit()) : undefined}
         disabled={!toast.onPress}
         accessibilityRole={toast.onPress ? 'button' : undefined}
         accessibilityHint={toast.onPress ? 'Opens the alert' : undefined}
         style={styles.main}>
-        <View style={[styles.icon, { backgroundColor: look.iconBg }]}>
-          <Icon name={look.icon} size={20} color={look.iconColor} strokeWidth={2.2} />
-        </View>
+        <Kind icon={toast.tone === 'alertAdvisory' ? (toast.icon ?? look.icon) : look.icon} level={look.level} size={40} />
         <View style={styles.text}>
-          {toast.kind ? <Text style={[styles.kind, { color: look.kindColor }]}>{toast.kind}</Text> : null}
           <Text style={styles.title} numberOfLines={3}>
-            {toast.title}
+            {toast.kind ? `${toast.kind}: ${toast.title}` : toast.title}
           </Text>
           {toast.body ? (
             <Text style={styles.body} numberOfLines={3}>
@@ -144,10 +132,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 10 },
     elevation: 8,
   },
-  main: { flex: 1, flexDirection: 'row', gap: 12, paddingVertical: 14, paddingLeft: space.md, paddingBottom: 17 },
-  icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  text: { flex: 1, gap: 2, paddingTop: 1 },
-  kind: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.2 },
+  main: { flex: 1, flexDirection: 'row', gap: 12, minHeight: 40, paddingVertical: 14, paddingLeft: 14, paddingBottom: 17 },
+  text: { flex: 1, gap: 2, justifyContent: 'center' },
   title: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21, color: colors.text },
   body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 20, color: colors.muted },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4, marginRight: 4, borderRadius: 10 },

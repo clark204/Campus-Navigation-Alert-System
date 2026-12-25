@@ -75,16 +75,19 @@ type Cached = { etag: string | null; map: CampusMap };
 // downloaded again (an unchanged map would otherwise answer 304 and keep a copy without photos).
 const CACHE_KEY = 'cnas.map.v3';
 
-/** Same colors as the web map (CNAS-web resources/js/map-style.js). */
+/** The colours of the flat map (docs/superpowers/designs/mobile-app). */
 export const MAP_COLORS = {
-  ground: '#d5e8c3',
-  campus: '#a8d08d',
-  evacuation: '#5fae5a',
-  facility: '#e4d8c6',
-  walkway: '#ffffff',
+  ground: '#D4E8C4',
+  campus: '#A9D18E',
+  evacuation: '#5FAE5C',
+  court: '#D9C9AE',
+  walkway: '#FFFFFF',
   gate: '#C59B27',
-  building: '#b5483a',
-  affected: '#B3121B',
+  building: '#B5473B',
+  edge: '#93352B',
+  lit: '#F0B429',
+  litEdge: '#B98512',
+  affected: '#D7263D',
   affectedEdge: '#7A0A10',
 };
 
@@ -256,11 +259,13 @@ export function centroid(projection: Projection, ring: Position[]): [number, num
   return [points.reduce((s, p) => s + p[0], 0) / points.length, points.reduce((s, p) => s + p[1], 0) / points.length];
 }
 
+type DangerPlace = Pick<Alert, 'status' | 'severity' | 'building_codes' | 'latitude' | 'longitude' | 'danger_radius_m' | 'has_location'>;
+
 /**
  * Where an active emergency is, in projected meters: its pin, else the middle of its affected buildings. Null when
  * there is none, it isn't an emergency, or it has no location.
  */
-export function incidentPoint(map: CampusMap, projection: Projection, alert: Alert | null): { x: number; y: number; radius: number | null } | null {
+export function incidentPoint(map: CampusMap, projection: Projection, alert: DangerPlace | null): { x: number; y: number; radius: number | null } | null {
   if (!alert || alert.status !== 'active' || alert.severity !== 'emergency' || !alert.has_location) return null;
   if (alert.latitude !== null && alert.longitude !== null) {
     const [x, y] = projection.project([alert.longitude, alert.latitude]);
@@ -275,4 +280,11 @@ export function incidentPoint(map: CampusMap, projection: Projection, alert: Ale
 /** Buildings an active emergency names, drawn in alarm red like the web. */
 export function affectedCodes(alert: Alert | null): string[] {
   return alert?.status === 'active' && alert.severity === 'emergency' ? alert.building_codes : [];
+}
+
+/** Where an alert's danger is on the campus, for the small maps: its pin and area, else the middle of its buildings. */
+export function dangerSpot(map: CampusMap, alert: Omit<DangerPlace, 'status' | 'severity'>): { at: Position; radius: number } | null {
+  const projection = projectionFor(map);
+  const incident = projection && incidentPoint(map, projection, { ...alert, status: 'active', severity: 'emergency' });
+  return projection && incident ? { at: projection.unproject([incident.x, incident.y]), radius: incident.radius ?? 0 } : null;
 }

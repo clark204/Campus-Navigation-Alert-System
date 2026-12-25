@@ -33,14 +33,14 @@ All screenshots use made-up demo people and data.
 
 | | | |
 | --- | --- | --- |
-| <img src="docs/screenshots/app-welcome.webp" alt="Welcome screen" width="220"><br>Welcome | <img src="docs/screenshots/app-portal-home.webp" alt="Portal home" width="220"><br>Home | <img src="docs/screenshots/app-navigate-walking.webp" alt="Walking navigation" width="220"><br>Walking navigation |
-| <img src="docs/screenshots/app-alert-takeover.webp" alt="Emergency takeover with I'm safe and I need help" width="220"><br>Emergency takeover | <img src="docs/screenshots/app-admin-dashboard.webp" alt="Admin dashboard" width="220"><br>Admin: Dashboard | <img src="docs/screenshots/app-admin-settings.webp" alt="Admin settings" width="220"><br>Admin: Settings |
+| <img src="docs/screenshots/app-welcome.webp" alt="Welcome screen with search and directions" width="220"><br>Welcome: directions without an account | <img src="docs/screenshots/app-portal-home.webp" alt="Portal home with the classes of today" width="220"><br>Home: today's classes | <img src="docs/screenshots/app-navigate-walking.webp" alt="Walking navigation" width="220"><br>Walking navigation |
+| <img src="docs/screenshots/app-alert-takeover.webp" alt="Emergency takeover with I'm safe and I need help" width="220"><br>Emergency takeover | <img src="docs/screenshots/app-admin-dashboard.webp" alt="Admin overview" width="220"><br>Admin: Overview | <img src="docs/screenshots/app-admin-settings.webp" alt="Admin settings" width="220"><br>Admin: Settings |
 
 ## Features
 
 **Navigation** (web and app)
 
-- Turn-by-turn walking directions with a moving dot, from the Entrance Gate, "My location", a building or a QR code.
+- Works without an account. Turn-by-turn walking directions with a moving dot, from the Entrance Gate, "My location", a building or a QR code.
 - Directions name the places students actually say ("near the Registrar"), not building codes.
 - Rooms on upper floors route through the stairs first.
 - The route is redrawn when you walk a different way. There is a "Next" button when GPS is too weak.
@@ -69,8 +69,8 @@ All screenshots use made-up demo people and data.
 
 - Sign-up by uploading the Certificate of Registration (COR). The PDF is read and checked, then thrown away.
 - Email verification, sign-in by school ID, email or Google, and forgotten password codes.
-- Home shows the next class with directions to its room. On the website, today's classes stand on a line from morning
-  to evening.
+- Home shows the class now or next with directions to its room, and today's classes on a line from morning to
+  evening.
 - My schedule from the COR or added by hand, and My classes for faculty.
 - **Ask TCC NAV:** an assistant that answers questions about the campus, your classes and the app, with a button that
   opens the directions. Off until it is set up in `.env`.
@@ -229,7 +229,7 @@ CNAS/
 │   ├── routes/             web.php, api.php, console.php (scheduled tasks)
 │   └── tests/              PHPUnit (Feature, Unit) and Node tests for the JS (tests/js)
 └── CNAS-mobile/            the Expo app
-    ├── src/app/            screens (Expo Router): welcome, sign-in, portal/, admin/, navigate
+    ├── src/app/            screens (Expo Router): (guest)/, sign-in, portal/, admin/, navigate
     ├── src/components/     screen parts: alerts, navigation, admin, portal
     ├── src/lib/            API client, session, alerts, push, schedule, navigation session
     ├── assets/             images and sounds

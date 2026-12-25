@@ -1,29 +1,22 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { formatTime, WEEKDAYS } from '@/lib/schedule';
 import type { RoomChoices, Weekday } from '@/lib/types';
 import { colors, fonts, radius, space, type } from '@/theme';
 import { Icon } from './icon';
+import { Chip, Chips, Group, Paper, Row } from './pieces';
+import { Bar, KEYBOARD_BEHAVIOR } from './ui';
 
-// The class form's pickers (app/class-form.tsx): day, time and room. Big tap targets, no typing of times.
+// The class form's pickers (app/portal/class-form.tsx): day, times and room. Taps, no typing of times.
 
-function FieldLabel({ label, error }: { label: string; error?: string }) {
-  return (
-    <>
-      <Text style={type.label}>{label}</Text>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-    </>
-  );
-}
-
-/** Monday to Sunday as chips. */
+/** Monday to Sunday, one row. */
 export function DayPicker({ value, onChange, error }: { value: Weekday | null; onChange: (day: Weekday) => void; error?: string }) {
   return (
     <View style={styles.field}>
-      <FieldLabel label="Day" error={error} />
-      <View style={styles.chips} accessibilityRole="radiogroup">
+      <Text style={type.label}>Day</Text>
+      <View style={styles.days} accessibilityRole="radiogroup">
         {WEEKDAYS.map((day) => {
           const on = day.value === value;
           return (
@@ -33,12 +26,15 @@ export function DayPicker({ value, onChange, error }: { value: Weekday | null; o
               accessibilityRole="radio"
               accessibilityLabel={day.label}
               accessibilityState={{ selected: on }}
-              style={[styles.chip, styles.dayChip, on && styles.chipOn]}>
-              <Text style={[styles.chipText, on && styles.chipTextOn]}>{day.short}</Text>
+              style={({ pressed }) => [styles.day, on && styles.dayOn, pressed && !on && styles.pressed]}>
+              <Text style={[styles.dayText, on && { color: colors.white }]} maxFontSizeMultiplier={1.15}>
+                {day.short}
+              </Text>
             </Pressable>
           );
         })}
       </View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
 }
@@ -48,89 +44,86 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
 const pad = (n: number) => String(n).padStart(2, '0');
 const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}`;
 
-/**
- * A time as "4:00 PM". Tap to open the hour and minute chips (5-minute steps, like the times on a COR). Answers
- * "16:00".
- */
-export function TimePicker({ label, value, onChange, error }: { label: string; value: string | null; onChange: (time: string) => void; error?: string }) {
-  const [open, setOpen] = useState(false);
-  const [hour, minute] = value ? value.split(':').map(Number) : [null, null];
+type Side = 'starts' | 'ends';
+type TimesProps = { starts: string | null; ends: string | null; onChange: (side: Side, time: string) => void; errors: { starts?: string; ends?: string } };
 
+/** When it starts and ends, side by side. A press opens the hours and minutes (steps of 5, like on a COR). */
+export function TimesPicker({ starts, ends, onChange, errors }: TimesProps) {
+  const [open, setOpen] = useState<Side | null>(null);
+  const times = { starts, ends };
+  const [hour, minute] = (open && times[open]) ? times[open]!.split(':').map(Number) : [null, null];
+  const error = errors.starts ?? errors.ends;
   return (
     <View style={styles.field}>
-      <FieldLabel label={label} error={error} />
-      <Pressable
-        onPress={() => setOpen(!open)}
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${value ? formatTime(value) : 'not chosen'}`}
-        accessibilityState={{ expanded: open }}
-        style={[styles.timeButton, open && styles.timeButtonOpen, !!error && styles.inputError]}>
-        <Icon name="clock" size={20} color={value ? colors.primary : colors.muted} />
-        <Text style={[styles.timeValue, !value && { color: colors.muted, fontFamily: fonts.regular }]}>{value ? formatTime(value) : 'Choose'}</Text>
-      </Pressable>
+      <View style={styles.times}>
+        {(['starts', 'ends'] as const).map((side) => {
+          const value = times[side];
+          const label = side === 'starts' ? 'Starts' : 'Ends';
+          return (
+            <View key={side} style={[styles.field, styles.flex]}>
+              <Text style={type.label}>{label}</Text>
+              <Pressable
+                onPress={() => setOpen(open === side ? null : side)}
+                accessibilityRole="button"
+                accessibilityLabel={`${label}, ${value ? formatTime(value) : 'not chosen'}`}
+                accessibilityState={{ expanded: open === side }}
+                style={[styles.time, open === side && styles.timeOpen, !!errors[side] && styles.timeError]}>
+                <Text style={[styles.timeText, !value && { color: colors.placeholder }]}>{value ? formatTime(value) : 'Choose'}</Text>
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
       {open && (
-        <View style={styles.timePanel}>
-          <Text style={type.small}>Hour</Text>
-          <View style={styles.chips}>
+        <View style={styles.panel}>
+          <Text style={type.label}>{open === 'starts' ? 'Starts at' : 'Ends at'}</Text>
+          <Chips>
             {HOURS.map((h) => (
-              <Pressable
-                key={h}
-                onPress={() => onChange(`${pad(h)}:${pad(minute ?? 0)}`)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: h === hour }}
-                style={[styles.chip, styles.timeChip, h === hour && styles.chipOn]}>
-                <Text style={[styles.chipText, h === hour && styles.chipTextOn]}>{hourLabel(h)}</Text>
-              </Pressable>
+              <Chip key={h} title={hourLabel(h)} on={h === hour} onPress={() => onChange(open, `${pad(h)}:${pad(minute ?? 0)}`)} />
             ))}
-          </View>
-          <Text style={type.small}>Minutes</Text>
-          <View style={styles.chips}>
+          </Chips>
+          <Text style={type.label}>Minutes</Text>
+          <Chips>
             {MINUTES.map((m) => (
-              <Pressable
+              <Chip
                 key={m}
+                title={pad(m)}
+                label={`${m} minutes`}
+                on={m === minute}
                 onPress={() => {
-                  onChange(`${pad(hour ?? 8)}:${pad(m)}`);
-                  setOpen(false);
+                  onChange(open, `${pad(hour ?? 8)}:${pad(m)}`);
+                  setOpen(null);
                 }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: m === minute }}
-                style={[styles.chip, styles.timeChip, m === minute && styles.chipOn]}>
-                <Text style={[styles.chipText, m === minute && styles.chipTextOn]}>:{pad(m)}</Text>
-              </Pressable>
+              />
             ))}
-          </View>
+          </Chips>
         </View>
       )}
     </View>
   );
 }
 
-/** What the room button says for a choice ("Not announced yet", "ComLab 1 · 2nd floor"). */
-export function roomChoiceLabel(choices: RoomChoices | null, choice: string): string {
+/** The room of a choice, and the building it is in. */
+function roomOfChoice(choices: RoomChoices | null, choice: string): { title: string; detail: string | null } {
+  if (choice === 'other') return { title: 'Somewhere not on the map', detail: null };
   const fixed = choices?.choices.find((c) => c.value === choice);
-  if (fixed) return fixed.value === 'other' ? 'Somewhere not on the map' : fixed.label;
+  if (fixed) return { title: fixed.label, detail: null };
   for (const building of choices?.buildings ?? []) {
     const room = building.rooms.find((r) => r.code === choice);
-    if (room) return `${room.label}, ${building.name}`;
+    if (room) return { title: room.label, detail: building.name };
   }
-  return choice === 'TBA' ? 'Not announced yet' : choice;
+  return { title: choice === 'TBA' ? 'Not announced yet' : choice, detail: null };
 }
 
-/** The room list (GET /api/schedule/rooms) in a full-screen sheet with a search box, like the web form's dropdown. */
-export function RoomPicker({
-  choices,
-  value,
-  onChange,
-  error,
-}: {
-  choices: RoomChoices | null;
-  value: string;
-  onChange: (choice: string) => void;
-  error?: string;
-}) {
+type RoomProps = { choices: RoomChoices | null; value: string; onChange: (choice: string) => void; error?: string };
+
+/** The room, with the list of rooms (GET /api/schedule/rooms) on a page of its own, like the web form's dropdown. */
+export function RoomPicker({ choices, value, onChange, error }: RoomProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const words = query.trim().toLowerCase();
+  const room = roomOfChoice(choices, value);
 
   const buildings = useMemo(() => {
     if (!choices) return [];
@@ -140,113 +133,94 @@ export function RoomPicker({
       .filter((b) => b.rooms.length > 0);
   }, [choices, words]);
 
-  const pick = (choice: string) => {
-    onChange(choice);
+  const close = () => {
     setOpen(false);
     setQuery('');
   };
+  const choice = (key: string, title: string, first: boolean) => (
+    <Row
+      key={key}
+      first={first}
+      lines={0}
+      title={title}
+      role="radio"
+      selected={value === key}
+      lit={value === key}
+      end={value === key ? <Icon name="check" size={22} color={colors.primary} strokeWidth={2.6} /> : null}
+      onPress={() => {
+        onChange(key);
+        close();
+      }}
+    />
+  );
 
   return (
     <View style={styles.field}>
-      <FieldLabel label="Room" error={error} />
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityHint="Opens the list of rooms" style={[styles.roomButton, !!error && styles.inputError]}>
-        <Icon name="pin" size={20} color={colors.primary} />
-        <Text style={styles.roomValue} numberOfLines={2}>
-          {roomChoiceLabel(choices, value)}
-        </Text>
-        <Icon name="chevron" size={18} color={colors.muted} />
-      </Pressable>
+      <Text style={type.label}>Room</Text>
+      <Paper style={error ? styles.timeError : undefined}>
+        <Row first icon="pin" title={room.title} detail={room.detail} hint="Opens the list of rooms" onPress={() => setOpen(true)} end={<Text style={styles.change}>Change</Text>} />
+      </Paper>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} animationType="slide" onRequestClose={close}>
         <SafeAreaView style={styles.sheet}>
-          <View style={styles.sheetHead}>
-            <Text style={[type.heading, styles.flex]}>Where does it meet?</Text>
-            <Pressable onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={styles.close}>
-              <Icon name="close" size={24} color={colors.text} />
-            </Pressable>
+          <Bar title="Where does it meet?" onBack={close} />
+          <View style={styles.search}>
+            <Icon name="search" size={22} color={colors.primary} strokeWidth={2.2} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Room or building"
+              placeholderTextColor={colors.placeholder}
+              autoCorrect={false}
+              accessibilityLabel="Search rooms or buildings"
+              style={styles.searchInput}
+            />
           </View>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search rooms or buildings"
-            placeholderTextColor="#9AA0A6"
-            autoCorrect={false}
-            accessibilityLabel="Search rooms or buildings"
-            style={styles.search}
-          />
-          {!choices ? (
-            <ActivityIndicator color={colors.primary} style={{ marginTop: space.lg }} />
-          ) : (
-            <ScrollView contentContainerStyle={styles.sheetList} keyboardShouldPersistTaps="handled">
-              {words === '' &&
-                choices.choices.map((choice) => <ChoiceRow key={choice.value} label={choice.label} on={value === choice.value} onPress={() => pick(choice.value)} />)}
-              {buildings.map((building) => (
-                <View key={building.name}>
-                  <Text numberOfLines={1} style={styles.group}>{building.name}</Text>
-                  {building.rooms.map((room) => (
-                    <ChoiceRow key={room.code} label={room.label} on={value === room.code} onPress={() => pick(room.code)} />
-                  ))}
-                </View>
-              ))}
-              {words !== '' && buildings.length === 0 && (
-                <View style={{ gap: space.sm, padding: space.md }}>
-                  <Text style={type.body}>No room matches “{query.trim()}”.</Text>
-                  <ChoiceRow label="Somewhere not on the map…" on={false} onPress={() => pick('other')} />
-                </View>
-              )}
-            </ScrollView>
-          )}
+          <KeyboardAvoidingView style={styles.flex} behavior={KEYBOARD_BEHAVIOR}>
+            {!choices ? (
+              <ActivityIndicator color={colors.primary} style={{ marginTop: space.lg }} />
+            ) : (
+              <ScrollView contentContainerStyle={styles.sheetList} keyboardShouldPersistTaps="handled">
+                {words === '' && <Paper>{choices.choices.map((one, index) => choice(one.value, one.label, index === 0))}</Paper>}
+                {buildings.map((building) => (
+                  <Group key={building.name} title={building.name}>
+                    <Paper>{building.rooms.map((one, index) => choice(one.code, one.label, index === 0))}</Paper>
+                  </Group>
+                ))}
+                {words !== '' && buildings.length === 0 && (
+                  <>
+                    <Text style={type.body}>No room called “{query.trim()}” on the map.</Text>
+                    <Paper>{choice('other', 'Somewhere not on the map', true)}</Paper>
+                  </>
+                )}
+              </ScrollView>
+            )}
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
     </View>
   );
 }
 
-function ChoiceRow({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }} style={({ pressed }) => [styles.choice, pressed && styles.pressed]}>
-      <Text style={[styles.choiceText, on && { fontFamily: fonts.semibold, color: colors.primary }]}>{label}</Text>
-      {on && <Icon name="check" size={20} color={colors.primary} strokeWidth={2.6} />}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
   field: { gap: 6 },
   error: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.error },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  dayChip: { minWidth: 58 },
-  timeChip: { minWidth: 64 },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
-  chipTextOn: { color: colors.white },
-  timeButton: { minHeight: 54, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.md },
-  timeButtonOpen: { borderColor: colors.primary },
-  timeValue: { fontFamily: fonts.semibold, fontSize: 18, color: colors.text },
-  timePanel: { gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: '#F6F1EC' },
-  inputError: { borderColor: colors.error },
-  roomButton: { minHeight: 54, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.md, paddingVertical: 10 },
-  roomValue: { flex: 1, fontFamily: fonts.medium, fontSize: 17, color: colors.text },
+  days: { flexDirection: 'row', gap: 5 },
+  day: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
+  dayOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  dayText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, color: colors.primary },
+  pressed: { backgroundColor: colors.tint },
+  times: { flexDirection: 'row', gap: 12 },
+  time: { minHeight: 54, justifyContent: 'center', paddingHorizontal: space.md, borderWidth: 1.5, borderColor: colors.inputBorder, borderRadius: radius.md, backgroundColor: colors.surface },
+  timeOpen: { borderColor: colors.primary, boxShadow: '0 0 0 3px rgba(197,155,39,0.35)' },
+  timeError: { borderColor: colors.error },
+  timeText: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 23, color: colors.text, fontVariant: ['tabular-nums'] },
+  panel: { gap: 10, marginTop: 4, padding: 14, borderRadius: radius.lg, backgroundColor: colors.road },
+  change: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.primary },
   sheet: { flex: 1, backgroundColor: colors.bg },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  search: {
-    marginHorizontal: space.lg,
-    minHeight: 50,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    paddingHorizontal: space.md,
-    fontFamily: fonts.regular,
-    fontSize: 17,
-    color: colors.text,
-  },
-  sheetList: { paddingVertical: space.md, paddingBottom: space.xl * 2 },
-  group: { fontFamily: fonts.semibold, fontSize: 14, color: colors.muted, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 4 },
-  choice: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, gap: space.sm },
-  choiceText: { flex: 1, fontFamily: fonts.regular, fontSize: 17, color: colors.text },
-  pressed: { backgroundColor: '#F3EEE8' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, marginHorizontal: space.lg, marginBottom: 6, paddingLeft: space.md, borderWidth: 1.5, borderColor: colors.inputBorder, borderRadius: radius.md, backgroundColor: colors.surface },
+  searchInput: { flex: 1, minHeight: 52, fontFamily: fonts.regular, fontSize: 17, color: colors.text },
+  sheetList: { gap: 20, paddingHorizontal: space.lg, paddingTop: 10, paddingBottom: space.xl * 2 },
 });

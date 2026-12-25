@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { usePush } from '@/lib/push-context';
-import { colors, fonts, radius, space, type } from '@/theme';
+import { colors, space, type } from '@/theme';
 import { Icon } from './icon';
+import { Kind, Paper, Row } from './pieces';
 import { Button } from './ui';
 
 /**
@@ -18,22 +19,20 @@ export function AlertsPrompt() {
   return (
     <View style={[StyleSheet.absoluteFill, styles.screen]}>
       <SafeAreaView style={styles.safe}>
-        <View style={styles.body}>
-          <View style={styles.badge}>
+        <ScrollView contentContainerStyle={styles.body}>
+          <View style={styles.bell}>
             <Icon name="bell" size={40} color={colors.white} strokeWidth={2} />
           </View>
           <Text style={type.title} accessibilityRole="header">
             Turn on emergency alerts
           </Text>
-          <Text style={type.body}>
-            Get fire, earthquake and other campus alerts even when TCC NAV is closed or your phone is locked.
-          </Text>
-          <View style={styles.list}>
-            <Point color={colors.alarm} text="Emergencies ring like an alarm." />
-            <Point color={colors.hazard} text="Drills use a softer sound." />
-            <Point color={colors.safe} text="You also hear when it is all clear." />
-          </View>
-        </View>
+          <Text style={type.body}>Know about a fire, an earthquake or a storm on campus right away, even when TCC NAV is closed or your phone is locked.</Text>
+          <Paper>
+            <Row first lines={0} icon={<Kind icon="fire" level="emergency" />} title="Emergencies ring like an alarm" />
+            <Row lines={0} icon={<Kind icon="megaphone" level="drill" />} title="Drills use a softer sound" />
+            <Row lines={0} icon={<Kind icon="check" level="clear" />} title="You also hear when it is all clear" />
+          </Paper>
+        </ScrollView>
         <View style={styles.actions}>
           <Button
             title="Turn on alerts"
@@ -45,31 +44,18 @@ export function AlertsPrompt() {
             }}
           />
           <Button title="Not now" variant="quiet" onPress={dismissPrompt} />
-          <Text style={[type.small, styles.center]}>You can change this later under Account.</Text>
+          <Text style={[type.small, styles.center]}>You can change this later in the app.</Text>
         </View>
       </SafeAreaView>
     </View>
   );
 }
 
-function Point({ color, text }: { color: string; text: string }) {
-  return (
-    <View style={styles.point}>
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={[type.body, styles.flex]}>{text}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { backgroundColor: colors.bg, zIndex: 5 },
-  safe: { flex: 1, padding: space.lg, justifyContent: 'space-between' },
-  body: { gap: space.md, paddingTop: space.xl },
-  badge: { width: 76, height: 76, borderRadius: 22, backgroundColor: colors.alarm, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
-  list: { gap: space.sm, marginTop: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  point: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  flex: { flex: 1 },
-  actions: { gap: space.sm },
-  center: { textAlign: 'center', fontFamily: fonts.regular },
+  safe: { flex: 1 },
+  body: { flexGrow: 1, justifyContent: 'center', gap: 16, padding: space.lg },
+  bell: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.alarm, alignItems: 'center', justifyContent: 'center' },
+  actions: { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: 14 },
+  center: { textAlign: 'center' },
 });

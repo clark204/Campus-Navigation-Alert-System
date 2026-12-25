@@ -32,7 +32,7 @@ Read this before touching "My schedule", faculty "My classes", the Home day line
   - `GET /api/schedule`: `ClassScheduleResource` list plus `meta.term` (the term's label or null). Open to every role (staff and the admin get none). room_code and room_name are null when there is no match; `room_choice`/`room_other` are what the edit form shows picked (`SaveClassScheduleRequest::roomChoiceForMatched`).
   - Students and faculty only (`EnsureUserHasRole`, 403 for staff, like the web): `GET /api/schedule/rooms` (the form's fixed choices and `Room::classRoomsByBuilding()`), `POST /api/schedule` (201; 409 with `NO_TERM_ADD_MESSAGE` without a current term), `PUT /api/schedule/{id}`, `DELETE /api/schedule/{id}` (403 for someone else's or an old term's row). Each answer has `message`.
   - `POST /api/schedule/import` (students, `throttle:10,1`): the `cor` PDF; answers with the new list, `meta.term` and `message` ("15 classes imported from your COR."); 422 on `cor`.
-- App (CNAS-mobile): `app/portal/schedule.tsx` (today first, then the week; Directions opens Navigate at the room), `class-form.tsx`, `schedule-import.tsx`, and the Home "Next class" card. The last copy is kept on the phone for offline reading (`lib/portal-data.ts`).
+- App (CNAS-mobile): the Schedule tab `app/portal/(tabs)/schedule.tsx` (the week on top, one day going down as a road, Go on each class), `class-form.tsx`, `schedule-import.tsx`, and today's road on Home (`components/day-road.tsx`). The last copy is kept on the phone for offline reading (`lib/portal-data.ts`).
 
 ## Gotchas
 - MySQL returns TIME as "16:00:00"; the model's accessors cut it to "16:00". Do not use isDirty() to detect an edit.

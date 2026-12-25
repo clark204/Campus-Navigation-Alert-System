@@ -28,6 +28,12 @@ export function fullName(user: User): string {
   return [user.first_name, user.middle_name, user.last_name].filter((part) => part && part.trim() !== '').join(' ') || user.email;
 }
 
+/** The letters of a name we only have whole: "Mika Tolentino" → "MT". */
+export function lettersOf(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? '') + (words.length > 1 ? words.at(-1)![0] : '')).toUpperCase() || '?';
+}
+
 export function initials(user: User): string {
   const letters = [user.first_name, user.last_name].map((part) => part?.trim()?.[0] ?? '').join('');
   return (letters || user.email[0] || '?').toUpperCase();

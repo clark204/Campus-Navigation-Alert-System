@@ -1,23 +1,25 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alertForm, alertsStore, type AlertFormData, type AlertTypeOption } from '@/lib/admin';
+import { alertForm, alertsStore, dashboardStore, type AlertFormData, type AlertTypeOption } from '@/lib/admin';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { CampusMap } from '@/lib/campus-map';
 import { buildingAt, locationLabel } from '@/lib/incident';
+import { isAdmin } from '@/lib/roles';
+import { useSession } from '@/lib/session';
 import { useToast } from '@/lib/toasts';
 import type { AlertSeverity } from '@/lib/types';
-import { colors, fonts, radius, space, type } from '@/theme';
+import { colors, floating, fonts, radius, space, type } from '@/theme';
 import { Icon } from '../icon';
-import { BackLink, Button, Notice, Screen, Title } from '../ui';
-import { Chips, DrillBadge, DrillSwitch, LevelBadge, LevelPicker, TypePicker } from './parts';
+import { Chip, Chips, Paper, Row, StepPath, SwitchRow } from '../pieces';
+import { Bar, Button, goBack, Notice, Screen } from '../ui';
+import { KindPicker, LevelPicker } from './parts';
 import { PinMap } from './pin-map';
 import { PhonePreview, WordingFields, wordingReady } from './wording';
 
 type Position = [number, number];
-type Step = 'what' | 'where' | 'confirm';
 
 type Draft = {
   type: AlertTypeOption['value'];
@@ -32,26 +34,28 @@ type Draft = {
   buildings: string[];
 };
 
-const SHEET = 300;
+const TITLE = 'Send an alert';
+const STEPS = ['What', 'Where', 'Check'];
+/** The fields shown on the last step; anything else the server refuses is written above the button. */
+const WORDS = ['title', 'message', 'what_to_do', 'instructions'];
 
 /**
- * "Send an alert" for the admin and trusted senders, like the web form (partials/alert-send-form, alert-picker.js):
- * 1. what: the type (its level and wording are filled in), the level, drill, the wording;
- * 2. where: tap the map to drop the incident pin (the building under it is ticked), the danger zone, more buildings, or
- *    the whole campus;
- * 3. confirm: "This will alert everyone" with a phone preview of what people get, then POST /api/alerts; a toast says it
- *    went out. The server checks everything again (StoreAlertRequest).
+ * "Send an alert" for the admin and trusted senders, in three steps, like the web form (alert-send-form, alert-picker.js):
+ * 1. What: the kind (its level and words are filled in), how serious, a drill or not;
+ * 2. Where: tap the map (the building under the spot is added), the size of the area, more buildings, or the whole campus;
+ * 3. Check: the phone people will see and its words, then POST /api/alerts. The server checks it all (StoreAlertRequest).
  */
-export function SendAlertScreen({ backLabel }: { backLabel: string }) {
+export function SendAlertScreen() {
+  const { user } = useSession();
   const [form, setForm] = useState<AlertFormData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  // The wording the type filled in, so picking another type only swaps it while the sender hasn't changed it (web rule).
+  // The words the kind filled in: picking another kind only swaps them while the sender hasn't changed them (web rule).
   const [template, setTemplate] = useState<AlertTypeOption['template'] | null>(null);
   const [autoBuilding, setAutoBuilding] = useState<string | null>(null);
-  const [step, setStep] = useState<Step>('what');
+  const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const toast = useToast();
 
   useEffect(() => {
@@ -59,41 +63,37 @@ export function SendAlertScreen({ backLabel }: { backLabel: string }) {
       (data) => {
         setForm(data);
         const first = data.types[0];
-        setDraft({
-          type: first.value,
-          severity: first.severity,
-          ...first.template,
-          is_drill: false,
-          pin: null,
-          radius: data.default_radius,
-          buildings: [],
-        });
+        setDraft({ type: first.value, severity: first.severity, ...first.template, is_drill: false, pin: null, radius: data.default_radius, buildings: [] });
         setTemplate(first.template);
       },
       (failure) => setLoadError(errorMessage(failure)),
     );
   }, []);
 
-  if (loadError) {
-    return (
-      <Screen>
-        <BackLink label={backLabel} />
-        <Title>Send an alert</Title>
-        <Notice tone="error">{loadError}</Notice>
-      </Screen>
-    );
-  }
+  // Back goes one step back, the phone's own Back too.
+  const back = () => (step === 0 ? goBack() : setStep(step - 1));
+  const stepNow = useRef(step);
+  useEffect(() => {
+    stepNow.current = step;
+  });
+  useEffect(() => {
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stepNow.current === 0) return false;
+      setStep(stepNow.current - 1);
+      return true;
+    });
+    return () => listener.remove();
+  }, []);
+
   if (!form || !draft || !template) {
-    return (
-      <Screen>
-        <BackLink label={backLabel} />
-        <ActivityIndicator color={colors.primary} style={{ marginTop: space.xl }} />
-      </Screen>
-    );
+    return <Screen title={TITLE}>{loadError ? <Notice tone="error">{loadError}</Notice> : <ActivityIndicator color={colors.primary} />}</Screen>;
   }
 
-  const set = (patch: Partial<Draft>) => setDraft((current) => (current ? { ...current, ...patch } : current));
-  const pickType = (option: AlertTypeOption) => {
+  const set = (patch: Partial<Draft>) => {
+    setDraft((current) => (current ? { ...current, ...patch } : current));
+    setErrors({});
+  };
+  const pickKind = (option: AlertTypeOption) => {
     const untouched = (['title', 'message', 'what_to_do', 'instructions'] as const).every((field) => draft[field] === template[field]);
     set({ type: option.value, severity: option.severity, ...(untouched ? option.template : {}) });
     setTemplate(option.template);
@@ -101,12 +101,12 @@ export function SendAlertScreen({ backLabel }: { backLabel: string }) {
   const names = draft.buildings.map((code) => form.buildings.find((b) => b.code === code)?.name ?? code);
   const place = locationLabel(names, draft.pin !== null);
   const level = form.severities.find((s) => s.value === draft.severity)!;
-  const typeOption = form.types.find((t) => t.value === draft.type)!;
+  const kind = form.types.find((t) => t.value === draft.type)!;
 
   const dropPin = (position: Position, map: CampusMap) => {
     const under = buildingAt(position, map.buildings);
     let buildings = draft.buildings;
-    // The building the last pin ticked is unticked when the pin moves off it (the web picker's autoBuilding).
+    // The building the last spot added is taken off when the spot moves away from it (the web picker's autoBuilding).
     if (autoBuilding && autoBuilding !== under) buildings = buildings.filter((code) => code !== autoBuilding);
     let auto: string | null = autoBuilding === under ? autoBuilding : null;
     if (under && !buildings.includes(under) && form.buildings.some((b) => b.code === under)) {
@@ -117,7 +117,7 @@ export function SendAlertScreen({ backLabel }: { backLabel: string }) {
     set({ pin: position, buildings });
   };
   const wholeCampus = () => {
-    set({ pin: null, buildings: autoBuilding ? draft.buildings.filter((code) => code !== autoBuilding) : draft.buildings });
+    set({ pin: null, buildings: [] });
     setAutoBuilding(null);
   };
   const toggleBuilding = (code: string) => {
@@ -127,7 +127,7 @@ export function SendAlertScreen({ backLabel }: { backLabel: string }) {
 
   const send = async () => {
     setBusy(true);
-    setErrors([]);
+    setErrors({});
     try {
       const result = await api<{ message: string }>('/alerts', {
         method: 'POST',
@@ -149,81 +149,104 @@ export function SendAlertScreen({ backLabel }: { backLabel: string }) {
       toast(result.message);
       router.back();
     } catch (failure) {
-      setErrors(failure instanceof ApiError && failure.status === 422 ? Object.values(failure.fields) : [errorMessage(failure)]);
+      setErrors(failure instanceof ApiError && failure.status === 422 ? failure.fields : { all: errorMessage(failure) });
     } finally {
       setBusy(false);
     }
   };
 
-  if (step === 'where') {
+  if (step === 0) {
+    return (
+      <Screen title={TITLE} foot={<Button title="Next: where" grow onPress={() => setStep(1)} />}>
+        <StepPath steps={STEPS} now={0} />
+        <View style={styles.part}>
+          <Text style={type.heading} accessibilityRole="header">
+            What is happening?
+          </Text>
+          <KindPicker types={form.types} value={draft.type} onChange={pickKind} />
+        </View>
+        <View style={styles.part}>
+          <Text style={type.heading} accessibilityRole="header">
+            How serious?
+          </Text>
+          <LevelPicker levels={form.severities} value={draft.severity} onChange={(severity) => set({ severity })} />
+        </View>
+        <Paper>
+          <SwitchRow first title="This is a drill" detail="Phones say so, with hazard tape and a softer sound" value={draft.is_drill} onChange={(is_drill) => set({ is_drill })} />
+        </Paper>
+      </Screen>
+    );
+  }
+
+  if (step === 1) {
     return (
       <WhereStep
         draft={draft}
         form={form}
         place={place}
-        campusWide={typeOption.campus_wide}
+        campusWide={kind.campus_wide}
         onTap={dropPin}
         onWholeCampus={wholeCampus}
-        onRadius={(radius) => set({ radius })}
+        onRadius={(meters) => set({ radius: meters })}
         onToggleBuilding={toggleBuilding}
-        onBack={() => setStep('what')}
-        onNext={() => setStep('confirm')}
+        onBack={back}
+        onNext={() => setStep(2)}
       />
     );
   }
 
-  if (step === 'confirm') {
-    return (
-      <Screen>
-        <BackLink label="Change something" onPress={() => setStep('where')} />
-        <View style={styles.confirm}>
-          <View style={styles.confirmHead}>
-            <Icon name="megaphone" size={26} color={colors.white} />
-            <Text style={styles.confirmTitle}>This will alert everyone</Text>
-          </View>
-          <View style={styles.confirmBody}>
-            <View style={styles.badges}>
-              <LevelBadge level={draft.severity} label={level.label} />
-              {draft.is_drill && <DrillBadge />}
-              <Text style={type.small}>{typeOption.label}</Text>
-            </View>
-            <PhonePreview
-              wording={draft}
-              severity={draft.severity}
-              severityLabel={level.label}
-              typeLabel={typeOption.label}
-              icon={draft.type}
-              isDrill={draft.is_drill}
-              location={place}
-            />
-            <View style={styles.placeRow}>
-              <Icon name="pin" size={18} color={colors.alarm} />
-              <Text style={styles.place}>
-                {place}
-                {draft.pin ? `  (${draft.radius} m danger zone)` : ''}
-              </Text>
-            </View>
-            <Text style={styles.gets}>{level.students_get}</Text>
-          </View>
-        </View>
-        {errors.length > 0 && <Notice tone="error">{errors.join('\n')}</Notice>}
-        <Button title={draft.is_drill ? 'Send the drill to everyone' : 'Send to everyone'} variant="danger" loadingTitle="Sending…" loading={busy} onPress={send} />
-        <Button title="Back to the map" variant="quiet" disabled={busy} onPress={() => setStep('where')} />
-      </Screen>
-    );
-  }
+  const other = Object.entries(errors)
+    .filter(([field]) => !WORDS.includes(field))
+    .map(([, text]) => text);
+  // Only the administrator's app knows how many phones and browsers there are.
+  const reach = isAdmin(user) ? dashboardStore.get().data?.reach : undefined;
 
   return (
-    <Screen>
-      <BackLink label={backLabel} />
-      <Title>Send an alert</Title>
-      <Text style={type.label}>What is happening?</Text>
-      <TypePicker types={form.types} value={draft.type} onChange={pickType} />
-      <Text style={type.label}>How serious is it?</Text>
-      <LevelPicker levels={form.severities} value={draft.severity} onChange={(severity) => set({ severity })} />
-      <DrillSwitch value={draft.is_drill} onChange={(is_drill) => set({ is_drill })} />
-      <WordingFields value={draft} onChange={set} severity={draft.severity} limits={form.limits} />
-      <Button title="Next: where is it?" disabled={!wordingReady(draft, draft.severity)} onPress={() => setStep('where')} />
+    <Screen
+      title={TITLE}
+      onBack={back}
+      foot={
+        <View style={styles.sendFoot}>
+          {other.length > 0 && <Notice tone="error">{other.join('\n')}</Notice>}
+          <Text style={[type.small, styles.center]}>{reach ? `${reach.phones + reach.browsers} phones and browsers get it right away` : 'Everyone gets it right away, with your name on it'}</Text>
+          <Button
+            title={draft.is_drill ? 'Send the drill to everyone now' : 'Send to everyone now'}
+            variant="danger"
+            icon="megaphone"
+            loadingTitle="Sending…"
+            loading={busy}
+            disabled={!wordingReady(draft, draft.severity)}
+            onPress={send}
+          />
+        </View>
+      }>
+      <StepPath steps={STEPS} now={2} />
+      <PhonePreview
+        wording={draft}
+        severity={draft.severity}
+        severityLabel={level.label}
+        icon={draft.type}
+        isDrill={draft.is_drill}
+        location={place}
+        place={{
+          building_codes: draft.buildings,
+          latitude: draft.pin?.[1] ?? null,
+          longitude: draft.pin?.[0] ?? null,
+          danger_radius_m: draft.pin ? draft.radius : null,
+          has_location: draft.pin !== null || draft.buildings.length > 0,
+        }}
+      />
+      <Paper>
+        <Row
+          first
+          icon="pin"
+          title={place}
+          detail={`${level.label}${draft.is_drill ? ', a drill' : ''}${draft.pin ? `, ${draft.radius} m around the spot` : ''}`}
+          onPress={() => setStep(1)}
+          hint="Changes the place"
+        />
+      </Paper>
+      <WordingFields value={draft} onChange={set} severity={draft.severity} limits={form.limits} errors={errors} />
     </Screen>
   );
 }
@@ -232,7 +255,7 @@ type WhereProps = {
   draft: Draft;
   form: AlertFormData;
   place: string;
-  /** Storms and earthquakes hit the whole campus: the sheet says so while there is no pin. */
+  /** Storms and earthquakes hit the whole campus: the sheet says so while there is no spot. */
   campusWide: boolean;
   onTap: (position: Position, map: CampusMap) => void;
   onWholeCampus: () => void;
@@ -244,98 +267,85 @@ type WhereProps = {
 
 function WhereStep({ draft, form, place, campusWide, onTap, onWholeCampus, onRadius, onToggleBuilding, onBack, onNext }: WhereProps) {
   const insets = useSafeAreaInsets();
-  const [showBuildings, setShowBuildings] = useState(false);
-  const top = insets.top + 64;
+  const [listOpen, setListOpen] = useState(false);
+  const marked = draft.pin !== null || draft.buildings.length > 0;
+  const hint = draft.pin
+    ? 'Tap another place to move it'
+    : campusWide
+      ? 'It usually hits the whole campus. Tap the map only if one place is hit.'
+      : 'Tap the map where it is, or leave it for the whole campus.';
 
   return (
-    <View style={styles.where}>
-      <PinMap pin={draft.pin} radius={draft.pin ? draft.radius : null} buildingCodes={draft.buildings} onTap={onTap} top={top} bottom={SHEET} />
-
-      <View style={[styles.whereHead, { paddingTop: insets.top + space.sm }]}>
-        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={styles.round}>
-          <Icon name="back" size={24} color={colors.primary} strokeWidth={2.4} />
-        </Pressable>
-        <View style={styles.hint}>
-          <Text style={styles.hintText}>{draft.pin ? 'Drag the map, tap again to move the pin' : 'Tap the map where it is'}</Text>
-        </View>
+    <SafeAreaView style={styles.where} edges={['top', 'left', 'right']}>
+      <Bar title={TITLE} onBack={onBack} />
+      <View style={styles.steps}>
+        <StepPath steps={STEPS} now={1} />
       </View>
-
-      <View style={[styles.sheet, { height: SHEET + insets.bottom, paddingBottom: insets.bottom + space.md }]}>
-        <ScrollView contentContainerStyle={styles.sheetContent}>
-          <View style={styles.placeRow}>
-            <Icon name="pin" size={20} color={draft.pin || draft.buildings.length ? colors.alarm : colors.muted} />
-            <Text style={styles.placeBig}>{place}</Text>
+      <View style={styles.flex}>
+        <PinMap pin={draft.pin} radius={draft.pin ? draft.radius : null} buildingCodes={draft.buildings} onTap={onTap} />
+      </View>
+      <View style={[styles.sheet, { paddingBottom: insets.bottom + 14 }]}>
+        <View style={styles.between}>
+          <View style={styles.flex} accessibilityLiveRegion="polite">
+            <Text style={type.heading}>{place}</Text>
+            <Text style={type.small}>{hint}</Text>
           </View>
-
-          {draft.pin ? (
-            <>
-              <Text style={type.label}>Danger zone</Text>
-              <Chips options={form.radii.map((r) => ({ value: r, label: `${r} m` }))} value={draft.radius} onChange={onRadius} label="Danger zone" />
-              <Button title="No pin: the whole campus" variant="link" onPress={onWholeCampus} />
-            </>
-          ) : (
-            <Text style={type.small}>
-              {campusWide
-                ? 'This usually affects the whole campus, so it can go without a pin. Tap the map only if one place is hit.'
-                : 'No pin yet: everyone on campus is alerted, with no danger zone. Tap the map to mark the place.'}
-            </Text>
-          )}
-
-          <Pressable onPress={() => setShowBuildings(!showBuildings)} accessibilityRole="button" accessibilityState={{ expanded: showBuildings }} style={styles.buildingsToggle}>
-            <Text style={styles.buildingsToggleText}>Affected buildings{draft.buildings.length ? ` (${draft.buildings.length})` : ''}</Text>
-            <View style={{ transform: [{ rotate: showBuildings ? '-90deg' : '90deg' }] }}>
-              <Icon name="chevron" size={18} color={colors.primary} strokeWidth={2.4} />
-            </View>
-          </Pressable>
-          {showBuildings && (
-            <View style={styles.buildingChips}>
+          {marked && <Button title="Whole campus" variant="link" onPress={onWholeCampus} />}
+        </View>
+        {draft.pin && (
+          <View style={styles.size}>
+            <Text style={styles.sizeText}>Size of the area</Text>
+            <Chips>
+              {form.radii.map((meters) => (
+                <Chip key={meters} title={`${meters} m`} role="radio" on={draft.radius === meters} label={`${meters} meters around the spot`} onPress={() => onRadius(meters)} />
+              ))}
+            </Chips>
+          </View>
+        )}
+        <Button title={listOpen ? 'Hide the buildings' : `Choose buildings${draft.buildings.length ? ` (${draft.buildings.length})` : ''}`} variant="link" icon={listOpen ? 'down' : 'up'} onPress={() => setListOpen(!listOpen)} />
+        {listOpen && (
+          <ScrollView style={styles.buildings}>
+            <Chips>
               {form.buildings.map((building) => {
                 const on = draft.buildings.includes(building.code);
-                return (
-                  <Pressable
-                    key={building.code}
-                    onPress={() => onToggleBuilding(building.code)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
-                    style={[styles.buildingChip, on && styles.buildingChipOn]}>
-                    {on && <Icon name="check" size={16} color={colors.white} strokeWidth={2.8} />}
-                    <Text numberOfLines={1} style={[styles.buildingChipText, on && { color: colors.white }]}>{building.name}</Text>
-                  </Pressable>
-                );
+                return <Chip key={building.code} title={building.name} icon={on ? 'check' : undefined} on={on} onPress={() => onToggleBuilding(building.code)} />;
               })}
-            </View>
-          )}
-        </ScrollView>
-        <View style={styles.sheetButton}>
-          <Button title="Next: check and send" onPress={onNext} />
-        </View>
+            </Chips>
+          </ScrollView>
+        )}
+        <Button title="Next: check" onPress={onNext} />
       </View>
+    </SafeAreaView>
+  );
+}
+
+/** The red "Send an alert", for the overview and the senders' own page. */
+export function SendAlertButton({ area }: { area: '/admin' | '/portal' }) {
+  return <Button title={TITLE} variant="danger" icon="megaphone" onPress={() => router.push(`${area}/send-alert`)} />;
+}
+
+/** Green check and one line: nothing is active. */
+export function NoAlertLine() {
+  return (
+    <View style={styles.none}>
+      <Icon name="check" size={22} color={colors.safe} strokeWidth={2.6} />
+      <Text style={styles.noneText}>No active alert</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  confirm: { borderRadius: radius.lg, overflow: 'hidden', borderWidth: 2, borderColor: colors.alarm, backgroundColor: colors.surface },
-  confirmHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, backgroundColor: colors.alarm },
-  confirmTitle: { fontFamily: fonts.bold, fontSize: 21, color: colors.white },
-  confirmBody: { padding: space.md, gap: space.sm },
-  badges: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-  placeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  place: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.alarm },
-  placeBig: { flex: 1, fontFamily: fonts.bold, fontSize: 19, color: colors.text },
-  gets: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colors.primary, marginTop: 4 },
+  flex: { flex: 1, minWidth: 0 },
+  center: { textAlign: 'center' },
+  part: { gap: 12 },
+  sendFoot: { flex: 1, gap: 10 },
   where: { flex: 1, backgroundColor: colors.bg },
-  whereHead: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md },
-  round: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-  hint: { flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: colors.primary, justifyContent: 'center', paddingHorizontal: space.md },
-  hintText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, elevation: 12, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: -2 } },
-  sheetContent: { padding: space.md, gap: space.sm },
-  sheetButton: { paddingHorizontal: space.md },
-  buildingsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  buildingsToggleText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.primary },
-  buildingChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  buildingChip: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%', minHeight: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colors.border, paddingHorizontal: 12 },
-  buildingChipOn: { backgroundColor: colors.alarm, borderColor: colors.alarm },
-  buildingChipText: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text },
+  steps: { paddingHorizontal: space.lg, paddingTop: 8, paddingBottom: 14 },
+  sheet: { ...floating, gap: 12, paddingHorizontal: space.lg, paddingTop: 18, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.surface },
+  between: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  size: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 },
+  sizeText: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 23, color: colors.text },
+  buildings: { maxHeight: 170 },
+  none: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  noneText: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 23, color: colors.safe },
 });

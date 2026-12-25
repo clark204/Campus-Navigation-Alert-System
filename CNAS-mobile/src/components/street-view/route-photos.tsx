@@ -6,7 +6,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import type { PhotoPoint } from '@/lib/campus-map';
 import { formatDistance, type Plan } from '@/lib/navigation/session';
 import { createRouteGuide, type RouteGuide, type RouteSpot } from '@/lib/street-view';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, floating, fonts, radius, space } from '@/theme';
 
 import { Icon } from '../icon';
 import { PhotoCachePage } from './photo-cache-page';
@@ -44,7 +44,7 @@ export function RoutePhotoRow({ spots, onOpen }: { spots: RouteSpot[]; onOpen: (
   if (!spots.length) return null;
   return (
     <View style={styles.row}>
-      <Text style={styles.rowTitle}>See the way · {spots.length === 1 ? '1 photo' : `${spots.length} photos`}</Text>
+      <Text style={styles.rowTitle}>See the way in {spots.length === 1 ? '1 photo' : `${spots.length} photos`}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rowList}>
         {spots.map((spot) => (
           <Pressable
@@ -88,11 +88,11 @@ export function SeeSpotButton({ spot, onPress }: { spot: RouteSpot; onPress: () 
 
 const styles = StyleSheet.create({
   row: { gap: 6 },
-  rowTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.muted },
+  rowTitle: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.muted },
   rowList: { gap: space.sm, paddingRight: space.sm },
-  photo: { width: 96, gap: 3 },
-  thumb: { width: 96, height: 48, borderRadius: radius.sm, backgroundColor: colors.border },
-  photoName: { fontFamily: fonts.medium, fontSize: 12, color: colors.muted },
+  photo: { width: 124, gap: 4 },
+  thumb: { width: 124, height: 70, borderRadius: radius.sm, backgroundColor: colors.border },
+  photoName: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 19, color: colors.muted },
   pressed: { opacity: 0.8 },
   seeBox: { alignSelf: 'flex-start', marginTop: space.sm, marginHorizontal: space.md },
   see: {
@@ -105,16 +105,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 26,
     backgroundColor: colors.surface,
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 5,
+    ...floating,
   },
   seeThumb: { width: 60, height: 40, borderRadius: 20, backgroundColor: colors.border },
   seeTextBox: { maxWidth: 200 },
   seeTitle: { fontFamily: fonts.semibold, fontSize: 15, color: STREET_VIEW_BLUE },
-  seeName: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
+  seeName: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.muted },
 });
 
 // A key that changes with the list of photos (a new route, a reroute), so each list is sent once.

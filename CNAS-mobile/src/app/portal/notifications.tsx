@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Icon } from '@/components/icon';
+import { Kind, Paper, Row } from '@/components/pieces';
 import { LoadState } from '@/components/portal-parts';
-import { BackLink, Body, Notice, Screen, Title } from '@/components/ui';
+import { Body, Button, Notice, Screen } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { bellStore, useResource } from '@/lib/portal-data';
 import type { BellNotification } from '@/lib/types';
-import { colors, fonts, radius, space, type } from '@/theme';
+import { type } from '@/theme';
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : '';
@@ -56,68 +56,38 @@ export default function Notifications() {
   };
 
   return (
-    <Screen onRefresh={() => bellStore.load(true)} refreshing={bell.loading && bell.data !== null}>
-      <BackLink label="Home" />
-      <View style={styles.head}>
-        <View style={styles.flex}>
-          <Title>Notifications</Title>
-        </View>
-        {unread > 0 && (
-          <Pressable onPress={readAll} accessibilityRole="button" hitSlop={8} style={styles.readAll}>
-            <Text style={styles.readAllText}>Mark all as read</Text>
-          </Pressable>
-        )}
-      </View>
+    <Screen title="Notifications" onRefresh={() => bellStore.load(true)} refreshing={bell.loading && bell.data !== null} action={unread > 0 ? <View style={styles.readAll}><Button title="Mark all read" variant="link" onPress={readAll} /></View> : undefined}>
       <LoadState resource={bell} what="notifications" onRetry={() => bellStore.load(true)} />
       {error ? <Notice tone="error">{error}</Notice> : null}
 
       {bell.data && items.length === 0 && (
-        <View style={styles.empty}>
-          <Icon name="bell" size={32} color={colors.muted} />
-          <Text style={type.heading}>You’re all caught up</Text>
+        <Paper pad style={styles.empty}>
+          <Text style={type.heading}>Nothing new</Text>
           <Body muted>When the administrator replies to a message you sent, it shows here.</Body>
-        </View>
+        </Paper>
       )}
 
       {items.length > 0 && (
-        <View style={styles.list}>
+        <Paper>
           {items.map((item, index) => (
-            <Pressable
+            <Row
               key={item.id}
+              first={index === 0}
+              lit={!item.read}
+              icon={<Kind icon="chat" level="plain" size={44} />}
+              title={item.title}
+              detail={`${item.body.length > 110 ? `${item.body.slice(0, 110).trimEnd()}…` : item.body}\n${when(item.created_at)}`}
+              label={`${item.read ? '' : 'New. '}${item.title}. ${item.body}`}
               onPress={() => open(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.read ? '' : 'Unread. '}${item.title}. ${item.body}`}
-              style={({ pressed }) => [styles.row, index > 0 && styles.divider, !item.read && styles.unread, pressed && styles.pressed]}>
-              <View style={[styles.dot, item.read && styles.dotRead]} />
-              <View style={styles.flex}>
-                <Text style={[styles.title, !item.read && { fontFamily: fonts.bold }]}>{item.title}</Text>
-                <Text style={styles.body} numberOfLines={3}>
-                  {item.body}
-                </Text>
-                <Text style={type.small}>{when(item.created_at)}</Text>
-              </View>
-              <Icon name="chevron" size={18} color={colors.muted} />
-            </Pressable>
+            />
           ))}
-        </View>
+        </Paper>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  readAll: { minHeight: 44, justifyContent: 'center' },
-  readAllText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary, textDecorationLine: 'underline' },
-  empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
-  list: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.md, paddingVertical: 14 },
-  divider: { borderTopWidth: 1, borderTopColor: colors.border },
-  unread: { backgroundColor: '#FFFCF3' },
-  pressed: { backgroundColor: '#F3EEE8' },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.secondary },
-  dotRead: { backgroundColor: 'transparent' },
-  title: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21, color: colors.text },
-  body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.text, marginVertical: 2 },
+  empty: { gap: 4 },
+  readAll: { paddingRight: 12 },
 });

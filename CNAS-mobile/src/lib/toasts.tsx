@@ -7,17 +7,18 @@ import type { IconName } from '@/components/icon';
  * floating above the tab bar, never part of a screen's layout, so nothing moves when one appears.
  * - success ("Saved", "Password changed"): closes by itself, with the gold timer bar
  * - warning (an app message that needs attention): stays until closed
- * - alert tones, from AlertToasts: `alertWarning` (orange, stays), `alertAdvisory` (yellow, closes by itself),
- *   `alertClear` ("All clear" or "False alarm", green, closes by itself)
- * The emergency is never a toast: it has the takeover and the red pill (components/alert-overlays.tsx).
+ * - alert tones, from AlertToasts: `alertAdvisory` (yellow, closes by itself), `alertClear` ("All clear" or "False
+ *   alarm", green, closes by itself)
+ * An emergency is never a toast (the takeover, then the red strip: components/alert-overlays.tsx), nor is a warning
+ * (its popup waits for OK: components/alert-toasts.tsx).
  */
-export type ToastTone = 'success' | 'warning' | 'alertWarning' | 'alertAdvisory' | 'alertClear';
+export type ToastTone = 'success' | 'warning' | 'alertAdvisory' | 'alertClear';
 
 export type ToastInput = {
   tone: ToastTone;
   title: string;
   body?: string | null;
-  /** Small capitals line above the title: "WARNING · FLOOD". */
+  /** What kind of alert, before the title: "Advisory", "All clear". */
   kind?: string;
   /** The alert's type icon, for the alert tones. */
   icon?: IconName;

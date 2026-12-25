@@ -1,29 +1,39 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { campusDateTime, generatePassword, type AccountDetails, type AccountOptions, type AccountPage, type AccountRow, type Role } from '@/lib/admin';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { counter, NAME_MAX } from '@/lib/limits';
 import { useLiveRefresh } from '@/lib/live-refresh';
+import { lettersOf, ROLE_LABELS } from '@/lib/roles';
 import { useToast } from '@/lib/toasts';
 import { colors, fonts, radius, space, type } from '@/theme';
-import { Chips } from '../alert-admin/parts';
+import { BottomSheet } from '../bottom-sheet';
 import { Icon } from '../icon';
-import { BackLink, Body, Button, Detail, Field, Notice, Screen, Title } from '../ui';
+import { Chip, Chips, Face, Group, IdCard, Paper, Row, Sides, SwitchRow } from '../pieces';
+import { Body, Button, Detail, Field, IconButton, Notice, Screen, Title } from '../ui';
 
-const ROLE_FILTERS: { value: Role | ''; label: string }[] = [
-  { value: '', label: 'Everyone' },
-  { value: 'student', label: 'Students' },
-  { value: 'faculty', label: 'Faculty' },
-  { value: 'staff', label: 'Staff' },
-  { value: 'admin', label: 'Admins' },
+/** The people in the filter: their colour, and how many little figures at most stand for them. */
+const GROUPS: { role: Role; title: string; color: string; most: number }[] = [
+  { role: 'student', title: 'Students', color: colors.primary, most: 8 },
+  { role: 'faculty', title: 'Faculty', color: colors.secondary, most: 4 },
+  { role: 'staff', title: 'Staff', color: '#8A5A44', most: 3 },
 ];
 
+function Person({ color }: { color: string }) {
+  return (
+    <Svg width={11} height={20} viewBox="0 0 13 22">
+      <Circle cx={6.5} cy={4} r={3.6} fill={color} />
+      <Path d="M1 21v-8a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v8z" fill={color} />
+    </Svg>
+  );
+}
+
 /**
- * Admin > Accounts (GET /api/admin/accounts): search on the server, filter by role or "Can send alerts", newest first,
- * 10 at a time. Create account at the top.
+ * Admin > Accounts (GET /api/admin/accounts): the people are the filter (press a group to see only them), search on the
+ * server, "Can send alerts", newest first, 10 at a time. The plus adds an account.
  */
 export function AccountsTab() {
   const [query, setQuery] = useState('');
@@ -91,90 +101,105 @@ export function AccountsTab() {
     }
   };
 
-  const count = (value: Role | '') => (value ? (meta?.counts[value] ?? 0) : Object.values(meta?.counts ?? {}).reduce((a, b) => a + (b ?? 0), 0));
+  const count = (value: Role) => meta?.counts[value] ?? 0;
+  const most = Math.max(1, ...GROUPS.map((group) => count(group.role)));
+  const filtered = query.trim() !== '' || role !== '' || trusted;
 
   return (
     <Screen onRefresh={live.refresh} refreshing={live.refreshing}>
-      <View style={styles.titleRow}>
+      <View style={styles.head}>
         <View style={styles.flex}>
           <Title>Accounts</Title>
         </View>
-        <Pressable onPress={() => router.push('/admin/account-form')} accessibilityRole="button" style={({ pressed }) => [styles.create, pressed && { opacity: 0.85 }]}>
-          <Icon name="plus" size={20} color={colors.white} strokeWidth={2.4} />
-          <Text style={styles.createText}>Create</Text>
-        </Pressable>
+        <IconButton icon="plus" label="Add an account" filled onPress={() => router.push('/admin/account-form')} />
       </View>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search by name, email or ID"
-        placeholderTextColor="#9AA0A6"
-        autoCorrect={false}
-        autoCapitalize="none"
-        accessibilityLabel="Search accounts"
-        style={styles.search}
-      />
-      <Chips label="Role" value={role} onChange={setRole} options={ROLE_FILTERS.map((f) => ({ value: f.value, label: meta ? `${f.label} ${count(f.value)}` : f.label }))} />
-      <Pressable onPress={() => setTrusted(!trusted)} accessibilityRole="checkbox" accessibilityState={{ checked: trusted }} style={[styles.trustedFilter, trusted && styles.trustedFilterOn]}>
-        <Icon name="megaphone" size={18} color={trusted ? colors.white : colors.primary} />
-        <Text style={[styles.trustedText, trusted && { color: colors.white }]}>Can send alerts{meta ? ` ${meta.trusted_count}` : ''}</Text>
-      </Pressable>
+
+      <View style={styles.groups}>
+        {GROUPS.map((group) => {
+          const on = role === group.role;
+          const figures = meta && count(group.role) > 0 ? Math.max(1, Math.round((count(group.role) / most) * group.most)) : 0;
+          return (
+            <Pressable
+              key={group.role}
+              onPress={() => setRole(on ? '' : group.role)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${group.title}${meta ? `, ${count(group.role)}` : ''}`}
+              accessibilityHint={on ? 'Shows everyone again' : 'Shows only them'}
+              style={({ pressed }) => [styles.group, on && styles.groupOn, pressed && !on && styles.pressed]}>
+              <View style={styles.people}>
+                {Array.from({ length: figures }, (_, index) => (
+                  <Person key={index} color={group.color} />
+                ))}
+              </View>
+              <Text style={styles.groupText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                <Text style={styles.groupCount}>{meta ? count(group.role) : '–'}</Text> {group.title}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.search}>
+        <Icon name="search" size={22} color={colors.primary} strokeWidth={2.2} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Name, ID number or email"
+          placeholderTextColor={colors.placeholder}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          accessibilityLabel="Search accounts"
+          style={styles.searchInput}
+        />
+        {query !== '' && <IconButton icon="close" label="Clear the search" size={20} color={colors.muted} onPress={() => setQuery('')} />}
+      </View>
+
+      <Chips>
+        <Chip title={`Can send alerts${meta ? `, ${meta.trusted_count}` : ''}`} icon="megaphone" on={trusted} onPress={() => setTrusted(!trusted)} />
+        <Chip title={`Admins${meta ? `, ${count('admin')}` : ''}`} on={role === 'admin'} onPress={() => setRole(role === 'admin' ? '' : 'admin')} />
+      </Chips>
 
       {error && <Notice tone="error">{error}</Notice>}
       {rows === null && !error && <ActivityIndicator color={colors.primary} />}
-      {rows && rows.length === 0 && <Body muted>No accounts match.</Body>}
+      {rows && rows.length === 0 && <Body muted>{filtered ? 'No accounts match.' : 'No accounts yet.'}</Body>}
       {rows && rows.length > 0 && (
-        <View style={styles.list}>
+        <Paper>
           {rows.map((row, index) => (
-            <Pressable
+            <Row
               key={row.id}
+              first={index === 0}
+              icon={<Face letters={lettersOf(row.name)} role={row.role} />}
+              title={row.name}
+              detail={[row.school_id, row.role_label].filter(Boolean).join(', ')}
+              end={row.trusted_for_alerts ? <Icon name="megaphone" size={20} color={colors.alarm} /> : undefined}
+              hint={row.trusted_for_alerts ? 'Can send emergency alerts' : undefined}
               onPress={() => router.push({ pathname: '/admin/account-view', params: { id: String(row.id) } })}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.pressed]}>
-              <View style={[styles.avatar, row.role === 'admin' && { backgroundColor: colors.primary }]}>
-                <Text style={[styles.avatarText, row.role === 'admin' && { color: colors.white }]}>{initials(row.name)}</Text>
-              </View>
-              <View style={styles.flex}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {row.name}
-                </Text>
-                <Text style={type.small} numberOfLines={1}>
-                  {[row.role_label, row.school_id, row.college].filter(Boolean).join(', ')}
-                </Text>
-              </View>
-              {row.trusted_for_alerts && <Icon name="megaphone" size={18} color={colors.alarm} />}
-              <Icon name="chevron" size={18} color={colors.muted} />
-            </Pressable>
+            />
           ))}
-        </View>
+        </Paper>
       )}
       {meta && meta.current_page < meta.last_page && <Button title="Show more" variant="quiet" loading={loadingMore} loadingTitle="Loading…" onPress={more} />}
     </Screen>
   );
 }
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('') || '?';
-
-type Message = { tone: 'success' | 'error'; text: string } | null;
+/** The first 422 message, or the error's own. */
+const failureText = (failure: unknown) => (failure instanceof ApiError ? (Object.values(failure.fields)[0] ?? failure.message) : errorMessage(failure));
 
 /**
- * One account (GET /api/admin/accounts/{id}): details, Can send alerts (faculty and staff), Faculty or staff, Set
- * temporary password, Edit details, and the Danger zone (type the email to delete). Admin accounts are read-only here,
- * like the web.
+ * One account (GET /api/admin/accounts/{id}): the school ID card, the facts, then what can be done: may they send alerts
+ * and do they teach (faculty and staff), a temporary password, edit, delete (type the email). Admin accounts are
+ * read-only here, like the web.
  */
 export function AccountViewScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [account, setAccount] = useState<AccountDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Message>(null);
-  const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'password' | 'delete' | null>(null);
+  const toast = useToast();
 
   useFocusEffect(
     useCallback(() => {
@@ -185,161 +210,187 @@ export function AccountViewScreen() {
     }, [id]),
   );
 
-  const act = async (key: string, path: string, body: Record<string, unknown>, method: 'PATCH' | 'DELETE' = 'PATCH') => {
+  /** Resolves with what went wrong, or null when it worked. */
+  const act = async (key: string, path: string, body: Record<string, unknown>, method: 'PATCH' | 'DELETE' = 'PATCH'): Promise<string | null> => {
     setBusy(key);
-    setNotice(null);
+    setError(null);
     try {
       const result = await api<{ message: string; data?: AccountDetails }>(`/admin/accounts/${id}${path}`, { method, body });
       if (result.data) setAccount(result.data);
       toast(result.message);
-      return result;
-    } catch (failure) {
-      setNotice({ tone: 'error', text: failure instanceof ApiError ? (Object.values(failure.fields)[0] ?? failure.message) : errorMessage(failure) });
       return null;
+    } catch (failure) {
+      return failureText(failure);
     } finally {
       setBusy(null);
     }
   };
+  const flip = async (key: string, path: string, body: Record<string, unknown>) => setError(await act(key, path, body));
 
   if (!account) {
-    return (
-      <Screen>
-        <BackLink label="Accounts" />
-        {error ? <Notice tone="error">{error}</Notice> : <ActivityIndicator color={colors.primary} />}
-      </Screen>
-    );
+    return <Screen title="Account">{error ? <Notice tone="error">{error}</Notice> : <ActivityIndicator color={colors.primary} />}</Screen>;
   }
 
   return (
-    <Screen>
-      <BackLink label="Accounts" />
-      <View style={styles.titleRow}>
-        <View style={[styles.avatar, styles.avatarBig]}>
-          <Text style={[styles.avatarText, { fontSize: 22 }]}>{initials(account.name)}</Text>
-        </View>
-        <View style={styles.flex}>
-          <Text numberOfLines={1} style={styles.bigName}>{account.name}</Text>
-          <Text style={type.small}>{account.role_label}</Text>
-        </View>
-      </View>
-      {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-
-      <View style={styles.card}>
-        <Detail label="Email" value={`${account.email}${account.email_verified ? '' : ' (not verified yet)'}`} />
-        {account.school_id ? <Detail label="ID" value={account.school_id} /> : null}
-        {account.program ? <Detail label="Program" value={account.program} /> : null}
-        {account.college ? <Detail label="College" value={account.college} /> : null}
-        <Detail label="Last sign-in" value={account.last_sign_in_at ? campusDateTime(account.last_sign_in_at) : 'Never'} />
-        <Detail label="Sign-ins kept (90 days)" value={String(account.sign_in_count)} />
-        {account.alerts_sent > 0 ? <Detail label="Alerts sent" value={String(account.alerts_sent)} /> : null}
-        {account.must_change_password && <Text style={styles.waiting}>Waiting for them to change the temporary password.</Text>}
-        {!account.is_admin && <Button title="Edit details" variant="link" onPress={() => router.push({ pathname: '/admin/account-form', params: { id: String(account.id) } })} />}
-      </View>
-
-      {account.is_admin && <Body muted>Administrator accounts are changed in their own Settings, never here.</Body>}
-
-      {account.can_be_trusted && (
-        <View style={[styles.card, styles.switchRow]}>
-          <View style={styles.flex}>
-            <Text style={type.label}>Can send emergency alerts</Text>
-            <Text style={type.small}>From their portal, straight away (no approval). Every alert shows who sent it.</Text>
+    <Screen
+      title="Account"
+      action={
+        account.is_admin ? undefined : (
+          <View style={styles.action}>
+            <Button title="Edit" variant="link" onPress={() => router.push({ pathname: '/admin/account-form', params: { id: String(account.id) } })} />
           </View>
-          {busy === 'trust' ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
-            <Switch
+        )
+      }>
+      <IdCard name={account.name} number={account.school_id} line={account.role_label} />
+      {error && <Notice tone="error">{error}</Notice>}
+      {account.must_change_password && <Notice>They have a temporary password, and choose their own at the next sign in.</Notice>}
+
+      <Paper pad style={styles.facts}>
+        {account.college ? <Detail label="College" value={account.college} /> : null}
+        {account.program ? <Detail label="Program" value={account.program} /> : null}
+        <Detail label="Email" value={`${account.email}${account.email_verified ? '' : ' (not verified yet)'}`} />
+        <Detail label="Last sign in" value={account.last_sign_in_at ? campusDateTime(account.last_sign_in_at) : 'Never'} />
+        <Detail label="Sign ins in 90 days" value={String(account.sign_in_count)} />
+        {account.alerts_sent > 0 ? <Detail label="Alerts sent" value={String(account.alerts_sent)} /> : null}
+      </Paper>
+
+      {account.is_admin ? (
+        <Body muted>Administrator accounts are changed in their own Settings, never here.</Body>
+      ) : (
+        <Paper>
+          {account.can_be_trusted && (
+            <SwitchRow
+              first
+              title="Can send emergency alerts"
+              detail="Sent right away, with their name"
               value={account.trusted_for_alerts}
-              onValueChange={(value) => {
-                act('trust', '/trust', { trusted: value });
-              }}
-              trackColor={{ true: colors.alarm, false: colors.border }}
-              accessibilityLabel="Can send emergency alerts"
+              disabled={busy !== null}
+              onChange={(value) => flip('trust', '/trust', { trusted: value })}
             />
           )}
-        </View>
+          {account.can_switch_role && (
+            <SwitchRow
+              first={!account.can_be_trusted}
+              title="Teaches classes"
+              detail={account.role === 'faculty' ? 'Faculty: has a schedule in the app' : 'Staff: no schedule in the app'}
+              value={account.role === 'faculty'}
+              disabled={busy !== null}
+              onChange={(value) => flip('role', '/role', { role: value ? 'faculty' : 'staff' })}
+            />
+          )}
+          <Row first={!account.can_be_trusted && !account.can_switch_role} icon="lock" title="Forgot their password" detail="Make a temporary one" onPress={() => setSheet('password')} />
+        </Paper>
       )}
 
-      {account.can_switch_role && (
-        <View style={styles.card}>
-          <Text style={type.label}>Faculty or staff</Text>
-          <Text style={type.small}>Faculty get My classes; staff don’t. Classes and alert access stay as they are.</Text>
-          <Chips
-            label="Faculty or staff"
-            value={account.role}
-            onChange={(role) => role !== account.role && act('role', '/role', { role })}
-            options={[
-              { value: 'faculty' as Role, label: 'Faculty' },
-              { value: 'staff' as Role, label: 'Staff' },
-            ]}
-          />
-        </View>
+      {account.can_delete && (
+        <Pressable onPress={() => setSheet('delete')} accessibilityRole="button" style={({ pressed }) => [styles.delete, pressed && styles.faded]}>
+          <Text style={styles.deleteText}>Delete this account</Text>
+        </Pressable>
       )}
 
-      {!account.is_admin && <TemporaryPassword name={account.first_name ?? account.name} busy={busy === 'password'} onSet={(password) => act('password', '/password', { password })} />}
-
-      {account.can_delete && <DangerZone account={account} busy={busy === 'delete'} onDelete={(confirm) => act('delete', '', { confirm_email: confirm }, 'DELETE')} />}
+      <PasswordSheet
+        open={sheet === 'password'}
+        name={account.first_name ?? account.name}
+        busy={busy === 'password'}
+        onSet={(password) => act('password', '/password', { password })}
+        onClose={() => setSheet(null)}
+      />
+      {account.can_delete && (
+        <DeleteSheet
+          open={sheet === 'delete'}
+          account={account}
+          busy={busy === 'delete'}
+          onDelete={async (typed) => {
+            const failed = await act('delete', '', { confirm_email: typed }, 'DELETE');
+            if (failed) return failed;
+            setSheet(null);
+            router.back();
+            return null;
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
     </Screen>
   );
 }
 
-function TemporaryPassword({ name, busy, onSet }: { name: string; busy: boolean; onSet: (password: string) => Promise<unknown> }) {
-  const [open, setOpen] = useState(false);
+type SheetProps = { open: boolean; busy: boolean; onClose: () => void };
+
+/** A temporary password for someone who can't reset theirs by email. Shown once, to read out to them. */
+function PasswordSheet({ open, name, busy, onSet, onClose }: SheetProps & { name: string; onSet: (password: string) => Promise<string | null> }) {
   const [password, setPassword] = useState('');
-  if (!open) return <Button title="Set a temporary password" variant="quiet" onPress={() => setOpen(true)} />;
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const close = () => {
+    setPassword('');
+    setDone(false);
+    setError(null);
+    onClose();
+  };
   return (
-    <View style={styles.card}>
-      <Text style={type.label}>Set a temporary password</Text>
-      <Text style={type.small}>For someone who forgot theirs and can’t reset it by email. Check who they are in person. They are signed out everywhere and choose their own at their next sign-in.</Text>
-      <Field label="Temporary password" value={password} onChangeText={setPassword} autoCapitalize="none" hint="At least 8 characters, with letters and numbers." />
-      <Button title="Generate" variant="link" onPress={() => setPassword(generatePassword())} />
-      <Button
-        title={`Set it and sign ${name} out`}
-        loadingTitle="Saving…"
-        loading={busy}
-        disabled={password.length === 0}
-        onPress={async () => {
-          await onSet(password);
-        }}
-      />
-      <Text style={type.small}>Write it down or read it out to them now: it is never shown again.</Text>
-    </View>
-  );
-}
-
-function DangerZone({ account, busy, onDelete }: { account: AccountDetails; busy: boolean; onDelete: (confirm: string) => Promise<unknown> }) {
-  const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState('');
-  const matches = typed.trim().toLowerCase() === account.email.trim().toLowerCase();
-  const deletes = Object.entries(account.deletes);
-
-  return (
-    <View style={[styles.card, styles.danger]}>
-      <Text style={[type.label, { color: colors.alarm }]}>Danger zone</Text>
-      {!open ? (
-        <Button title="Delete this account" variant="link" onPress={() => setOpen(true)} />
+    <BottomSheet open={open} title={done ? 'Give it to them now' : 'A temporary password'} onClose={close}>
+      {done ? (
+        <>
+          <PasswordShown value={password} />
+          <Body muted>It is not shown again. {name} is signed out everywhere, and chooses a new one at the next sign in.</Body>
+          <Button title="Done" onPress={close} />
+        </>
       ) : (
         <>
-          <Text style={styles.dangerText}>This deletes {account.name}’s account for good{deletes.length ? ', with:' : '.'}</Text>
-          {deletes.map(([what, count]) => (
-            <Text key={what} style={type.small}>
-              {`• ${count} ${what}`}
-            </Text>
-          ))}
-          <Text style={type.small}>Alerts they sent and messages they wrote are kept without their name. Their phone keeps getting emergency alerts.</Text>
-          <Field label={`Type ${account.email} to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="none" keyboardType="email-address" />
+          <Body muted>Check who they are in person first. {name} is signed out everywhere.</Body>
+          {error && <Notice tone="error">{error}</Notice>}
+          <Field label="Temporary password" value={password} onChangeText={setPassword} autoCapitalize="none" hint="At least 8 characters, with letters and numbers" />
+          <Button title="Make one for me" variant="quiet" slim onPress={() => setPassword(generatePassword())} />
           <Button
-            title="Delete the account"
-            variant="danger"
+            title="Set this password"
+            loadingTitle="Saving…"
             loading={busy}
-            loadingTitle="Deleting…"
-            disabled={!matches}
+            disabled={password.length === 0}
             onPress={async () => {
-              if (await onDelete(typed)) router.back();
+              const failed = await onSet(password);
+              setError(failed);
+              if (!failed) setDone(true);
             }}
           />
         </>
       )}
+    </BottomSheet>
+  );
+}
+
+function PasswordShown({ value }: { value: string }) {
+  return (
+    <View style={styles.password}>
+      <Text style={styles.passwordText} selectable accessibilityLabel={`Temporary password: ${value.split('').join(' ')}`}>
+        {value}
+      </Text>
     </View>
+  );
+}
+
+function DeleteSheet({ open, account, busy, onDelete, onClose }: SheetProps & { account: AccountDetails; onDelete: (typed: string) => Promise<string | null> }) {
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const matches = typed.trim().toLowerCase() === account.email.trim().toLowerCase();
+  const deletes = Object.entries(account.deletes)
+    .map(([what, count]) => `${count} ${what}`)
+    .join(', ')
+    .replace(/, ([^,]*)$/, ' and $1');
+  return (
+    <BottomSheet
+      open={open}
+      title={`Delete ${account.name}?`}
+      onClose={() => {
+        setTyped('');
+        setError(null);
+        onClose();
+      }}>
+      <Body>The account goes for good{deletes ? `, with ${deletes}` : ''}.</Body>
+      <Body muted>Alerts they sent and messages they wrote are kept without their name. Their phone keeps getting emergency alerts.</Body>
+      {error && <Notice tone="error">{error}</Notice>}
+      <Field label={`Type ${account.email} to be sure`} value={typed} onChangeText={setTyped} autoCapitalize="none" keyboardType="email-address" />
+      <Button title="Delete the account" variant="danger" loading={busy} loadingTitle="Deleting…" disabled={!matches} onPress={async () => setError(await onDelete(typed))} />
+    </BottomSheet>
   );
 }
 
@@ -355,27 +406,31 @@ type FormState = {
   trusted_for_alerts: boolean;
 };
 
+const EMPTY: FormState = { role: 'faculty', first_name: '', middle_name: '', last_name: '', email: '', school_id: '', program_code: '', password: '', trusted_for_alerts: false };
+
 /**
- * Create account (no ?id) or Edit details (?id=), with the web's rules (StoreAccountRequest, UpdateAccountRequest):
- * students need the 8-digit ID and a program; staff have no program. A new account gets a temporary password.
+ * Add an account (no ?id) or edit one (?id=), with the web's rules (StoreAccountRequest, UpdateAccountRequest): students
+ * need the 8-digit ID and a program; staff have no program. The ID card fills in while typing. A new account gets a
+ * temporary password.
  */
 export function AccountFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editing = id !== undefined;
   const [options, setOptions] = useState<AccountOptions | null>(null);
-  const [form, setForm] = useState<FormState>({ role: 'student', first_name: '', middle_name: '', last_name: '', email: '', school_id: '', program_code: '', password: '', trusted_for_alerts: false });
+  const [form, setForm] = useState<FormState>(EMPTY);
+  const [ready, setReady] = useState(!editing);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [done, setDone] = useState<{ message: string; id: number } | null>(null);
+  const [done, setDone] = useState<number | null>(null);
   const toast = useToast();
 
   useEffect(() => {
     api<AccountOptions>('/admin/accounts/options').then(setOptions, (failure) => setNotice(errorMessage(failure)));
     if (editing) {
       api<{ data: AccountDetails }>(`/admin/accounts/${id}`).then(
-        ({ data }) =>
+        ({ data }) => {
           setForm((current) => ({
             ...current,
             role: data.role,
@@ -385,7 +440,9 @@ export function AccountFormScreen() {
             email: data.email,
             school_id: data.school_id ?? '',
             program_code: data.program_code ?? '',
-          })),
+          }));
+          setReady(true);
+        },
         (failure) => setNotice(errorMessage(failure)),
       );
     }
@@ -402,6 +459,11 @@ export function AccountFormScreen() {
   const isStudent = form.role === 'student';
   const hasProgram = form.role !== 'staff';
   const program = options?.colleges.flatMap((c) => c.programs).find((p) => p.code === form.program_code);
+  const name = [form.first_name, form.last_name].map((part) => part.trim()).filter(Boolean).join(' ');
+  const pickProgram = (code: string) => {
+    set({ program_code: code });
+    setPicking(false);
+  };
 
   const save = async () => {
     setBusy(true);
@@ -422,161 +484,174 @@ export function AccountFormScreen() {
             method: 'POST',
             body: { ...details, role: form.role, password: form.password, trusted_for_alerts: form.role !== 'student' && form.trusted_for_alerts },
           });
-      toast(result.message);
-      if (editing) router.back();
-      else setDone({ message: result.message, id: result.data.id });
+      if (editing) {
+        toast(result.message);
+        router.back();
+      } else setDone(result.data.id);
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 422) setErrors(failure.fields);
-      else setNotice(errorMessage(failure));
+      if (failure instanceof ApiError && failure.status === 422) {
+        setErrors(failure.fields);
+        setNotice('Some answers need another look. They are marked in red.');
+      } else setNotice(errorMessage(failure));
     } finally {
       setBusy(false);
     }
   };
 
-  if (done) {
+  const title = editing ? 'Edit the account' : 'Add an account';
+  const card = <IdCard name={name || 'Their name'} number={form.school_id.trim() || null} line={ROLE_LABELS[form.role]} />;
+
+  if (done !== null) {
     return (
-      <Screen>
-        <Title>Account ready</Title>
-        <View style={styles.card}>
+      <Screen title="Account ready" foot={<Button title="Open the account" grow onPress={() => router.replace({ pathname: '/admin/account-view', params: { id: String(done) } })} />}>
+        {card}
+        <Body>Give these to them in person. The password is not shown again.</Body>
+        <Paper pad style={styles.facts}>
           <Detail label="Email" value={form.email.trim().toLowerCase()} />
-          <Detail label="Temporary password" value={form.password} />
-        </View>
-        <Body muted>Give these to them in person. The password is never shown again.</Body>
-        <Button title="Open the account" onPress={() => router.replace({ pathname: '/admin/account-view', params: { id: String(done.id) } })} />
+        </Paper>
+        <PasswordShown value={form.password} />
       </Screen>
     );
   }
 
+  if (!ready) {
+    return <Screen title={title}>{notice ? <Notice tone="error">{notice}</Notice> : <ActivityIndicator color={colors.primary} />}</Screen>;
+  }
+
   return (
-    <Screen>
-      <BackLink label={editing ? 'Account' : 'Accounts'} />
-      <Title>{editing ? 'Edit details' : 'Create account'}</Title>
-      {!editing && <Body muted>For faculty and staff (they can’t sign up with a COR), or a student who can’t register.</Body>}
-      {notice && <Notice tone="error">{notice}</Notice>}
+    <Screen
+      title={title}
+      foot={
+        <View style={styles.foot}>
+          {notice && <Notice tone="error">{notice}</Notice>}
+          <Button title={editing ? 'Save changes' : 'Create account'} loadingTitle="Saving…" loading={busy} onPress={save} />
+        </View>
+      }>
       {!editing && options && (
-        <>
-          <Text style={type.label}>Kind of account</Text>
-          <Chips label="Kind of account" value={form.role} onChange={(role) => set({ role, ...(role === 'staff' ? { program_code: '' } : {}) })} options={options.roles} />
-          {errors.role ? <Text style={styles.error}>{errors.role}</Text> : null}
-        </>
+        <Sides value={form.role} onChange={(role) => set({ role, ...(role === 'staff' ? { program_code: '' } : {}) })} items={[...options.roles].sort((a, b) => ORDER.indexOf(a.value) - ORDER.indexOf(b.value)).map((role) => ({ value: role.value, title: role.label }))} />
       )}
-      <Field label="First name" value={form.first_name} onChangeText={(first_name) => set({ first_name })} error={errors.first_name} autoCapitalize="words" maxLength={NAME_MAX} hint={counter(form.first_name, NAME_MAX)} />
-      <Field label="Middle name (optional)" value={form.middle_name} onChangeText={(middle_name) => set({ middle_name })} error={errors.middle_name} autoCapitalize="words" maxLength={NAME_MAX} hint={counter(form.middle_name, NAME_MAX)} />
-      <Field label="Last name" value={form.last_name} onChangeText={(last_name) => set({ last_name })} error={errors.last_name} autoCapitalize="words" maxLength={NAME_MAX} hint={counter(form.last_name, NAME_MAX)} />
-      <Field label="Email they sign in with" value={form.email} onChangeText={(email) => set({ email })} error={errors.email} keyboardType="email-address" autoCapitalize="none" />
-      {editing && <Text style={type.small}>A new email must be confirmed with a code at their next sign-in.</Text>}
+      {errors.role ? <Text style={styles.error}>{errors.role}</Text> : null}
+      {card}
+      {!editing && <Body muted>{isStudent ? 'Only for a student who can’t register with a COR.' : 'Faculty and staff can’t register with a COR, so you add them here.'}</Body>}
+
+      <Field label="First name" value={form.first_name} onChangeText={(first_name) => set({ first_name })} error={errors.first_name} autoCapitalize="words" maxLength={NAME_MAX} hint={nearLimit(form.first_name)} />
+      <Field label="Middle name (optional)" value={form.middle_name} onChangeText={(middle_name) => set({ middle_name })} error={errors.middle_name} autoCapitalize="words" maxLength={NAME_MAX} hint={nearLimit(form.middle_name)} />
+      <Field label="Last name" value={form.last_name} onChangeText={(last_name) => set({ last_name })} error={errors.last_name} autoCapitalize="words" maxLength={NAME_MAX} hint={nearLimit(form.last_name)} />
       <Field
-        label={isStudent ? 'Student ID (8 digits, from the COR)' : 'Employee ID (optional)'}
+        label={isStudent ? 'Student ID' : 'Employee ID (optional)'}
         value={form.school_id}
         onChangeText={(school_id) => set({ school_id })}
         error={errors.school_id}
+        hint={isStudent ? '8 digits, from the COR' : undefined}
         keyboardType={isStudent ? 'number-pad' : 'default'}
         autoCapitalize="characters"
       />
       {hasProgram && (
-        <View style={{ gap: 6 }}>
+        <View style={styles.field}>
           <Text style={type.label}>{isStudent ? 'Program' : 'Program (optional)'}</Text>
-          <Pressable onPress={() => setPicking(true)} accessibilityRole="button" style={[styles.pick, !!errors.program_code && { borderColor: colors.error }]}>
-            <Text style={[styles.pickText, !program && { color: colors.muted }]} numberOfLines={2}>
+          <Pressable
+            onPress={() => setPicking(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Program: ${program?.name ?? 'none chosen'}`}
+            style={({ pressed }) => [styles.pick, !!errors.program_code && { borderColor: colors.error }, pressed && styles.pressed]}>
+            <Text style={[styles.pickText, !program && { color: colors.placeholder }]} numberOfLines={2}>
               {program?.name ?? 'Choose a program'}
             </Text>
-            <Icon name="chevron" size={18} color={colors.muted} />
+            <Icon name="down" size={20} color={colors.muted} strokeWidth={2.2} />
           </Pressable>
           {errors.program_code ? <Text style={styles.error}>{errors.program_code}</Text> : null}
         </View>
       )}
+      <Field
+        label="Email"
+        value={form.email}
+        onChangeText={(email) => set({ email })}
+        error={errors.email}
+        placeholder="example@gmail.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        hint={editing ? 'A new email is confirmed with a code at their next sign in.' : 'They sign in with it.'}
+      />
       {!editing && (
         <>
-          <Field label="Temporary password" value={form.password} onChangeText={(password) => set({ password })} error={errors.password} autoCapitalize="none" hint="They choose their own at their first sign-in." />
-          <Button title="Generate" variant="link" onPress={() => set({ password: generatePassword() })} />
-          {form.role !== 'student' && (
-            <View style={[styles.card, styles.switchRow]}>
-              <View style={styles.flex}>
-                <Text style={type.label}>Can send emergency alerts</Text>
-                <Text style={type.small}>You can change this later on their account.</Text>
-              </View>
-              <Switch value={form.trusted_for_alerts} onValueChange={(trusted_for_alerts) => set({ trusted_for_alerts })} trackColor={{ true: colors.alarm, false: colors.border }} />
-            </View>
+          <View style={styles.field}>
+            <Field
+              label="Temporary password"
+              value={form.password}
+              onChangeText={(password) => set({ password })}
+              error={errors.password}
+              autoCapitalize="none"
+              hint="Give it to them in person. They choose their own at the first sign in."
+            />
+            <Button title="Make one for me" variant="quiet" slim onPress={() => set({ password: generatePassword() })} />
+          </View>
+          {!isStudent && (
+            <Paper>
+              <SwitchRow first title="Can send emergency alerts" detail="You can change this later" value={form.trusted_for_alerts} onChange={(trusted_for_alerts) => set({ trusted_for_alerts })} />
+            </Paper>
           )}
         </>
       )}
-      <Button title={editing ? 'Save details' : 'Create account'} loadingTitle="Saving…" loading={busy} onPress={save} />
 
-      <Modal visible={picking} animationType="slide" onRequestClose={() => setPicking(false)}>
-        <SafeAreaView style={styles.sheet}>
-          <View style={styles.sheetHead}>
-            <Text style={[type.heading, styles.flex]}>Program</Text>
-            <Pressable onPress={() => setPicking(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={styles.close}>
-              <Icon name="close" size={24} color={colors.text} />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={{ paddingBottom: space.xl * 2 }}>
-            {!isStudent && (
-              <Pressable
-                onPress={() => {
-                  set({ program_code: '' });
-                  setPicking(false);
-                }}
-                style={styles.choice}>
-                <Text style={styles.choiceText}>No program</Text>
-              </Pressable>
-            )}
-            {options?.colleges.map((college) => (
-              <View key={college.name}>
-                <Text style={styles.group}>{college.name}</Text>
-                {college.programs.map((p) => (
-                  <Pressable
+      <BottomSheet open={picking} title="Program" onClose={() => setPicking(false)}>
+        {!isStudent && (
+          <Paper>
+            <Row first title="No program" role="radio" selected={form.program_code === ''} onPress={() => pickProgram('')} end={null} />
+          </Paper>
+        )}
+        {options?.colleges.map((college) => (
+          <Group key={college.name} title={college.name}>
+            <Paper>
+              {college.programs.map((p, index) => {
+                const on = p.code === form.program_code;
+                return (
+                  <Row
                     key={p.code}
-                    onPress={() => {
-                      set({ program_code: p.code });
-                      setPicking(false);
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: p.code === form.program_code }}
-                    style={({ pressed }) => [styles.choice, pressed && styles.pressed]}>
-                    <Text style={[styles.choiceText, p.code === form.program_code && { color: colors.primary, fontFamily: fonts.semibold }]}>{p.name}</Text>
-                    {p.code === form.program_code && <Icon name="check" size={20} color={colors.primary} strokeWidth={2.6} />}
-                  </Pressable>
-                ))}
-              </View>
-            ))}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
+                    first={index === 0}
+                    lines={0}
+                    title={p.name}
+                    role="radio"
+                    selected={on}
+                    lit={on}
+                    end={on ? <Icon name="check" size={22} color={colors.primary} strokeWidth={2.6} /> : null}
+                    onPress={() => pickProgram(p.code)}
+                  />
+                );
+              })}
+            </Paper>
+          </Group>
+        ))}
+      </BottomSheet>
     </Screen>
   );
 }
 
+const ORDER: Role[] = ['faculty', 'staff', 'student', 'admin'];
+/** The count only shows once a name gets close to the limit. */
+const nearLimit = (text: string) => (text.length >= NAME_MAX - 10 ? counter(text, NAME_MAX) : undefined);
+
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  create: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.sm, backgroundColor: colors.primary },
-  createText: { fontFamily: fonts.bold, fontSize: 15, color: colors.white },
-  search: { minHeight: 52, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, paddingHorizontal: space.md, fontFamily: fonts.regular, fontSize: 17, color: colors.text },
-  trustedFilter: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 42, borderRadius: 21, borderWidth: 1.5, borderColor: colors.border, paddingHorizontal: 14, backgroundColor: colors.surface },
-  trustedFilterOn: { backgroundColor: colors.alarm, borderColor: colors.alarm },
-  trustedText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
-  list: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.md, minHeight: 64, paddingVertical: 10 },
-  divider: { borderTopWidth: 1, borderTopColor: colors.border },
-  pressed: { backgroundColor: '#F3EEE8' },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F3ECEA', alignItems: 'center', justifyContent: 'center' },
-  avatarBig: { width: 60, height: 60, borderRadius: 30, borderWidth: 3, borderColor: colors.secondary },
-  avatarText: { fontFamily: fonts.bold, fontSize: 15, color: colors.primary },
-  name: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
-  bigName: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, color: colors.text },
-  card: { gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  switchRow: { flexDirection: 'row', alignItems: 'center' },
-  waiting: { fontFamily: fonts.medium, fontSize: 14, color: colors.warning },
-  danger: { borderColor: '#F3C4C7' },
-  dangerText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.text },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { backgroundColor: colors.tint },
+  faded: { opacity: 0.6 },
+  action: { paddingRight: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  groups: { flexDirection: 'row', gap: 4, marginHorizontal: -6 },
+  group: { flexGrow: 1, gap: 6, minHeight: 64, justifyContent: 'flex-end', paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12 },
+  groupOn: { backgroundColor: colors.lit },
+  groupText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 22, color: colors.muted },
+  groupCount: { fontSize: 19, color: colors.text, fontVariant: ['tabular-nums'] },
+  people: { flexDirection: 'row', gap: 2, height: 20 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingLeft: space.md, borderWidth: 1.5, borderColor: colors.inputBorder, borderRadius: radius.md, backgroundColor: colors.surface },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 50, fontFamily: fonts.regular, fontSize: 17, color: colors.text, paddingRight: 12 },
+  facts: { gap: 12 },
+  delete: { alignSelf: 'center', minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
+  deleteText: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.alarm, textDecorationLine: 'underline' },
+  password: { alignItems: 'center', paddingVertical: 18, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.lit },
+  passwordText: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 34, letterSpacing: 2, color: colors.text, textAlign: 'center' },
+  foot: { flex: 1, gap: 10 },
+  field: { gap: 8 },
   error: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.error },
-  pick: { minHeight: 54, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, gap: space.sm },
-  pickText: { flex: 1, fontFamily: fonts.medium, fontSize: 17, color: colors.text },
-  sheet: { flex: 1, backgroundColor: colors.bg },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  group: { fontFamily: fonts.semibold, fontSize: 14, color: colors.muted, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 4 },
-  choice: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, gap: space.sm },
-  choiceText: { flex: 1, fontFamily: fonts.regular, fontSize: 17, color: colors.text },
+  pick: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.md, borderWidth: 1.5, borderColor: colors.inputBorder, borderRadius: radius.md, backgroundColor: colors.surface },
+  pickText: { flex: 1, fontFamily: fonts.regular, fontSize: 17, lineHeight: 23, color: colors.text },
 });

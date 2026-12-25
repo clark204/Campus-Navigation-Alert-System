@@ -1,39 +1,46 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, BackHandler, Keyboard, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle } from 'react-native-svg';
 
-import { useCampusMap, type CampusMap } from '@/lib/campus-map';
-import { floorParts, GPS_MAX_ACCURACY, MAP_UP_DEFAULT, prepareNavigation, type Fix, type MapUp, type Navigation, type Place } from '@/lib/navigation/engine';
+import { useAlerts } from '@/lib/alerts';
+import { incidentPoint, useCampusMap, type CampusMap } from '@/lib/campus-map';
+import { floorParts, GPS_MAX_ACCURACY, MAP_UP_DEFAULT, meters, prepareNavigation, type Fix, type MapUp, type Navigation, type Place } from '@/lib/navigation/engine';
 import { watchLocation, type LocationStatus } from '@/lib/navigation/location';
-import { placeDestination, placeDetail, titleCase, type Destination, type SearchResult } from '@/lib/navigation/places';
+import { PLACE_KINDS, placeDestination, placeDetail, startPlace, titleCase, type Destination, type SearchResult } from '@/lib/navigation/places';
 import { checkHere, hereStart, NavigationSession, placeStart, planRoute, type Plan, type Start } from '@/lib/navigation/session';
+import { safetyDestination, setAlertNow } from '@/lib/navigation/safety';
 import { voice } from '@/lib/navigation/voice';
 import { placesStore, recordRecentPlace, toggleSavedPlace } from '@/lib/portal-data';
 import { isAdmin } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { readJson, writeJson } from '@/lib/storage';
 import { colors, fonts, space, type } from '@/theme';
-import { usePillSpace } from '../alert-overlays';
-import { Icon } from '../icon';
+import { RoundButton } from '../pieces';
 import { PhotoViewer, type ViewerRoute } from '../street-view/photo-viewer';
 import { RoutePhotoDownload, RoutePhotoRow, SeeSpotButton, useRouteGuide, viewerGuide } from '../street-view/route-photos';
 import { useMapFrame, ZoomableMap, type CameraTarget } from '../zoomable-map';
-import { AheadHighlight, DestinationPin, EdgeArrow, RouteLayer, SAFE_COLOR, StartDot, UserDot } from './map-layers';
-import { CollapsibleSheet, sheetSummary, visibleSheetHeight } from './collapsible-sheet';
-import { ArrivedSheet, DebugPanel, InstructionBanner, MapButton, MapUpToggle, NavBottom, NavNotes, NorthButton, PickHint } from './nav-panels';
-import { QrGlyph, RouteCard, SearchField, SearchResults, StartChip, SuggestionCard } from './plan-panels';
+import { Button, goBack, IconButton } from '../ui';
+import { CollapsibleSheet, sheetSummary, sheetSurface, visibleSheetHeight } from './collapsible-sheet';
+import { AheadOutline, DangerSpot, DestinationPin, EdgeArrow, RouteLayer, SAFE_COLOR, StairsSign, StartDot, UserDot } from './map-layers';
+import { CompassButton, DebugPanel, InstructionBanner, NavBottom, NavNotes, PickHint } from './nav-panels';
+import { FindPage, FromCard, RouteCard } from './plan-panels';
 import { QrScanner } from './qr-scanner';
+import { SafeOrThere, SafetyBanner, SafetyPlan, SafetyWalk } from './safety-panels';
 
 // Zoom while following the dot. The web's FOLLOW_ZOOM (19.3) is about 8 px per meter on campus; a bit less here,
 // since the drawn map is scaled up rather than redrawn.
 const FOLLOW_PIXELS_PER_METER = 7;
 // Where the campus first fits: below the search field and chip, above the bottom card.
-const PLAN_TOP = 128;
-const PLAN_BOTTOM = 230;
-// The web's default start (?from= missing): the Entrance Gate.
-const DEFAULT_START = 'p1';
+const PLAN_TOP = 84;
+const PLAN_BOTTOM = 380;
+/** The campus lies slanted; turned by this much it fills a tall phone (the Map tab too). A compass bearing: what is up. */
+export const TALL_BEARING = 315;
+// The bottom card takes at most this much of the screen; the rest of the route card needs about CARD_HEAD of it.
+const CARD_SHARE = 0.56;
+const CARD_HEAD = 230;
 // "Facing up" or "North up" while walking, remembered (the web's cnas.nav.mapUp).
 const MAP_UP_KEY = 'cnas.nav.mapUp';
 // Facing up: the dot sits this share of the free height below the middle (the web's FACING_UP_OFFSET / 2).
@@ -51,7 +58,10 @@ const noopSubscribe = () => () => {};
 /**
  * Walking directions on campus, like /navigate on the website: pick a destination by the names students know, see
  * the route, then follow the moving dot with voice directions. Start is My location (when GPS is precise enough and
- * on campus), a picked place, or a CNAS QR code. Route params: ?to=<place id>&from=<place id> (the QR links).
+ * on campus), a picked place, or a CNAS QR code. Route params: ?to=<place id>&from=<place id> (the QR links); without `to` the finder opens first,
+ * showing only one kind of place with ?kind= (cr, lab…) or the QR scanner with ?scan=1 (both from the Map tab).
+ * ?safety=1, from an alert: the green way to the evacuation area, around the danger. The walk starts by itself as soon
+ * as the phone knows where it is, and always speaks.
  */
 export function NavigateScreen() {
   const { map, loading, retry } = useCampusMap();
@@ -74,9 +84,7 @@ export function NavigateScreen() {
           ) : (
             <>
               <Text style={[type.body, styles.center]}>The map hasn’t loaded yet. Check your internet connection.</Text>
-              <Pressable onPress={retry} accessibilityRole="button" style={styles.retry}>
-                <Text style={styles.retryText}>Try again</Text>
-              </Pressable>
+              <Button title="Try again" variant="quiet" onPress={retry} />
             </>
           )}
           <BackButton />
@@ -89,13 +97,9 @@ export function NavigateScreen() {
 function BackButton() {
   const insets = useSafeAreaInsets();
   return (
-    <Pressable
-      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-      accessibilityRole="button"
-      accessibilityLabel="Back"
-      style={({ pressed }) => [styles.back, { top: insets.top + space.sm }, pressed && styles.pressed]}>
-      <Icon name="back" size={24} color={colors.primary} strokeWidth={2.4} />
-    </Pressable>
+    <View style={[styles.back, { top: insets.top + space.sm }]}>
+      <IconButton icon="back" label="Back" size={26} onPress={goBack} />
+    </View>
   );
 }
 
@@ -103,10 +107,11 @@ type NavigatorProps = { map: CampusMap; navigation: Navigation; width: number; h
 
 function Navigator({ map, navigation, width, height }: NavigatorProps) {
   const insets = useSafeAreaInsets();
-  // During an emergency the red pill floats under the status bar: the instruction card and the search row start
-  // below it, so it never covers the turn instruction.
-  const topInset = insets.top + usePillSpace();
-  const params = useLocalSearchParams<{ from?: string; to?: string }>();
+  const topInset = insets.top;
+  const params = useLocalSearchParams<{ from?: string; to?: string; kind?: string; scan?: string; safety?: string }>();
+  const { banner } = useAlerts();
+  // The alert as it is when a route is found: it can change during the walk.
+  useEffect(() => setAlertNow(banner), [banner]);
   const frame = useMapFrame(map, width, height, insets.top + PLAN_TOP, PLAN_BOTTOM);
   const { user } = useSession();
   // Saved and recent places are the portal's (students, faculty and staff), not the admin's or a guest's.
@@ -126,13 +131,14 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
     return from ? { kind: 'place', place: from } : { kind: 'here' };
   });
   const [destination, setDestination] = useState<Destination | null>(() => {
+    if (params.safety) return safetyDestination(navigation, map);
     const to = params.to ? navigation.placeById.get(params.to) : undefined;
     return to ? placeDestination(to) : null;
   });
+  const safety = destination?.kind === 'evacuation';
   const [searching, setSearching] = useState<Searching>(null);
-  const [query, setQuery] = useState('');
   const [planned, setPlanned] = useState<Planned | null>(null);
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(params.scan === '1');
   const [session, setSession] = useState<NavigationSession | null>(null);
   const view = useSyncExternalStore(session ? session.subscribe : noopSubscribe, () => session?.view ?? null);
 
@@ -174,7 +180,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
   const here = checkHere(navigation, fix);
 
   // My location when it is precise enough and on campus, else the Entrance Gate with a note why.
-  const fallback = navigation.placeById.get(DEFAULT_START) ?? navigation.places.find((p) => p.kind === 'gate') ?? null;
+  const fallback = startPlace(navigation);
   const resolveStart = (choice: StartChoice): { start: Start | null; note: string | null; waitingForHere: boolean } => {
     if (choice.kind === 'place') return { start: placeStart(choice.place), note: null, waitingForHere: false };
     const check = checkHere(navigation, latest.current.fix);
@@ -236,8 +242,33 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
       choose(startChoice, result.destination);
     }
     setSearching(null);
-    setQuery('');
+    setSheetOpen(true);
   };
+  // Back from the finder: to the route when there is one, else out of the screen. Back from the route: to where it was
+  // opened from, or to the finder when the place was picked there.
+  const leaveFinder = () => {
+    Keyboard.dismiss();
+    if (destination) setSearching(null);
+    else goBack();
+  };
+  const leaveRoute = () => {
+    if (params.to || safety) goBack();
+    else choose(startChoice, null);
+  };
+  const backRef = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    // The phone's own Back does the same.
+    backRef.current = () => {
+      if (session || (searching === null && (params.to || safety || !destination))) return false;
+      if (searching) leaveFinder();
+      else leaveRoute();
+      return true;
+    };
+  });
+  useEffect(() => {
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => backRef.current());
+    return () => listener.remove();
+  }, []);
 
   // ---------- Navigating
   const [following, setFollowing] = useState(true);
@@ -252,6 +283,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
     writeJson(MAP_UP_KEY, value);
     setFollowing(true);
     setRecenter((n) => n + 1);
+    showFacingNote(value === 'facing' ? 'The map turns with you' : 'North is up');
   };
   // "Which way am I facing?": the next tap on a building sets the heading.
   const [picking, setPicking] = useState(false);
@@ -294,6 +326,16 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
     setFollowing(true);
   };
 
+  // The route to safety doesn't wait for a press: it starts once the phone's position is good enough to lead from.
+  const beginRef = useRef(begin);
+  useEffect(() => {
+    beginRef.current = begin;
+  });
+  const leadsNow = safety && session === null && planned?.plan?.from.kind === 'here';
+  useEffect(() => {
+    if (leadsNow) beginRef.current();
+  }, [leadsNow]);
+
   const closeSession = () => {
     sessionRef.current?.stop();
     sessionRef.current = null;
@@ -301,15 +343,17 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
     setPicking(false);
   };
   // End: back to the route preview, from where the person is now (main.js backToPlan).
-  const end = () => {
+  const endWalk = () => {
     session?.finish(false);
     closeSession();
     makePlan(startChoice, destination);
   };
-  const done = () => {
+  const done = (next: 'leave' | 'find') => {
     closeSession();
-    choose(startChoice, null);
+    if (next === 'leave') goBack();
+    else choose(startChoice, null);
   };
+  const leaveSafety = () => done('leave');
   useEffect(() => () => sessionRef.current?.stop(), []);
 
   const muted = useSyncExternalStore(
@@ -319,6 +363,7 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
 
   const scan = (result: { from: Place | null; to: Place | null }) => {
     setScanning(false);
+    setSearching(null);
     setSheetOpen(true);
     const at = result.from ?? result.to;
     if (session && view && !view.ended) {
@@ -355,43 +400,52 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
 
   if (!frame) return null;
   const walking = view !== null && !view.ended;
-  const plan = walking ? view.plan : planned?.plan ?? null;
+  const arrived = !walking && view?.arrived ? view : null;
+  const plan = view ? view.plan : (planned?.plan ?? null);
+  // Nothing to go to yet, or changing one end of the trip: the finder covers the map.
+  const finding = !view && (searching !== null || !destination);
   // What covers the bottom of the map: the arrived card always whole, the others as open or closed.
-  const bottomHeight = view?.arrived && !walking ? sheetHeight : visibleSheetHeight(sheetOpen, sheetHeight, insets.bottom);
+  const bottomHeight = arrived ? sheetHeight : visibleSheetHeight(sheetOpen, sheetHeight, insets.bottom);
 
   // Facing up turns the map so the heading points up, with the dot a bit below the middle; with the heading unknown
   // (or North up) north stays at the top. The session only reports a heading that moved 2° or more.
   const turned = walking && mapUp === 'facing' && view.heading.value !== null;
   const bearing = turned ? view.heading.value! : 0;
+  const end = plan?.route.nodes.at(-1)?.coord ?? null;
   let camera: CameraTarget | null = null;
   if (walking) {
     if (view.hold) camera = { key: `hold-${view.lineKey}`, fit: view.hold.coords };
     else if (following)
       camera = {
-        key: `follow-${recenter}-${view.dot.join(',')}-${Math.round(bearing)}-${sheetOpen}`,
+        // The panels' heights too: standing still, no new position would move the dot out from under a panel.
+        key: `follow-${recenter}-${view.dot.join(',')}-${Math.round(bearing)}-${sheetOpen}-${Math.round(topHeight)}-${Math.round(sheetHeight)}`,
         center: view.dot,
         pixelsPerMeter: FOLLOW_PIXELS_PER_METER,
         duration: 450,
         bearing,
         below: turned ? FACING_UP_BELOW : 0,
       };
+  } else if (arrived && end) {
+    camera = { key: 'arrived', center: end, pixelsPerMeter: FOLLOW_PIXELS_PER_METER, bearing: TALL_BEARING };
   } else if (planned?.plan) {
-    camera = { key: `plan-${planned.key}-${sheetOpen}`, fit: planned.plan.route.line.geometry.coordinates, bearing: 0 };
+    camera = { key: `plan-${planned.key}-${sheetOpen}-${sheetHeight}`, fit: planned.plan.route.line.geometry.coordinates, bearing: TALL_BEARING };
   }
 
   const offeredSpot = walking ? routePhotos.offer({ progress: view.progress, next: view.next, manual: Boolean(view.manual) }) : null;
   const photoGuide = viewerGuide(routePhotos, photo?.offered ? photo.id : null, walking ? view.next.text : null);
 
+  // The danger, on the way to safety (a warning with a place too) and during an emergency.
+  const danger = incidentPoint(map, frame.projection, banner && safety ? { ...banner, severity: 'emergency' } : banner);
   const routeColor = plan?.to.kind === 'evacuation' ? SAFE_COLOR : undefined;
   let overlay = null;
   if (walking) {
     overlay = (
       <>
-        {view.facing.ahead && <AheadHighlight frame={frame} ring={view.facing.ahead.ring} />}
+        {view.facing.ahead && <AheadOutline frame={frame} ring={view.facing.ahead.ring} />}
         <RouteLayer map={map} frame={frame} parts={[view.line]} drawKey={`walk-${view.lineKey}`} color={routeColor} floor={view.floor} />
       </>
     );
-  } else if (planned?.plan) {
+  } else if (planned?.plan && !arrived) {
     const parts = floorParts(planned.plan.route);
     const destinationFloor = planned.plan.route.nodes.at(-1)?.floor ?? 1;
     overlay = <RouteLayer map={map} frame={frame} parts={parts.ground} upper={parts.upper} drawKey={`plan-${planned.key}`} color={routeColor} floor={destinationFloor} />;
@@ -404,7 +458,16 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
   else if (planned?.plan)
     viewerRoute = { parts: floorParts(planned.plan.route).ground, color: routeColor, destination: planned.plan.to.showPin !== false ? planned.plan.route.nodes.at(-1)!.coord : null };
 
-  const floor = walking ? view.floor : (planned?.plan?.route.nodes.at(-1)?.floor ?? 1);
+  const floor = walking ? view.floor : (plan?.route.nodes.at(-1)?.floor ?? 1);
+  // Where the way goes to, in gold, and the stairs before it for a room upstairs (or on the way down).
+  const goal = plan?.to ?? null;
+  const goalBuilding = goal?.place?.buildingId ?? (goal?.kind === 'building' ? goal.id : null);
+  const showPin = goal !== null && goal.showPin !== false && end !== null;
+  const stairs = walking
+    ? view.pin && end && meters(view.pin, end) > 0.5
+      ? view.pin
+      : null
+    : (plan?.route.nodes.find((node) => node.id === plan.maneuvers.find((step) => step.type === 'stairs')?.nodeId)?.coord ?? null);
   const startLabel = startChoice.kind === 'place' ? startChoice.place.name : planned?.plan?.from.kind === 'place' && destination ? planned.plan.from.name : 'My location';
   const hereDetail = here.ok
     ? `Accurate to about ${Math.round(fix?.coords.accuracy ?? 0)} m`
@@ -437,21 +500,33 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
       <ZoomableMap
         map={map}
         frame={frame}
-        overlay={overlay}
+        overlay={
+          <>
+            {danger?.radius ? (
+              <Svg style={StyleSheet.absoluteFill} width={width} height={height} viewBox={frame.viewBox.join(' ')} pointerEvents="none">
+                <Circle cx={danger.x} cy={danger.y} r={danger.radius} fill={colors.alarm} fillOpacity={0.18} stroke={colors.alarm} strokeWidth={0.8} />
+              </Svg>
+            ) : null}
+            {overlay}
+          </>
+        }
         camera={camera}
         viewport={{ top: topHeight, bottom: bottomHeight }}
-        walkwayOpacity={floor > 1 ? 0.3 : 1}
+        walkwayOpacity={floor > 1 && !arrived ? 0.3 : 1}
+        lit={goalBuilding}
+        avoid={showPin ? [end, ...(stairs && !arrived ? [stairs] : [])] : undefined}
         rotatable
         rotation={mapRotation}
         // A tap on the map closes the bottom card, like Google Maps (while picking, it says which building is ahead).
-        onTap={walking && picking ? tapBuilding : sheetOpen && !searching ? () => setSheetOpen(false) : undefined}
+        onTap={walking && picking ? tapBuilding : sheetOpen && !finding && !arrived ? () => setSheetOpen(false) : undefined}
         onUserMove={() => walking && setFollowing(false)}>
-        {!walking && plan && <StartDot frame={frame} coord={plan.route.nodes[0].coord} />}
-        {!walking && plan && plan.to.showPin !== false && <DestinationPin frame={frame} coord={plan.route.nodes.at(-1)!.coord} dropKey={planned?.key ?? 0} />}
-        {walking && view.pin && <DestinationPin frame={frame} coord={view.pin} dropKey={view.pinKey} />}
+        {danger && <DangerSpot frame={frame} coord={frame.projection.unproject([danger.x, danger.y])} />}
+        {!view && plan && <StartDot frame={frame} coord={plan.route.nodes[0].coord} />}
+        {stairs && !arrived && <StairsSign frame={frame} coord={stairs} />}
+        {showPin && <DestinationPin frame={frame} coord={end} dropKey={arrived ? -1 : walking ? view.pinKey : (planned?.key ?? 0)} there={arrived ? titleCase(goal.name) : undefined} />}
         {walking ? (
           <UserDot frame={frame} coord={view.dot} heading={view.heading.value} />
-        ) : here.ok ? (
+        ) : here.ok && !arrived ? (
           <UserDot frame={frame} coord={here.coord} heading={null} />
         ) : null}
         {walking && view.target && (
@@ -466,8 +541,8 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
 
       {walking ? (
         <>
-          <View style={styles.top} onLayout={measureTop}>
-            <InstructionBanner view={view} topInset={topInset} />
+          <View style={styles.top} onLayout={measureTop} pointerEvents="box-none">
+            <InstructionBanner view={view} topInset={topInset} safe={safety} />
             <NavNotes view={view} />
             {offeredSpot && !picking && (
               <SeeSpotButton spot={offeredSpot} onPress={() => setPhoto({ id: offeredSpot.id, yaw: offeredSpot.bearing, offered: true })} />
@@ -479,150 +554,150 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
               </View>
             )}
           </View>
-          <Animated.View style={[styles.mapButtons, { bottom: sheetHeight + space.md }, ridesSheet]}>
-            <MapUpToggle mapUp={mapUp} onToggle={() => setMapUp(mapUp === 'facing' ? 'north' : 'facing')} />
-            <NorthButton rotation={mapRotation} onPress={() => setMapUp('north')} />
-            <MapButton label={muted ? 'Unmute voice' : 'Mute voice'} active={muted} onPress={() => voice.setMuted(!muted)}>
-              <Icon name={muted ? 'mute' : 'volume'} size={24} color={colors.primary} strokeWidth={2.2} />
-            </MapButton>
-            <MapButton label="Scan a TCC NAV QR code where you are" onPress={() => setScanning(true)}>
-              <QrGlyph />
-            </MapButton>
+          <Animated.View style={[styles.mapButtons, { bottom: sheetHeight + 14 }, ridesSheet]}>
+            <CompassButton
+              rotation={mapRotation}
+              label={mapUp === 'facing' ? 'The map turns with you. Keep north up' : 'North is up. Turn the map with me'}
+              onPress={() => setMapUp(mapUp === 'facing' ? 'north' : 'facing')}
+            />
+            <RoundButton icon={muted ? 'mute' : 'volume'} label={muted ? 'Turn spoken directions on' : 'Turn spoken directions off'} onPress={() => voice.setMuted(!muted)} />
+            <RoundButton icon="qr" label="Scan a TCC NAV QR code where you are" onPress={() => setScanning(true)} />
             {!following && (
-              <MapButton
+              <RoundButton
+                icon="locate"
                 label="Follow my location again"
                 onPress={() => {
                   setFollowing(true);
                   setRecenter((n) => n + 1);
-                }}>
-                <Icon name="locate" size={24} color={colors.primary} strokeWidth={2.2} />
-              </MapButton>
+                }}
+              />
             )}
           </Animated.View>
-          <View style={styles.bottom}>
+          <View style={styles.bottom} pointerEvents="box-none">
             <CollapsibleSheet
               open={sheetOpen}
               onOpenChange={setSheetOpen}
-              summary={[view.eta, view.remaining].filter(Boolean).join(' · ') || 'Directions'}
+              summary={[view.eta, view.remaining].filter(Boolean).join(', ') || 'Directions'}
               bottomInset={insets.bottom}
               offset={sheetOffset}
               onMeasure={setSheetHeight}>
-              <NavBottom view={view} session={session!} bottomInset={insets.bottom} onEnd={end} picking={picking} onPick={() => setPicking((on) => !on)} />
+              {safety ? (
+                <SafetyWalk alert={banner} view={view} session={session!} onClose={leaveSafety} />
+              ) : (
+                <NavBottom view={view} session={session!} onEnd={endWalk} picking={picking} onPick={() => setPicking((on) => !on)} />
+              )}
             </CollapsibleSheet>
           </View>
           {__DEV__ && (
-            <View style={[styles.debugBox, { bottom: bottomHeight + space.sm }]}>
+            <View style={[styles.debugBox, { bottom: bottomHeight + space.sm }]} pointerEvents="box-none">
               <DebugPanel view={view} session={session!} />
             </View>
           )}
         </>
-      ) : view?.arrived ? (
-        <View style={styles.bottom} onLayout={measureBottom}>
-          <ArrivedSheet text={view.arrived} bottomInset={insets.bottom} onDone={done} />
+      ) : arrived && goal ? (
+        <View style={[styles.bottom, styles.arrived, { paddingBottom: 18 + insets.bottom }]} onLayout={measureBottom}>
+          <View>
+            <Text style={type.title} accessibilityRole="header" accessibilityLiveRegion="polite">
+              You’re at {safety ? goal.name : titleCase(goal.name)}
+            </Text>
+            {/* "You have arrived. NEE 201 is on your right": the title says the first half. */}
+            {safety ? (
+              <Text style={[type.body, { color: colors.muted }]}>Stay here until the alert is over.</Text>
+            ) : arrived.arrived!.includes('. ') ? (
+              <Text style={[type.body, { color: colors.muted }]}>{arrived.arrived!.split('. ').slice(1).join('. ')}</Text>
+            ) : null}
+          </View>
+          {safety ? <SafeOrThere alert={banner} onDone={leaveSafety} /> : <Button title="Done" onPress={() => done('leave')} />}
+          {safety ? null : saveButton && !saveButton.saved ? (
+            <Button title={saveButton.message ?? 'Save this place'} icon="star" variant="quiet" onPress={saveButton.onToggle} />
+          ) : (
+            <Button title="Find another place" icon="search" variant="quiet" onPress={() => done('find')} />
+          )}
         </View>
+      ) : finding ? (
+        <FindPage
+          key={searching ?? 'to'}
+          navigation={navigation}
+          from={startChoice.kind === 'place' && searching !== 'from' ? startChoice.place : fallback}
+          here={
+            searching === 'from'
+              ? {
+                  detail: hereDetail,
+                  onPick: () => {
+                    Keyboard.dismiss();
+                    choose({ kind: 'here' }, destination);
+                    setSearching(null);
+                  },
+                }
+              : undefined
+          }
+          kind={searching === 'from' ? null : (PLACE_KINDS.find((item) => item.value === params.kind)?.value ?? null)}
+          top={topInset}
+          bottom={insets.bottom}
+          onPick={pick}
+          onBack={leaveFinder}
+          onScan={() => setScanning(true)}
+          onOpenMap={() => router.dismissTo(!user ? '/map' : isAdmin(user) ? '/admin/map' : '/portal/map')}
+        />
+      ) : safety ? (
+        <>
+          <View style={styles.top} onLayout={measureTop}>
+            <SafetyBanner alert={banner} topInset={topInset} />
+          </View>
+          <View style={styles.bottom} pointerEvents="box-none">
+            <CollapsibleSheet
+              open={sheetOpen}
+              onOpenChange={setSheetOpen}
+              summary="The way to the evacuation area"
+              bottomInset={insets.bottom}
+              offset={sheetOffset}
+              onMeasure={setSheetHeight}>
+              <SafetyPlan
+                alert={banner}
+                plan={planned?.plan ?? null}
+                error={planned?.error ?? null}
+                from={startLabel}
+                note={planned?.note ?? null}
+                onFrom={() => setSearching('from')}
+                onStart={begin}
+                onClose={leaveSafety}
+              />
+            </CollapsibleSheet>
+          </View>
+        </>
       ) : (
         <>
-          <View style={[styles.top, styles.planTop, { paddingTop: topInset + space.sm }]} onLayout={measureTop}>
-            <View style={styles.searchRow}>
-              <Pressable
-                onPress={() => {
-                  if (searching) {
-                    Keyboard.dismiss();
-                    setSearching(null);
-                    setQuery('');
-                  } else if (router.canGoBack()) router.back();
-                  else router.replace('/');
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={searching ? 'Close search' : 'Back'}
-                style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}>
-                <Icon name="back" size={24} color={colors.primary} strokeWidth={2.4} />
-              </Pressable>
-              <SearchField
-                value={searching ? query : searching === null && destination ? destination.name : ''}
-                placeholder={searching === 'from' ? 'Start from…' : 'Where to?'}
-                onChangeText={setQuery}
-                onFocus={() => {
-                  // Typing a place opens the bottom card too, so the route shows once one is picked.
-                  setSheetOpen(true);
-                  if (!searching) {
-                    setSearching('to');
-                    setQuery('');
-                  }
-                }}
-                onClear={() => {
-                  setQuery('');
-                  if (!searching) choose(startChoice, null);
-                }}
-              />
-            </View>
-            {!searching && (
-              <StartChip
-                label={startLabel}
-                detail={startChoice.kind === 'here' && here.ok && fix ? `±${Math.round(fix.coords.accuracy)} m` : null}
-                onPress={() => {
-                  setSearching('from');
-                  setQuery('');
-                }}
-                onScan={() => setScanning(true)}
-              />
-            )}
-            {searching && (
-              <SearchResults
-                navigation={navigation}
-                query={query}
-                onPick={pick}
-                here={searching === 'from' ? { label: 'My location', detail: hereDetail, available: here.ok } : undefined}
-                onPickHere={
-                  searching === 'from'
-                    ? () => {
-                        Keyboard.dismiss();
-                        choose({ kind: 'here' }, destination);
-                        setSearching(null);
-                        setQuery('');
-                      }
-                    : undefined
-                }
-              />
-            )}
+          <View style={[styles.top, { paddingTop: topInset + 8, paddingHorizontal: 14 }]} onLayout={measureTop} pointerEvents="box-none">
+            <FromCard
+              label={startLabel}
+              detail={startChoice.kind === 'here' && here.ok && fix ? `±${Math.round(fix.coords.accuracy)} m` : null}
+              onBack={leaveRoute}
+              onPress={() => setSearching('from')}
+              onScan={() => setScanning(true)}
+            />
           </View>
-          {!searching && (
-            <View style={styles.bottom}>
-              <CollapsibleSheet
-                open={sheetOpen}
-                onOpenChange={setSheetOpen}
-                summary={sheetSummary({ panel: 'plan', start: startLabel, destination: destination ? titleCase(destination.name) : '' })}
-                bottomInset={insets.bottom}
-                offset={sheetOffset}
-                onMeasure={setSheetHeight}>
-              {destination ? (
-                <RouteCard
-                  title={titleCase(destination.name)}
-                  detail={destination.place ? placeDetail(navigation, destination.place) : null}
-                  plan={planned?.plan ?? null}
-                  error={planned?.error ?? null}
-                  note={planned?.note ?? null}
-                  bottomInset={insets.bottom}
-                  onStart={begin}
-                  onClose={() => choose(startChoice, null)}
-                  save={saveButton}
-                  betaNote={map.betaNote}
-                  photos={<RoutePhotoRow spots={routePhotos.spots} onOpen={(spot) => setPhoto({ id: spot.id, yaw: spot.bearing, offered: false })} />}
-                />
-              ) : (
-                <SuggestionCard
-                  navigation={navigation}
-                  bottomInset={insets.bottom}
-                  betaNote={map.betaNote}
-                  onBrowse={(building) => {
-                    setSearching('to');
-                    setQuery(building);
-                  }}
-                />
-              )}
-              </CollapsibleSheet>
-            </View>
-          )}
+          <View style={styles.bottom} pointerEvents="box-none">
+            <CollapsibleSheet
+              open={sheetOpen}
+              onOpenChange={setSheetOpen}
+              summary={sheetSummary({ panel: 'plan', start: startLabel, destination: titleCase(destination!.name) })}
+              bottomInset={insets.bottom}
+              offset={sheetOffset}
+              onMeasure={setSheetHeight}>
+              <RouteCard
+                title={titleCase(destination!.name)}
+                detail={destination!.place ? placeDetail(navigation, destination!.place) : null}
+                plan={planned?.plan ?? null}
+                error={planned?.error ?? null}
+                note={planned?.note ?? null}
+                room={Math.max(96, height * CARD_SHARE - CARD_HEAD - insets.bottom)}
+                onStart={begin}
+                save={saveButton}
+                betaNote={map.betaNote}
+                photos={routePhotos.spots.length > 0 ? <RoutePhotoRow spots={routePhotos.spots} onOpen={(spot) => setPhoto({ id: spot.id, yaw: spot.bearing, offered: false })} /> : null}
+              />
+            </CollapsibleSheet>
+          </View>
         </>
       )}
 
@@ -641,32 +716,15 @@ function Navigator({ map, navigation, width, height }: NavigatorProps) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#d5e8c3', overflow: 'hidden' },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.md },
+  screen: { flex: 1, backgroundColor: colors.field, overflow: 'hidden' },
+  empty: { flex: 1, justifyContent: 'center', padding: space.xl, gap: space.md },
   center: { textAlign: 'center' },
-  retry: { minHeight: 44, justifyContent: 'center' },
-  retryText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.primary, textDecorationLine: 'underline' },
-  back: { position: 'absolute', left: space.md, width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  pressed: { opacity: 0.8 },
+  back: { position: 'absolute', left: 14, borderRadius: 24, backgroundColor: colors.surface },
   top: { position: 'absolute', left: 0, right: 0, top: 0 },
-  planTop: { paddingHorizontal: space.md, gap: space.sm },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  roundButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 6,
-  },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  mapButtons: { position: 'absolute', right: space.md, gap: space.sm, alignItems: 'flex-end' },
-  facingNote: { alignSelf: 'center', marginTop: space.sm, backgroundColor: colors.text, borderRadius: 20, paddingHorizontal: space.md, paddingVertical: 8 },
-  facingNoteText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
+  arrived: { ...sheetSurface, gap: 14, paddingHorizontal: space.lg, paddingTop: 20 },
+  mapButtons: { position: 'absolute', right: 14, gap: 10, alignItems: 'flex-end' },
+  facingNote: { alignSelf: 'center', marginTop: 10, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: colors.primaryHover },
+  facingNoteText: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21, color: colors.white },
   debugBox: { position: 'absolute', left: 0, right: 80 },
 });
