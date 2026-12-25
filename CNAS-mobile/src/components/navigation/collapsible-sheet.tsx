@@ -9,7 +9,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { settleOpen as settleOpenJs, sheetSummary as sheetSummaryJs, toggleLabel as toggleLabelJs } from '@nav/sheet.js';
-import { colors, fonts, space } from '@/theme';
+import { colors, fonts, radius, space } from '@/theme';
 
 const settleOpen = settleOpenJs as (drag: { wasOpen: boolean; dy: number; velocity?: number; closedOffset: number }) => boolean;
 export const toggleLabel = toggleLabelJs as (open: boolean) => string;
@@ -19,13 +19,25 @@ export const sheetSummary = sheetSummaryJs as (parts: { panel: 'plan' | 'nav' | 
 /** What a closed sheet leaves showing above the bottom inset: the handle and one line. */
 export const PEEK = 64;
 const DURATION = 250;
-// The handle's touch area while open: it sits in the cards' own top padding.
-const OPEN_HANDLE = 20;
+// The handle above the content while open.
+const OPEN_HANDLE = 26;
+
+/** The white card at the bottom of a map (the arrived card and the Map tab's use it too). */
+export const sheetSurface = {
+  backgroundColor: colors.surface,
+  borderTopLeftRadius: radius.sheet,
+  borderTopRightRadius: radius.sheet,
+  shadowColor: colors.primaryHover,
+  shadowOpacity: 0.16,
+  shadowRadius: 18,
+  shadowOffset: { width: 0, height: -3 },
+  elevation: 12,
+} as const;
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The one line a closed sheet shows ("Where to?", "Entrance Gate → Library", "4 min · 230 m"). */
+  /** The one line a closed sheet shows ("Entrance Gate → Library", "4 min, 230 m"). */
   summary: string;
   bottomInset: number;
   /** How far down the sheet is moved now (0 = open); the map buttons ride on it. */
@@ -90,9 +102,9 @@ export function CollapsibleSheet({ open, onOpenChange, summary, bottomInset, off
   };
 
   return (
-    <Animated.View style={slide} onLayout={measure}>
+    <Animated.View style={[sheetSurface, slide]} onLayout={measure}>
       {/* Closed, the card's content fades away under the summary; it stays laid out so the height holds. */}
-      <View style={!open && styles.hidden} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!open}>
+      <View style={[styles.content, { paddingBottom: 18 + bottomInset }, !open && styles.hidden]} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!open}>
         {children}
       </View>
       <GestureDetector gesture={pan}>
@@ -118,10 +130,11 @@ export function CollapsibleSheet({ open, onOpenChange, summary, bottomInset, off
 }
 
 const styles = StyleSheet.create({
+  content: { paddingHorizontal: space.lg, paddingTop: OPEN_HANDLE, gap: 14 },
   hidden: { opacity: 0 },
   handle: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' },
-  handleOpen: { height: OPEN_HANDLE, paddingTop: 7 },
-  handleClosed: { paddingTop: 10, paddingHorizontal: space.lg, gap: 10, backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  grip: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border },
+  handleOpen: { height: OPEN_HANDLE, paddingTop: 10 },
+  handleClosed: { paddingTop: 10, paddingHorizontal: space.lg, gap: 9 },
+  grip: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.inputBorder },
   summary: { fontFamily: fonts.semibold, fontSize: 17, color: colors.primary, textAlign: 'center' },
 });

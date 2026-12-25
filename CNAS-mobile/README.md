@@ -3,7 +3,7 @@
 The phone app for CNAS (Campus Navigation & Alert System), Tagoloan Community College. On the phone it is called **TCC NAV** (`app.json` `name`); the package name stays `online.tccmapsafe.cnas`. Expo SDK 58, Expo Router,
 TypeScript. It talks only to the CNAS-web API (`../CNAS-web/routes/api.php`).
 
-It covers sign-in, COR registration, email verification, forgot password, in-app emergency alerts, the campus map and
+It covers walking navigation and alerts without an account, sign-in, COR registration, email verification, forgot password, in-app emergency alerts, the campus map and
 walking navigation with voice (see "Navigation" below).
 
 Everything except push notifications runs in Expo Go. Push alerts (the phone rings for an emergency while TCC NAV is
@@ -32,35 +32,35 @@ Before finishing any change: `npx expo lint` and `npx tsc --noEmit`.
 
 | Screen | File | API |
 | --- | --- | --- |
-| Welcome: Sign in, Create account, emergency numbers (tap to call), Campus alerts, mini-map | `index.tsx` | `GET /emergency-contacts` |
+| Welcome (Home for guests): "Where are you going?" with directions at once, no account needed; then Sign in, Create account and the emergency numbers (tap to call) | `(guest)/index.tsx` | `GET /map`, `/emergency-contacts` |
 | Sign in with ID number or email | `sign-in.tsx` | `POST /login` (device name = phone model) |
 | Create account: privacy notice and consent, COR upload, check details (name re-split only), email and password, then signs in | `register.tsx` | `POST /register/cor`, `POST /register`, `POST /login` |
 | Verify email: 6-digit code, resend with countdown, "Skip for now" | `verify-email.tsx` | `POST /email/verify`, `POST /email/resend` |
 | Forgot password: send code, enter code, new password | `forgot-password.tsx` | `POST /password/forgot`, `/password/verify-code`, `/password/reset` |
-| Campus map for guests, with Back (signed in, it is the Map tab) | `map.tsx` | `GET /map` |
+| Guests' Map and Alerts tabs, and Sign in (the fourth tab, with Create account) | `(guest)/map.tsx`, `campus-alerts.tsx`, `account.tsx` | `GET /map`, `/alerts/recent` |
 | Navigate: walking directions for guests and signed-in users (`?to=`, `?from=` place ids, like the web) | `navigate.tsx` (`components/navigation/`) | `GET /map` |
-| **Admin area**: a Stack with the tabs (Dashboard, Map, Concerns, Accounts, Settings) and the pages they open. A tapped report push (new concern, "I need help") opens its screen (`lib/admin-reports.ts`) | `admin/_layout.tsx`, `admin/(tabs)/_layout.tsx` | |
-| Settings (admin): Academic term (add, set as current with a confirmation), Emergency numbers (add, edit, delete, move, show or hide), Contact details, System status, My account; website links for map data, photos, QR codes. The dashboard shows the term warning card | `admin/(tabs)/settings.tsx`, `academic-term.tsx`, `emergency-contacts.tsx`, `contact-details.tsx`, `system-status.tsx`, `account.tsx` (`components/admin/settings.tsx`) | `/admin/academic-terms`, `/admin/emergency-contacts`, `/admin/contact-details`, `/admin/system-status` |
-| Admin dashboard: the active alert panel (live "I'm safe" count, level, Edit wording, All clear, False alarm) or Send an alert; Concerns, Accounts, Alert history; website links for map data, photos, terms, emergency numbers, settings | `admin/(tabs)/index.tsx` (`components/alert-admin/`) | `GET /alerts` (every 10 s while open), `/admin/concerns` |
-| Send an alert: type and level, drill, wording; map pin (building under it ticked), danger zone or whole campus; "This will alert everyone" | `admin/send-alert.tsx`, `portal/send-alert.tsx` | `GET /alerts/form`, `/map`, `POST /alerts` |
+| **Admin area**: a Stack with the tabs (Overview, Map, Concerns, Accounts, Settings) and the pages they open. A tapped report push (new concern, "I need help") opens its screen (`lib/admin-reports.ts`) | `admin/_layout.tsx`, `admin/(tabs)/_layout.tsx` | |
+| Settings (admin): Academic term (add, set as current with a confirmation), Emergency numbers (add, edit, delete, move, show or hide), Contact details, System status, My account; website links for map data, photos, QR codes. Overview shows the term warning | `admin/(tabs)/settings.tsx`, `academic-term.tsx`, `emergency-contacts.tsx`, `contact-details.tsx`, `system-status.tsx`, `account.tsx` (`components/admin/settings.tsx`) | `/admin/academic-terms`, `/admin/emergency-contacts`, `/admin/contact-details`, `/admin/system-status` |
+| Admin overview: the active alert (live count, See who is safe, Edit, End alert) with who needs help, or Send an alert; things to check; the week as a road; where people go. The name at the top opens My account | `admin/(tabs)/index.tsx` (`components/alert-admin/`, `components/admin/analytics.tsx`) | `GET /alerts` (every 10 s while open), `/admin/dashboard`, `/admin/concerns` |
+| Send an alert in three steps: What (type, level, drill, wording), Where (tap the map, or the whole campus), Check (a phone showing what everyone gets) | `admin/send-alert.tsx`, `portal/send-alert.tsx` | `GET /alerts/form`, `/map`, `POST /alerts` |
 | End (All clear / False alarm), edit wording and level, Who is safe (every 5 s, by college), Alert history | `admin/end-alert.tsx`, `edit-alert.tsx`, `safety.tsx`, `alert-history.tsx` (`portal/` has end and history) | `/alerts/{id}/resolve`, `PUT /alerts/{id}`, `/alerts/{id}/safety` |
-| Concerns tab (Open/Resolved, new in bold, badge) and one concern (reply, Mark as resolved, Reopen) | `admin/(tabs)/concerns.tsx`, `admin/concern.tsx` (`components/admin/concerns.tsx`) | `/admin/concerns…` |
+| Concerns tab (Waiting/Answered, badge) and one concern (reply, Mark as resolved, Reopen) | `admin/(tabs)/concerns.tsx`, `admin/concern.tsx` (`components/admin/concerns.tsx`) | `/admin/concerns…` |
 | Accounts tab (search, role and "Can send alerts" filters), one account (trust, faculty or staff, temporary password, delete), create or edit | `admin/(tabs)/accounts.tsx`, `account-view.tsx`, `account-form.tsx` (`components/admin/accounts.tsx`) | `/admin/accounts…` |
 | Emergency alerts for trusted faculty and staff (Home shows it when `can_send_alerts`) | `portal/alerts.tsx` | `GET /alerts` |
-| **Portal area** for students, faculty and staff: a Stack with the tabs (Home, Map, Account) and the pages below | `portal/_layout.tsx`, `portal/(tabs)/_layout.tsx` | |
-| Portal home: greeting, the bell (unread count), next class with Directions, My schedule / Saved places / Help & contact, emergency numbers. Staff get no class card | `portal/(tabs)/index.tsx` | `GET /schedule`, `/places`, `/notifications` |
-| My schedule (students) or My classes (faculty): today first, then the week; Directions per class; tap to edit | `portal/schedule.tsx` | `GET /schedule` |
+| **Portal area** for students, faculty and staff: a Stack with the tabs (Home, Schedule, Map, Ask, Account) and the pages below. Staff have no Schedule | `portal/_layout.tsx`, `portal/(tabs)/_layout.tsx` | |
+| Portal home: greeting, the bell (unread count), the class now or next with Directions, today as a road, "Where to?" with saved and recent places, the next day, Campus alerts, Help & contact, emergency numbers. Staff get no classes | `portal/(tabs)/index.tsx` (`components/day-road.tsx`) | `GET /schedule`, `/places`, `/notifications` |
+| My schedule (students) or My classes (faculty): today first, then the week; Directions per class; tap to edit | `portal/(tabs)/schedule.tsx` | `GET /schedule` |
 | Add, edit or delete a class: day chips, time chips, room list with search | `portal/class-form.tsx` (`components/class-form-parts.tsx`) | `GET /schedule/rooms`, `POST`/`PUT`/`DELETE /schedule` |
 | Import from COR (students) | `portal/schedule-import.tsx` | `POST /schedule/import` |
 | Saved places and Recent: tap for directions, remove, clear Recent. Saving is the star on Navigate's place card | `portal/saved-places.tsx` | `GET /places`, `/places/{room}/save`, `DELETE /places/recent` |
 | Help & contact: topic and message, then My messages with status and replies | `portal/help.tsx` | `GET`/`POST /concerns` |
 | Notifications (the bell): "The administrator replied" opens Help & contact at that message | `portal/notifications.tsx` | `GET /notifications`, `POST /notifications/…/read` |
 | Change password (also replaces a temporary password) and Change email (code to the new address, resend, cancel), both areas | `portal/` and `admin/change-password.tsx`, `change-email.tsx` (`components/change-*-screen.tsx`) | `/account/password`, `/account/email…` |
-| Map tab (both): pinch to zoom, drag, double-tap, building names, "Where to?" opens Navigate | `admin/(tabs)/map.tsx`, `portal/(tabs)/map.tsx` (`components/campus-map-screen.tsx`) | `GET /map` |
+| Map tab (guests, portal, admin): pinch to zoom, drag, double-tap; tap a building for its rooms and directions, chips light the classrooms, labs or offices, "Where are you going?" opens Navigate | `(guest)/map.tsx`, `portal/(tabs)/map.tsx`, `admin/(tabs)/map.tsx` (`components/campus-map-screen.tsx`) | `GET /map` |
 | Account tab (portal) and Settings → My account (admin): name, role, email (verified or not), ID, college, program, alerts on this phone, voice directions, Change password, Change email, the admin console link (admin only), **Sign out** | `portal/(tabs)/account.tsx`, `admin/account.tsx` (`components/account-screen.tsx`) | `POST /logout` |
 
 `_layout.tsx` decides which screens exist (Expo Router protected routes), with exactly one area open at a time:
-- **guests:** Welcome, Sign in, Create account, Forgot password and the map
+- **guests:** the tabs in `(guest)/` (Home, Map, Alerts, Sign in), Create account and Forgot password
 - **unverified email:** Verify email (until "Skip for now", which lasts until the app is closed)
 - **the admin:** the admin layout (`/admin`)
 - **students, faculty and staff:** the portal (`/portal`), like the website's areas
@@ -123,8 +123,8 @@ Icons are built into the app, so a new icon only shows after a new development b
   - facilities beige
   - walkways white, gates gold
   - buildings named by an active emergency in alarm red
-- **Mini-map** (`components/mini-map.tsx`, Welcome, Home and Dashboard, top right): a 68 px circle fitted to the campus outline. Tap opens Navigate. During an active emergency with a location, the incident shows as a pulsing red dot (still with reduce motion on).
-- **Map screen** (`app/map.tsx`, the Map tabs): pinch and drag (react-native-gesture-handler 3 hooks with Reanimated), double-tap to zoom in or reset, in `components/zoomable-map.tsx` (shared with Navigate, which adds a camera). The incident gets a dot and its danger radius.
+- **Pictures of the campus** (`components/campus-picture.tsx`, `lib/campus-picture.ts`): the standing campus on Welcome and Sign in (at night), made from the same map data, with the student walking on it. They don't move under a finger. `components/still-map.tsx` is the real map inside a card.
+- **Map screen** (`components/campus-map-screen.tsx`, the Map tabs): pinch and drag (react-native-gesture-handler 3 hooks with Reanimated), double-tap to zoom in or reset, in `components/zoomable-map.tsx` (shared with Navigate, which adds a camera). The incident gets a dot and its danger radius.
 - **Names:** landmark names without "the", else the building name. A name only appears once the zoom is high enough that it doesn't overlap a bigger building's name.
 
 Reanimated shared values use `.get()` / `.set()`, not `.value`: the React Compiler is on, and it reads `.value` during render otherwise (Reanimated warns about that).
@@ -142,7 +142,7 @@ Walking directions like /navigate on the website (CNAS-web `docs/navigation.md`)
 - **Session** (`src/lib/navigation/session.ts`): the wiring of the web's `main.js` without the DOM, with its texts and
   numbers: voice prompts, wrong way, reroute after 3 fixes more than 10 m off the route, manual mode ("Next") when
   location is off or no fix of 25 m or better comes within 20 s, one floor at a time (the pin is on the stairs, and
-  moves to the room after "I'm on the 2nd floor"). `destination.kind` already has `evacuation` for the route to safety.
+  moves to the room after "I'm on the 2nd floor"). The route to safety (`lib/navigation/safety.ts`) is a destination of kind `evacuation`.
 - **Start:** My location when the fix is 25 m or better and within 40 m of a walkway, else the Entrance Gate with a note
   why (it switches to My location once that becomes usable). "From" picks a gate or room; **Scan QR** (expo-camera)
   reads the CNAS QR codes (the web's `/navigate?from=<place>` links). Scanned while walking, it is "I'm here" at that
@@ -154,7 +154,7 @@ Walking directions like /navigate on the website (CNAS-web `docs/navigation.md`)
 - **Phone parts:** `location.ts` (expo-location, about one fix a second, while the app is open only), `steps.ts`
   (accelerometer into the shared step counter), `voice.ts` (expo-speech; "Voice directions" on the Account tab, off by default like the web, saved as
   `cnas.nav.voice`, the old `cnas.nav.muted` is removed; the mute button only changes the trip under way, and the
-  route to safety will start its trip with `alwaysOn`), expo-keep-awake while
+  route to safety starts its trip with `alwaysOn`), expo-keep-awake while
   walking. No compass is used. Android reports a missing speed or direction as 0 (expo-location copies `getSpeed()`
   and `getBearing()` unchecked); `location.ts` treats 0 as unknown, or the dot would freeze as "standing still".
 - **Drawing:** `components/navigation/` (route line in meters inside the zooming map, the blue dot gliding between
@@ -177,6 +177,7 @@ whole `CNAS-web/resources/js` folder is watched by Metro) and adds the types. Th
 
 - **Map tab:** the "Street view" button (only when the site shows some photo) lights the walkways between photos; a
   tap on a lit walkway opens the nearest photo, facing along the walkway; a tap elsewhere says "No photo here".
+- **The blue lines** are only on walkways between photos that the admin shows to people.
 - **Navigate:** the route card lists the photos on the route; while walking, "See this spot" shows from 30 m before a
   photo to 5 m past it. The viewer then opens facing the route, with the route arrow on the ground, the instruction on
   top and "Next spot".
@@ -198,10 +199,10 @@ checks again right away when the app comes back. The rules match the website (`C
 - **Emergency**: full-screen red takeover with a looping alarm and vibration until the first tap (softer sound for
   drills, which also show DRILL and hazard tape). Above the fold only the kind, the title (two lines), where and the
   bold "What to do now"; the rest is under "More details". "I'm safe" (white) and "I need help" (outlined) are pinned
-  to the bottom. After Dismiss, a red pill under the status bar until the alert ends (tap: the takeover again).
-- **Warning**: an orange toast with a chime that stays until closed.
+  to the bottom. "Show route to safety" is on the map of the danger. After Dismiss, a red strip at the top until the alert ends (tap: the takeover again).
+- **Warning**: a popup with a chime that stays until closed.
 - **Advisory**: a yellow toast that closes by itself.
-- **Ended**: a green "All clear" or "False alarm" toast that closes by itself; the pill goes away.
+- **Ended**: a green "All clear" or "False alarm" toast that closes by itself; the strip goes away.
 
 Nothing is part of a screen's layout, so nothing moves when an alert arrives. App messages ("Saved", "Password
 changed", "Message sent") are toasts too (`useToast()` from `src/lib/toasts.tsx`); form errors stay next to their
@@ -347,6 +348,6 @@ People get the new APK the next time they tap the link; installed apps don't upd
 - `src/lib/push.ts`, `src/lib/push-context.tsx`: channels, permission, the Expo push token, notification taps.
 - `app.config.js`: adds `google-services.json` (from EAS or the local file) to `app.json`. `eas.json`: the
   `development` (development client, internal APK) and `preview` (internal APK for the demo) build profiles.
-- `src/components/`: shared UI, alert banner and overlays, emergency numbers, intro and logo, mini-map and campus drawing,
-  the alerts prompt and the alerts card.
+- `src/components/`: `ui.tsx` (Screen, Button, Field, Notice), `pieces.tsx` (white card, rows, chips, switch, tag, steps,
+  school ID card), `bottom-sheet.tsx`, `tab-bar.tsx` (the walkway with a stop for each tab), and the parts of each feature.
 - `src/theme.ts`: the CNAS-web colors and the Instrument Sans type scale. Light mode only.

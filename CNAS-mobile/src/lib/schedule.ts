@@ -61,10 +61,29 @@ export function nextClass(classes: ClassItem[], now = new Date()): { class: Clas
   return null;
 }
 
-/** Is this class going on right now? */
-export function inProgress(item: ClassItem, now = new Date()): boolean {
-  const { day, time } = campusNow(now);
-  return item.day === day && item.starts_at <= time && item.ends_at > time;
+/** The next day with classes, after today and within the week: "Tomorrow" or "Monday". */
+export function nextDay(classes: ClassItem[], now = new Date()): { when: string; classes: ClassItem[] } | null {
+  const start = BY_JS_DAY.indexOf(campusNow(now).day);
+  for (let ahead = 1; ahead < 7; ahead++) {
+    const day = BY_JS_DAY[(start + ahead) % 7];
+    const found = classesOn(classes, day);
+    if (found.length > 0) return { when: ahead === 1 ? 'Tomorrow' : dayLabel(day), classes: found };
+  }
+  return null;
+}
+
+/** The date of each day of this week ("24"). On a Sunday without classes the week is the one that starts tomorrow. */
+export function weekDates(days: Weekday[], now = new Date()): Record<string, number> {
+  const campus = new Date(now.getTime() + CAMPUS_OFFSET_MS);
+  const today = campus.getUTCDay();
+  const toMonday = today === 0 ? (days.includes('sun') ? -6 : 1) : 1 - today;
+  return Object.fromEntries(
+    days.map((day) => {
+      const date = new Date(campus);
+      date.setUTCDate(campus.getUTCDate() + toMonday + WEEKDAYS.findIndex((d) => d.value === day));
+      return [day, date.getUTCDate()];
+    }),
+  );
 }
 
 export type RoomKind = 'room' | 'unmapped' | 'online' | 'tba';

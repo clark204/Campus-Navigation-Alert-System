@@ -1,23 +1,11 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Animated,
-  KeyboardAvoidingView,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Animated, Linking, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { Icon, type IconName } from '@/components/icon';
-import { KEYBOARD_BEHAVIOR } from '@/components/ui';
+import { alertIcon, type IconName } from '@/components/icon';
+import { Chip, Chips, GoButton, Kind, Paper, Row } from '@/components/pieces';
+import { RouteTalk, Say, Stop, WriteBar } from '@/components/talk';
+import { Button, Field, Notice, Screen, Title } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useAlerts } from '@/lib/alerts';
 import {
@@ -33,9 +21,10 @@ import {
   type AssistantDraft,
   type AssistantState,
 } from '@/lib/assistant';
+import { useSession } from '@/lib/session';
 import { useToast } from '@/lib/toasts';
 import type { Alert } from '@/lib/types';
-import { colors, fonts, radius, space, type } from '@/theme';
+import { colors, fonts, space, type } from '@/theme';
 
 type Item =
   | { id: number; kind: 'user'; text: string }
@@ -46,12 +35,13 @@ let nextId = 1;
 
 /**
  * The portal's Ask tab: "Ask TCC NAV" (CNAS-web docs/assistant.md), the same endpoint and answers as the website's
- * panel (GET/POST /api/assistant, DELETE /api/assistant/history). The conversation reads as a walking route: a gold
- * line with a waypoint for every answer. Nothing is sent except questions: a concern draft goes to POST /api/concerns
+ * panel (GET/POST /api/assistant, DELETE /api/assistant/history). The conversation reads as a walk: a
+ * dotted walkway with a stop for every answer. Nothing is sent except questions: a concern draft goes to POST /api/concerns
  * only after "Send to the administrator". While an alert is active its official card is pinned at the top.
  */
 export function AskScreen() {
   const { banner } = useAlerts();
+  const { user } = useSession();
   const toast = useToast();
   const [state, setState] = useState<AssistantState | null>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -123,120 +113,68 @@ export function AskScreen() {
   const suggestions = state?.suggestions ?? DEFAULT_SUGGESTIONS;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <View style={styles.mark}>
-          <Icon name="ask" size={22} color={colors.primary} strokeWidth={2.1} />
-        </View>
+    <Screen
+      scrollRef={scroll}
+      top={
+        pinned ? (
+          <View style={styles.pinned}>
+            <AlertCard alert={pinned} compact />
+          </View>
+        ) : undefined
+      }
+      foot={<WriteBar value={input} onChange={setInput} onSend={() => ask(input)} onFocus={toEnd} busy={busy} maxLength={maxLength} sendKey placeholder="Ask about TCC" label="Your question" />}>
+      <View style={styles.head}>
         <View style={styles.flex}>
-          <Text style={styles.headerTitle} accessibilityRole="header">
-            Ask TCC NAV
-          </Text>
-          <Text style={styles.headerSub}>Classes, places, alerts and the app</Text>
+          <Title>Ask TCC NAV</Title>
         </View>
-        {items.length > 0 && (
-          <Pressable onPress={clear} accessibilityRole="button" accessibilityLabel="Clear the conversation" hitSlop={8} style={({ pressed }) => [styles.clear, pressed && styles.clearPressed]}>
-            <Text style={styles.clearText}>Clear</Text>
-          </Pressable>
-        )}
+        {items.length > 0 && <Button title="Clear" variant="link" onPress={clear} />}
       </View>
 
-      {pinned && (
-        <View style={styles.pinned}>
-          <AlertCard alert={pinned} compact />
-        </View>
-      )}
-
-      <KeyboardAvoidingView style={styles.flex} behavior={KEYBOARD_BEHAVIOR}>
-        <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
-          {loading && items.length === 0 ? (
-            <ActivityIndicator color={colors.primary} style={{ marginTop: space.lg }} />
-          ) : items.length === 0 ? (
-            <View style={styles.intro}>
-              <Text style={type.small}>Ask about your next class, where a place is, alerts, or how to use TCC NAV. Answers come from TCC NAV’s own data.</Text>
-              <View style={styles.chips}>
-                {suggestions.map((text) => (
-                  <Pressable key={text} onPress={() => ask(text)} accessibilityRole="button" style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}>
-                    <Text style={styles.chipText}>{text}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
+      <RouteTalk>
+        <Stop>
+          <Say>Hello{user?.first_name ? ` ${user.first_name.trim()}` : ''}. Ask me about your classes, a place on campus, alerts, or how to use the app.</Say>
+        </Stop>
+        {loading && items.length === 0 && <ActivityIndicator color={colors.primary} style={styles.spinner} />}
+        {items.map((item) =>
+          item.kind === 'user' ? (
+            <Say key={item.id} me>
+              {item.text}
+            </Say>
+          ) : item.kind === 'reply' ? (
+            <Stop key={item.id}>
+              <Say>{item.answer.reply}</Say>
+              {(item.answer.cards ?? []).map((card, index) => (
+                <CardView key={index} card={card} />
+              ))}
+              <Actions actions={item.answer.actions ?? []} />
+            </Stop>
           ) : (
-            <View>
-              <View style={styles.routeLine} />
-              {items.map((item) =>
-                item.kind === 'user' ? (
-                  <View key={item.id} style={styles.userRow}>
-                    <Text style={styles.userBubble}>{item.text}</Text>
-                  </View>
-                ) : item.kind === 'reply' ? (
-                  <Waypoint key={item.id}>
-                    <Text style={styles.reply}>{item.answer.reply}</Text>
-                    {(item.answer.cards ?? []).map((card, index) => (
-                      <CardView key={index} card={card} />
-                    ))}
-                    <Actions actions={item.answer.actions ?? []} />
-                  </Waypoint>
-                ) : (
-                  <Waypoint key={item.id} error>
-                    <Text style={styles.errorText} accessibilityLiveRegion="polite">
-                      {item.text}
-                    </Text>
-                    {item.retry && <SmallButton title="Try again" onPress={() => retry(item)} />}
-                  </Waypoint>
-                ),
-              )}
-              {busy && (
-                <Waypoint>
-                  <Typing />
-                </Waypoint>
-              )}
-            </View>
-          )}
-        </ScrollView>
+            <Stop key={item.id} error>
+              <Text style={styles.errorText} accessibilityLiveRegion="polite">
+                {item.text}
+              </Text>
+              {item.retry && <Button title="Try again" variant="quiet" slim onPress={() => retry(item)} />}
+            </Stop>
+          ),
+        )}
+        {busy && (
+          <Stop>
+            <Typing />
+          </Stop>
+        )}
+      </RouteTalk>
 
-        <View style={styles.composer}>
-          <View style={styles.inputRow}>
-            <TextInput
-              value={input}
-              onChangeText={setInput}
-              placeholder="Ask about TCC or the app…"
-              placeholderTextColor="#9AA0A6"
-              accessibilityLabel="Your question"
-              multiline
-              maxLength={maxLength}
-              style={styles.input}
-              submitBehavior="blurAndSubmit"
-              returnKeyType="send"
-              onSubmitEditing={() => ask(input)}
-            />
-            <Pressable
-              onPress={() => ask(input)}
-              disabled={busy || input.trim() === ''}
-              accessibilityRole="button"
-              accessibilityLabel="Send question"
-              accessibilityState={{ disabled: busy || input.trim() === '', busy }}
-              style={({ pressed }) => [styles.send, (busy || input.trim() === '') && styles.sendOff, pressed && styles.sendPressed]}>
-              <Icon name="send" size={20} color={busy || input.trim() === '' ? colors.muted : colors.primary} strokeWidth={2.2} />
-            </Pressable>
-          </View>
-          <View style={styles.footRow}>
-            <Text style={styles.privacy}>Your question goes to an AI service to be answered. TCC NAV doesn’t store it.</Text>
-            <Text style={styles.counter}>{counterText(input.length, maxLength)}</Text>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
-}
-
-function Waypoint({ children, error }: { children: ReactNode; error?: boolean }) {
-  return (
-    <View style={styles.waypoint}>
-      <View style={[styles.dot, error && styles.dotError]} />
-      <View style={styles.waypointBody}>{children}</View>
-    </View>
+      <View style={styles.after}>
+        {items.length === 0 && !loading && (
+          <Chips>
+            {suggestions.map((text) => (
+              <Chip key={text} title={text} onPress={() => ask(text)} />
+            ))}
+          </Chips>
+        )}
+        <Text style={type.small}>{counterText(input.length, maxLength) || 'Your question goes to an AI service. TCC NAV does not keep it.'}</Text>
+      </View>
+    </Screen>
   );
 }
 
@@ -276,32 +214,33 @@ function CardView({ card }: { card: AssistantCard }) {
       return <AlertCard alert={card.alert} />;
     case 'class':
       return (
-        <View style={styles.card}>
-          <Text style={styles.cardKicker}>{`${card.class.when === 'Now' ? 'Happening now' : card.class.when} · ${card.class.time}`}</Text>
-          <Text style={styles.cardTitle}>{card.class.section ? `${card.class.subject} · ${card.class.section}` : card.class.subject}</Text>
-          <Text style={type.small}>{card.class.location ? `${card.class.room} — ${card.class.location}` : card.class.room}</Text>
-        </View>
+        <Paper>
+          <Row
+            first
+            icon="pin"
+            title={card.class.section ? `${card.class.subject}, ${card.class.section}` : card.class.subject}
+            detail={[`${card.class.when}, ${card.class.time}`, card.class.location ? `${card.class.room}, ${card.class.location}` : card.class.room].join('\n')}
+          />
+        </Paper>
       );
     case 'contacts':
       return (
-        <View style={[styles.card, styles.cardList]}>
+        <Paper>
           {card.contacts.map((contact, index) => (
-            <Pressable
+            <Row
               key={contact.tel + index}
-              onPress={() => isCallable(contact.tel) && Linking.openURL(contact.tel)}
-              accessibilityRole="link"
-              accessibilityLabel={`Call ${contact.name}, ${contact.phone}`}
-              style={({ pressed }) => [styles.contact, index > 0 && styles.contactDivider, pressed && styles.chipPressed]}>
-              <View style={styles.callIcon}>
-                <Icon name="phone" size={18} color={colors.alarm} />
-              </View>
-              <View style={styles.flex}>
-                <Text style={styles.cardTitle}>{contact.name}</Text>
-                <Text style={type.small}>{contact.note ? `${contact.phone} · ${contact.note}` : contact.phone}</Text>
-              </View>
-            </Pressable>
+              first={index === 0}
+              icon="phone"
+              title={contact.name}
+              detail={contact.note ? `${contact.phone}\n${contact.note}` : contact.phone}
+              role="link"
+              label={`Call ${contact.name}, ${contact.phone}`}
+              onPress={() => {
+                if (isCallable(contact.tel)) Linking.openURL(contact.tel);
+              }}
+            />
           ))}
-        </View>
+        </Paper>
       );
     case 'concern_draft':
       return <DraftCard draft={card.draft} />;
@@ -310,32 +249,26 @@ function CardView({ card }: { card: AssistantCard }) {
   }
 }
 
-const SEVERITY_COLOR: Record<string, string> = { emergency: colors.alarm, warning: colors.warning, advisory: colors.primary };
-
 /** The alert exactly as the administrator wrote it. Compact (pinned): the full message folds open. */
 function AlertCard({ alert, compact }: { alert: Alert; compact?: boolean }) {
   const [open, setOpen] = useState(!compact);
-  const tone = SEVERITY_COLOR[alert.severity] ?? colors.primary;
   const rest = [alert.message, alert.instructions, alert.status !== 'active' ? alert.resolved_message : null].filter((text): text is string => !!text);
   return (
-    <View style={[styles.card, styles.alertCard, { borderColor: tone }]}>
-      <View style={[styles.alertStrip, { backgroundColor: tone }]} />
-      <View style={styles.alertBody}>
-        <View style={styles.alertChips}>
-          <Text style={[styles.alertChip, { backgroundColor: tone }]}>{alert.severity_label}</Text>
-          {alert.is_drill && <Text style={[styles.alertChip, styles.drillChip]}>Drill</Text>}
-          <Text style={styles.official}>Official alert from TCC</Text>
+    <Paper pad style={styles.alert}>
+      <View style={styles.alertHead}>
+        <Kind icon={alertIcon(alert)} level={alert.is_drill ? 'drill' : alert.status === 'active' ? alert.severity : 'clear'} />
+        <View style={styles.flex}>
+          <Text style={type.row}>{alert.title}</Text>
+          <Text style={type.small}>
+            {alert.is_drill ? 'Drill. ' : ''}
+            {alert.severity_label}, official alert from TCC
+          </Text>
         </View>
-        <Text style={styles.cardTitle}>{alert.title}</Text>
-        {!!alert.what_to_do && <Text style={styles.whatToDo}>{alert.what_to_do}</Text>}
-        {open && rest.map((text, index) => <Text key={index} style={styles.alertText}>{text}</Text>)}
-        {compact && rest.length > 0 && (
-          <Pressable onPress={() => setOpen((value) => !value)} accessibilityRole="button" hitSlop={8}>
-            <Text style={styles.more}>{open ? 'Show less' : 'Read the full alert'}</Text>
-          </Pressable>
-        )}
       </View>
-    </View>
+      {!!alert.what_to_do && <Text style={styles.whatToDo}>{alert.what_to_do}</Text>}
+      {open && rest.map((text, index) => <Text key={index} style={type.body}>{text}</Text>)}
+      {compact && rest.length > 0 && <Button title={open ? 'Show less' : 'Read the full alert'} variant="link" onPress={() => setOpen((value) => !value)} />}
+    </Paper>
   );
 }
 
@@ -348,15 +281,8 @@ function DraftCard({ draft }: { draft: AssistantDraft }) {
   const [sentText, setSentText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  if (state === 'discarded') return <Text style={[type.small, styles.note]}>Draft discarded. Nothing was sent.</Text>;
-  if (state === 'sent') {
-    return (
-      <View style={styles.sent}>
-        <Icon name="check" size={18} color={colors.safe} strokeWidth={2.4} />
-        <Text style={[styles.flex, styles.sentText]}>{sentText}</Text>
-      </View>
-    );
-  }
+  if (state === 'discarded') return <Text style={type.small}>Draft discarded. Nothing was sent.</Text>;
+  if (state === 'sent') return <Notice tone="success">{sentText}</Notice>;
 
   const send = async () => {
     setState('sending');
@@ -373,42 +299,24 @@ function DraftCard({ draft }: { draft: AssistantDraft }) {
   };
 
   return (
-    <View style={[styles.card, styles.draft]}>
-      <Text style={styles.cardTitle}>Draft for the administrator</Text>
-      <Text style={styles.fieldLabel}>About</Text>
-      <View style={styles.topics}>
-        {draft.topics.map((option) => (
-          <Pressable
-            key={option.value}
-            onPress={() => setTopic(option.value)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: topic === option.value }}
-            style={[styles.topic, topic === option.value && styles.topicOn]}>
-            <Text style={[styles.topicText, topic === option.value && styles.topicTextOn]}>{option.label}</Text>
-          </Pressable>
-        ))}
+    <Paper pad style={styles.draft}>
+      <Text style={type.row}>Draft for the administrator</Text>
+      <View accessibilityRole="radiogroup">
+        <Chips>
+          {draft.topics.map((option) => (
+            <Chip key={option.value} title={option.label} role="radio" on={topic === option.value} onPress={() => setTopic(option.value)} />
+          ))}
+        </Chips>
       </View>
-      <Text style={styles.fieldLabel}>Message</Text>
-      <TextInput value={message} onChangeText={setMessage} multiline maxLength={2000} accessibilityLabel="Message" style={styles.draftInput} />
-      {error && <Text style={styles.errorText}>{error}</Text>}
-      <View style={styles.draftButtons}>
-        <Pressable
-          onPress={send}
-          disabled={state === 'sending'}
-          accessibilityRole="button"
-          accessibilityState={{ busy: state === 'sending' }}
-          style={({ pressed }) => [styles.sendDraft, pressed && styles.sendDraftPressed, state === 'sending' && styles.sendOff]}>
-          {state === 'sending' && <ActivityIndicator color={colors.white} size="small" />}
-          <Text style={styles.sendDraftText}>Send to the administrator</Text>
-        </Pressable>
-        <SmallButton title="Discard" onPress={() => setState('discarded')} />
-      </View>
-      <Text style={styles.note}>Nothing is sent until you tap Send. The reply goes to your account email.</Text>
-    </View>
+      <Field label="Message" value={message} onChangeText={setMessage} multiline maxLength={2000} autoCorrect error={error ?? undefined} />
+      <Button title="Send to the administrator" loading={state === 'sending'} loadingTitle="Sending…" onPress={send} />
+      <Button title="Discard" variant="link" center disabled={state === 'sending'} onPress={() => setState('discarded')} />
+      <Text style={type.small}>Nothing is sent until you press Send. The answer goes to your account email.</Text>
+    </Paper>
   );
 }
 
-const ACTION_ICONS: Record<AssistantAction['type'], IconName> = { route: 'walk', page: 'chevron', call: 'phone' };
+const ACTION_ICONS: Record<Exclude<AssistantAction['type'], 'route'>, IconName> = { page: 'chevron', call: 'phone' };
 
 function Actions({ actions }: { actions: AssistantAction[] }) {
   if (actions.length === 0) return null;
@@ -419,104 +327,29 @@ function Actions({ actions }: { actions: AssistantAction[] }) {
   };
   return (
     <View style={styles.actions}>
-      {actions.map((action, index) => (
-        <Pressable
-          key={`${action.type}-${index}`}
-          onPress={() => run(action)}
-          accessibilityRole={action.type === 'route' ? 'button' : 'link'}
-          style={({ pressed }) => [styles.action, action.type === 'route' && styles.actionRoute, pressed && styles.actionPressed]}>
-          <Icon name={ACTION_ICONS[action.type]} size={18} color={colors.primary} strokeWidth={2.2} />
-          <Text style={styles.actionText}>{action.label}</Text>
-        </Pressable>
-      ))}
+      {actions.map((action, index) =>
+        action.type === 'route' ? (
+          <GoButton key={`route-${index}`} title={action.label} onPress={() => run(action)} />
+        ) : (
+          <Chip key={`${action.type}-${index}`} title={action.label} icon={ACTION_ICONS[action.type]} onPress={() => run(action)} />
+        ),
+      )}
     </View>
   );
 }
 
-function SmallButton({ title, onPress }: { title: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.small, pressed && styles.chipPressed]}>
-      <Text style={styles.smallText}>{title}</Text>
-    </Pressable>
-  );
-}
-
-const LINE_X = 11;
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.primary, paddingHorizontal: space.md, paddingVertical: 12 },
-  mark: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.secondary, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 25, color: colors.white },
-  headerSub: { fontFamily: fonts.regular, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
-  clear: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: radius.sm },
-  clearPressed: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  clearText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
-  pinned: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, padding: space.md, paddingTop: 12 },
-  thread: { padding: space.md, paddingBottom: space.lg, flexGrow: 1 },
-  intro: { gap: 14 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(197,155,39,0.6)', backgroundColor: colors.surface },
-  chipPressed: { backgroundColor: '#F3EEE8' },
-  chipText: { fontFamily: fonts.medium, fontSize: 15, color: colors.primary },
-  routeLine: { position: 'absolute', left: LINE_X, top: 4, bottom: 8, width: 2, backgroundColor: 'rgba(197,155,39,0.35)' },
-  userRow: { alignItems: 'flex-end', marginBottom: 14 },
-  userBubble: { maxWidth: '85%', backgroundColor: colors.primary, color: colors.white, fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, borderBottomRightRadius: 6, overflow: 'hidden' },
-  waypoint: { flexDirection: 'row', marginBottom: 16 },
-  dot: { position: 'absolute', left: LINE_X - 6, top: 4, width: 14, height: 14, borderRadius: 7, backgroundColor: colors.secondary, borderWidth: 3, borderColor: colors.bg },
-  dotError: { backgroundColor: colors.alarm },
-  waypointBody: { flex: 1, marginLeft: 30, gap: 10 },
-  reply: { ...type.body, fontSize: 16, lineHeight: 24 },
-  errorText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.alarm },
-  typing: { flexDirection: 'row', alignSelf: 'flex-start', gap: 5, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
-  typingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.secondary },
-  card: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 3 },
-  cardList: { padding: 0, overflow: 'hidden', gap: 0 },
-  cardKicker: { fontFamily: fonts.semibold, fontSize: 13, color: '#8A6A12' },
-  cardTitle: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.text },
-  contact: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 56, paddingVertical: 8 },
-  contactDivider: { borderTopWidth: 1, borderTopColor: colors.border },
-  callIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(179,18,27,0.1)', alignItems: 'center', justifyContent: 'center' },
-  alertCard: { padding: 0, overflow: 'hidden', gap: 0 },
-  alertStrip: { height: 4 },
-  alertBody: { padding: 12, gap: 6 },
-  alertChips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  alertChip: { fontFamily: fonts.semibold, fontSize: 12, color: colors.white, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
-  drillChip: { backgroundColor: colors.bg, color: colors.text, borderWidth: 1, borderColor: colors.border },
-  official: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
-  whatToDo: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21, color: colors.text, backgroundColor: colors.bg, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
-  alertText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.text },
-  more: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary, paddingVertical: 4 },
-  draft: { borderColor: 'rgba(197,155,39,0.6)', gap: 8 },
-  fieldLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.muted },
-  topics: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  topic: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  topicOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  topicText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
-  topicTextOn: { color: colors.white },
-  draftInput: { minHeight: 100, textAlignVertical: 'top', borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, padding: 10, fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.text },
-  draftButtons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  sendDraft: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: radius.sm, backgroundColor: colors.primary },
-  sendDraftPressed: { backgroundColor: colors.primaryHover },
-  sendDraftText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
-  note: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.muted },
-  sent: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: colors.safeTint, borderRadius: radius.md, padding: 12 },
-  sentText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.safe },
+  flex: { flex: 1, minWidth: 0 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  spinner: { alignSelf: 'flex-start', marginVertical: space.sm },
+  pinned: { paddingHorizontal: space.lg, paddingTop: 10 },
+  after: { gap: 12, paddingLeft: 26 },
+  errorText: { paddingTop: 10, fontFamily: fonts.medium, fontSize: 16, lineHeight: 23, color: colors.error },
+  typing: { flexDirection: 'row', alignSelf: 'flex-start', gap: 5, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, borderBottomLeftRadius: 5, paddingHorizontal: 16, paddingVertical: 17 },
+  typingDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.secondary },
+  alert: { gap: 10 },
+  alertHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  whatToDo: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 24, color: colors.text },
+  draft: { gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  actionRoute: { backgroundColor: colors.secondary, borderColor: colors.secondary },
-  actionPressed: { opacity: 0.8 },
-  actionText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
-  small: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignSelf: 'flex-start' },
-  smallText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
-  composer: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8 },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, borderRadius: radius.md, paddingLeft: 12, paddingRight: 6, paddingVertical: 6 },
-  input: { flex: 1, maxHeight: 120, minHeight: 36, fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.text, paddingVertical: 6 },
-  send: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.secondary, alignItems: 'center', justifyContent: 'center' },
-  sendOff: { backgroundColor: colors.border, opacity: 0.9 },
-  sendPressed: { opacity: 0.8 },
-  footRow: { flexDirection: 'row', gap: 12, marginTop: 6, paddingHorizontal: 4 },
-  privacy: { flex: 1, fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: colors.muted },
-  counter: { fontFamily: fonts.medium, fontSize: 11, color: colors.muted },
 });

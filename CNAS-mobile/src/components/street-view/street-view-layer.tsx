@@ -6,7 +6,7 @@ import { svgPoints } from '@/lib/campus-map';
 import type { MapFrame } from '../zoomable-map';
 
 /** Street view's blue, the web's highlight colour (navigation/main.js). */
-export const STREET_VIEW_BLUE = '#1a73e8';
+export const STREET_VIEW_BLUE = '#1A73E8';
 
 type Props = { frame: MapFrame; lines: [number, number][][] };
 

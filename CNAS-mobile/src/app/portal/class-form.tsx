@@ -1,15 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DayPicker, RoomPicker, TimePicker } from '@/components/class-form-parts';
-import { BackLink, Body, Button, Field, Notice, Screen, Title } from '@/components/ui';
+import { BottomSheet } from '@/components/bottom-sheet';
+import { DayPicker, RoomPicker, TimesPicker } from '@/components/class-form-parts';
+import { Body, Button, Field, Notice, Screen } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { scheduleStore } from '@/lib/portal-data';
-import { scheduleName } from '@/lib/schedule';
-import { useSession } from '@/lib/session';
+import { dayLabel } from '@/lib/schedule';
 import type { ClassItem, RoomChoices, Weekday } from '@/lib/types';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, fonts, type } from '@/theme';
 
 type Form = { subject: string; section: string; day: Weekday | null; starts_at: string | null; ends_at: string | null; room_choice: string; room_other: string };
 
@@ -31,13 +31,13 @@ const anHourLater = (time: string) => {
 
 /**
  * Add a class, or edit or delete one (?id=), with the web form's fields and rules (SaveClassScheduleRequest): POST
- * or PUT /api/schedule, DELETE /api/schedule/{id}. The room is picked from the map's rooms, like the web.
+ * or PUT /api/schedule, DELETE /api/schedule/{id}. The room is picked from the map's rooms, like the web. ?day= starts
+ * a new class on that day.
  */
 export default function ClassForm() {
-  const { user } = useSession();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, day } = useLocalSearchParams<{ id?: string; day?: Weekday }>();
   const existing = id ? scheduleStore.get().data?.classes.find((c) => String(c.id) === id) : undefined;
-  const [form, setForm] = useState<Form>(() => fromClass(existing));
+  const [form, setForm] = useState<Form>(() => ({ ...fromClass(existing), ...(!existing && day ? { day } : {}) }));
   const [choices, setChoices] = useState<RoomChoices | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -57,9 +57,7 @@ export default function ClassForm() {
 
   if (id && !existing) {
     return (
-      <Screen>
-        <BackLink />
-        <Title>Class not found</Title>
+      <Screen title="Class not found">
         <Body muted>It may have been deleted. Go back and pull down to refresh your schedule.</Body>
       </Screen>
     );
@@ -103,60 +101,57 @@ export default function ClassForm() {
   };
 
   return (
-    <Screen>
-      <BackLink label={scheduleName(user) ?? 'Back'} />
-      <Title>{existing ? `Edit ${existing.subject}` : 'Add a class'}</Title>
-      {!existing && <Body muted>One meeting at a time: a class that meets twice a week is added twice.</Body>}
-      {existing?.source === 'cor' && <Body muted>This class came from your COR. If you change it, importing your COR again keeps your change.</Body>}
-
+    <Screen
+      title={existing ? `Edit ${existing.subject}` : 'Add a class'}
+      foot={<Button title={existing ? 'Save changes' : 'Add class'} loadingTitle="Saving…" loading={busy && !confirmDelete} disabled={busy} grow onPress={save} />}>
+      {!existing && <Body muted>One meeting at a time. A class that meets twice a week is added twice.</Body>}
       {notice ? <Notice tone="error">{notice}</Notice> : null}
 
-      <Field label="Subject" value={form.subject} onChangeText={(text) => set('subject', text)} placeholder="IT 119" autoCapitalize="characters" maxLength={50} error={errors.subject} />
-      <Field label="Section (optional)" value={form.section} onChangeText={(text) => set('section', text)} placeholder="BSIT3B" autoCapitalize="characters" maxLength={60} error={errors.section} />
-      <DayPicker value={form.day} onChange={(day) => set('day', day)} error={errors.day} />
-      <View style={styles.times}>
-        <TimePicker
-          label="Starts"
-          value={form.starts_at}
-          onChange={(time) => {
-            set('starts_at', time);
-            if (!form.ends_at || form.ends_at <= time) set('ends_at', anHourLater(time));
-          }}
-          error={errors.starts_at}
-        />
-        <TimePicker label="Ends" value={form.ends_at} onChange={(time) => set('ends_at', time)} error={errors.ends_at} />
+      <View style={styles.pair}>
+        <View style={styles.flex}>
+          <Field label="Subject" value={form.subject} onChangeText={(text) => set('subject', text)} placeholder="IT 119" autoCapitalize="characters" maxLength={50} error={errors.subject} />
+        </View>
+        <View style={styles.flex}>
+          <Field label="Section" value={form.section} onChangeText={(text) => set('section', text)} placeholder="Optional" autoCapitalize="characters" maxLength={60} error={errors.section} />
+        </View>
       </View>
+      <DayPicker value={form.day} onChange={(value) => set('day', value)} error={errors.day} />
+      <TimesPicker
+        starts={form.starts_at}
+        ends={form.ends_at}
+        errors={{ starts: errors.starts_at, ends: errors.ends_at }}
+        onChange={(side, time) => {
+          if (side === 'ends') return set('ends_at', time);
+          set('starts_at', time);
+          if (!form.ends_at || form.ends_at <= time) set('ends_at', anHourLater(time));
+        }}
+      />
       <RoomPicker choices={choices} value={form.room_choice} onChange={(choice) => set('room_choice', choice)} error={errors.room_choice} />
       {form.room_choice === 'other' && (
-        <Field label="Where does it meet?" value={form.room_other} onChangeText={(text) => set('room_other', text)} placeholder="Gym" maxLength={100} error={errors.room_other} />
+        <Field label="Which place?" value={form.room_other} onChangeText={(text) => set('room_other', text)} placeholder="Gym" maxLength={100} error={errors.room_other} />
       )}
 
-      <Button title={existing ? 'Save changes' : 'Add class'} loadingTitle="Saving…" loading={busy && !confirmDelete} disabled={busy} onPress={save} />
-
-      {existing &&
-        (confirmDelete ? (
-          <View style={styles.confirm} accessibilityLiveRegion="polite">
-            <Text style={styles.confirmText}>Delete {existing.subject} on this day? This can’t be undone.</Text>
-            <View style={styles.confirmButtons}>
-              <View style={styles.flex}>
-                <Button title="Keep it" variant="quiet" disabled={busy} onPress={() => setConfirmDelete(false)} />
-              </View>
-              <View style={styles.flex}>
-                <Button title="Delete" variant="danger" loadingTitle="Deleting…" loading={busy} onPress={remove} />
-              </View>
-            </View>
-          </View>
-        ) : (
-          <Button title="Delete this class" variant="link" center onPress={() => setConfirmDelete(true)} />
-        ))}
+      {existing?.source === 'cor' && <Text style={type.small}>From your COR. If you import again, your change is kept.</Text>}
+      {existing && (
+        <Pressable onPress={() => setConfirmDelete(true)} accessibilityRole="button" style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
+          <Text style={styles.deleteText}>Delete this class</Text>
+        </Pressable>
+      )}
+      {existing && (
+        <BottomSheet open={confirmDelete} title={`Delete ${existing.subject} on ${dayLabel(existing.day)}?`} onClose={() => setConfirmDelete(false)}>
+          <Body muted>It leaves your schedule. You can add it again any time.</Body>
+          <Button title="Delete" variant="danger" loadingTitle="Deleting…" loading={busy} onPress={remove} />
+          <Button title="Keep it" variant="quiet" disabled={busy} onPress={() => setConfirmDelete(false)} />
+        </BottomSheet>
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  times: { gap: space.md },
-  confirm: { gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.errorTint },
-  confirmText: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22, color: colors.error },
-  confirmButtons: { flexDirection: 'row', gap: space.sm },
+  pressed: { opacity: 0.7 },
+  pair: { flexDirection: 'row', gap: 12 },
+  delete: { alignSelf: 'center', minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
+  deleteText: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.alarm, textDecorationLine: 'underline' },
 });

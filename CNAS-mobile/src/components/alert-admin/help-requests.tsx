@@ -3,72 +3,63 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { handleHelpRequest, type HelpRequest, type ManagedAlert } from '@/lib/admin';
 import { ApiError, errorMessage } from '@/lib/api';
+import { lettersOf } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { useToast } from '@/lib/toasts';
-import { colors, fonts, radius, space, type } from '@/theme';
+import type { User } from '@/lib/types';
+import { colors, fonts, space, type } from '@/theme';
+import { Face, Paper, Tag, type FaceRole } from '../pieces';
 import { Button } from '../ui';
-import { HELP_COLORS, HelpMap, isStale } from './help-map';
+import { HelpMap, isStale } from './help-map';
 
 const ago = (iso: string, now = Date.now()) => {
   const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return `${seconds} s`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
   return `${Math.floor(seconds / 3600)} h`;
 };
 
+const ROLES: Record<string, User['role']> = { student: 'student', faculty: 'faculty', staff: 'staff', administrator: 'admin' };
+/** The colour of a face from the role's name, as the server writes it ("Student"). Anyone else is a guest. */
+export const faceRole = (role: string): FaceRole => ROLES[role.toLowerCase()] ?? 'guest';
+
 /**
- * The help queue on the "Who is safe" screen, like the web's (admin/alert-help-panel): the map, then a card per open
- * request, the longest waiting first: name, note, how fresh their location is, "I'm responding" (they see "<you> is on
- * the way") and "Mark helped". The helped ones follow, folded into one line each.
+ * The help queue, like the web's (admin/alert-help-panel): the map with everyone who asked, then each open request, the
+ * longest waiting first: what they wrote, how fresh their location is, "On my way" (they read "<you> is on the way") and
+ * "Helped". The helped ones follow in one line each.
  */
 export function HelpRequestsSection({ alert, requests, onChanged }: { alert: ManagedAlert | null | undefined; requests: HelpRequest[]; onChanged: () => void }) {
-  const open = requests.filter((r) => r.status !== 'helped');
-  const helped = requests.filter((r) => r.status === 'helped');
+  const open = requests.filter((request) => request.status !== 'helped');
+  const helped = requests.filter((request) => request.status === 'helped');
   if (requests.length === 0) return null;
 
   return (
-    <View style={styles.section}>
-      <Text style={styles.heading} accessibilityRole="header">
-        Help requests{open.length > 0 ? `: ${open.length} waiting` : ''}
-      </Text>
-      <HelpMap
-        incident={alert?.latitude != null && alert.longitude != null ? [alert.longitude, alert.latitude] : null}
-        radius={alert?.danger_radius_m ?? null}
-        buildingCodes={alert?.building_codes ?? []}
-        requests={requests}
-      />
-      <View style={styles.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Legend color={HELP_COLORS.new} label="Waiting" />
-        <Legend color={HELP_COLORS.responding} label="On the way" />
+    <Paper>
+      <View style={styles.head} accessibilityLiveRegion="assertive">
+        <Text style={[type.heading, styles.flex]} accessibilityRole="header">
+          {open.length > 0 ? 'Needs help now' : 'Everyone who asked was helped'}
+        </Text>
+        {open.length > 0 && <Tag title={String(open.length)} tone="red" />}
       </View>
-      {open.length === 0 && <Text style={styles.allHelped}>Everyone who asked has been helped.</Text>}
-      {open.map((request) => (
-        <HelpCard key={request.id} alertId={alert?.id ?? null} request={request} onChanged={onChanged} />
+      {open.length > 0 && (
+        <HelpMap
+          incident={alert?.latitude != null && alert.longitude != null ? [alert.longitude, alert.latitude] : null}
+          radius={alert?.danger_radius_m ?? null}
+          buildingCodes={alert?.building_codes ?? []}
+          requests={requests}
+        />
+      )}
+      {open.map((request, index) => (
+        <HelpCard key={request.id} first={index === 0} alertId={alert?.id ?? null} request={request} onChanged={onChanged} />
       ))}
       {helped.length > 0 && (
-        <View style={styles.helpedList}>
-          <Text style={styles.helpedTitle}>Helped ({helped.length})</Text>
-          {helped.map((request) => (
-            <Text key={request.id} style={type.small}>
-              {request.name}, by {request.helped_by_name ?? 'a deleted account'}
-            </Text>
-          ))}
-        </View>
+        <Text style={styles.helped}>Helped: {helped.map((request) => `${request.name} (by ${request.helped_by_name ?? 'a deleted account'})`).join(', ')}</Text>
       )}
-    </View>
+    </Paper>
   );
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
-  return (
-    <View style={styles.legendItem}>
-      <View style={[styles.legendDot, { backgroundColor: color }]} />
-      <Text style={type.small}>{label}</Text>
-    </View>
-  );
-}
-
-function HelpCard({ alertId, request, onChanged }: { alertId: number | null; request: HelpRequest; onChanged: () => void }) {
+function HelpCard({ alertId, request, first, onChanged }: { alertId: number | null; request: HelpRequest; first: boolean; onChanged: () => void }) {
   const { user } = useSession();
   const toast = useToast();
   const [busy, setBusy] = useState<'respond' | 'helped' | null>(null);
@@ -82,7 +73,7 @@ function HelpCard({ alertId, request, onChanged }: { alertId: number | null; req
     setError(null);
     try {
       await handleHelpRequest(alertId, request.id, action);
-      toast(action === 'respond' ? `You are responding to ${request.name}.` : `${request.name} is marked as helped.`);
+      toast(action === 'respond' ? `${request.name} can read that you are on the way.` : `${request.name} is marked as helped.`);
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : errorMessage(failure));
     } finally {
@@ -91,64 +82,43 @@ function HelpCard({ alertId, request, onChanged }: { alertId: number | null; req
     }
   };
 
-  const location =
-    request.latitude === null
-      ? 'No location shared. Check the note.'
-      : isStale(request)
-        ? `Last seen ${ago(request.located_at!)} ago${request.accuracy_m ? `, within ${request.accuracy_m} m` : ''}`
-        : `Live, updated ${ago(request.located_at!)} ago${request.accuracy_m ? `, within ${request.accuracy_m} m` : ''}`;
+  const near = request.accuracy_m ? `, within ${request.accuracy_m} m` : '';
+  const stale = isStale(request);
+  const location = request.latitude === null ? 'No location shared.' : `Location ${ago(request.located_at!)} ago${near}`;
+  const state = responding ? `${mine ? 'You are' : `${request.responder_name ?? 'An administrator'} is`} on the way` : `Waiting for ${ago(request.asked_at)}`;
 
   return (
-    <View style={[styles.card, { borderLeftColor: HELP_COLORS[request.status] }]}>
-      <View style={styles.cardTop}>
+    <View style={[styles.card, !first && styles.line]}>
+      <View style={styles.person}>
+        <Face letters={lettersOf(request.name)} role={faceRole(request.role)} />
         <View style={styles.flex}>
-          <Text numberOfLines={1} style={styles.name}>{request.name}</Text>
+          <Text style={type.row}>{request.name}</Text>
           <Text style={type.small}>{[request.role, request.college].filter(Boolean).join(', ')}</Text>
         </View>
-        <View style={[styles.status, responding ? styles.statusResponding : styles.statusNew]}>
-          <Text style={[styles.statusText, responding ? styles.statusTextResponding : styles.statusTextNew]}>
-            {responding ? (mine ? 'You are on the way' : `${request.responder_name ?? 'An admin'} is on the way`) : `Waiting ${ago(request.asked_at)}`}
-          </Text>
-        </View>
       </View>
-      {request.note ? <Text style={styles.note}>“{request.note}”</Text> : null}
-      <Text style={[type.small, isStale(request) && request.latitude !== null && styles.stale]}>{location}</Text>
+      {request.note ? <Text style={type.body}>{request.note}</Text> : null}
+      <Text style={[styles.state, { color: responding ? colors.safe : colors.alarm }]}>{state}</Text>
+      <Text style={[type.small, stale && request.latitude !== null && styles.stale]}>{location}</Text>
       {error && <Text style={styles.error}>{error}</Text>}
       <View style={styles.actions}>
-        {(!responding || !mine) && (
-          <View style={styles.flex}>
-            <Button title={responding ? 'Take over' : 'I’m responding'} variant={responding ? 'quiet' : 'danger'} loading={busy === 'respond'} disabled={busy !== null} onPress={() => act('respond')} />
-          </View>
+        {!mine && (
+          <Button title={responding ? 'Take over' : 'On my way'} slim grow variant={responding ? 'quiet' : 'primary'} loading={busy === 'respond'} disabled={busy !== null} onPress={() => act('respond')} />
         )}
-        <View style={styles.flex}>
-          <Button title="Mark helped" variant={responding ? 'primary' : 'quiet'} loading={busy === 'helped'} disabled={busy !== null} onPress={() => act('helped')} />
-        </View>
+        <Button title="Helped" icon="check" slim grow variant={mine ? 'primary' : 'quiet'} loading={busy === 'helped'} disabled={busy !== null} onPress={() => act('helped')} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space.sm },
-  heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.primary },
-  legend: { flexDirection: 'row', gap: space.md },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 10, height: 10, borderRadius: 5 },
-  allHelped: { fontFamily: fonts.semibold, fontSize: 15, color: colors.safe, backgroundColor: colors.safeTint, borderRadius: radius.md, padding: space.md },
-  card: { gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderLeftWidth: 5, borderColor: colors.border, backgroundColor: colors.surface },
-  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, flexWrap: 'wrap' },
-  flex: { flex: 1 },
-  name: { fontFamily: fonts.semibold, fontSize: 17, color: colors.text },
-  status: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  statusNew: { backgroundColor: colors.alarm },
-  statusResponding: { backgroundColor: '#FEF3C7' },
-  statusText: { fontFamily: fonts.semibold, fontSize: 13 },
-  statusTextNew: { color: colors.white },
-  statusTextResponding: { color: '#78350F' },
-  note: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.text, backgroundColor: colors.bg, borderRadius: radius.sm, padding: space.sm, overflow: 'hidden' },
-  stale: { color: '#92400E', fontFamily: fonts.semibold },
-  error: { fontFamily: fonts.medium, fontSize: 14, color: colors.alarm },
-  actions: { flexDirection: 'row', gap: space.sm },
-  helpedList: { gap: 4, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  helpedTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.safe },
+  flex: { flex: 1, minWidth: 0 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: space.md, paddingVertical: 12 },
+  card: { gap: 8, padding: space.md },
+  line: { borderTopWidth: 1, borderTopColor: colors.border },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  state: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22 },
+  stale: { fontFamily: fonts.semibold, color: colors.onAdvisoryTint },
+  error: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.error },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  helped: { ...type.small, padding: space.md, borderTopWidth: 1, borderTopColor: colors.border },
 });

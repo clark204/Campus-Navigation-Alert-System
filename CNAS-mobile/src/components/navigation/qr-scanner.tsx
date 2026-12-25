@@ -1,12 +1,12 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Navigation, Place } from '@/lib/navigation/engine';
 import { readQr } from '@/lib/navigation/places';
-import { colors, fonts, radius, space } from '@/theme';
-import { Icon } from '../icon';
+import { colors, fonts, space } from '@/theme';
+import { Button, IconButton } from '../ui';
 
 const NOT_CNAS_MS = 2500;
 
@@ -59,21 +59,14 @@ export function QrScanner({ navigation, visible, hint, onClose, onScan }: Props)
           <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={scanned} />
         )}
         <View style={[styles.top, { paddingTop: insets.top + space.md }]}>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close the scanner" hitSlop={8} style={styles.close}>
-            <Icon name="close" size={26} color={colors.white} strokeWidth={2.4} />
-          </Pressable>
+          <IconButton icon="close" label="Close the scanner" size={26} color={colors.white} dark onPress={onClose} />
           <Text style={styles.title}>Scan a TCC NAV QR code</Text>
         </View>
 
         {blocked ? (
           <View style={styles.blocked}>
             <Text style={styles.blockedText}>TCC NAV needs the camera to read the QR codes posted around campus.</Text>
-            <Pressable
-              onPress={() => (permission.canAskAgain ? requestPermission() : Linking.openSettings())}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.allow, pressed && styles.pressed]}>
-              <Text style={styles.allowText}>{permission.canAskAgain ? 'Allow camera' : 'Open settings'}</Text>
-            </Pressable>
+            <Button title={permission.canAskAgain ? 'Allow camera' : 'Open settings'} variant="gold" onPress={() => (permission.canAskAgain ? requestPermission() : Linking.openSettings())} />
           </View>
         ) : (
           <View style={styles.frame} pointerEvents="none">
@@ -98,11 +91,10 @@ const CORNER = 34;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000', justifyContent: 'space-between' },
-  top: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingBottom: space.md, backgroundColor: 'rgba(0,0,0,0.45)' },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: fonts.bold, fontSize: 19, color: colors.white },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.sm, paddingBottom: space.sm, backgroundColor: 'rgba(0,0,0,0.45)' },
+  title: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, color: colors.white },
   frame: { alignSelf: 'center', width: 250, height: 250 },
-  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: colors.secondary },
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: colors.amber },
   tl: { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 14 },
   tr: { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 14 },
   bl: { bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5, borderBottomLeftRadius: 14 },
@@ -110,9 +102,6 @@ const styles = StyleSheet.create({
   bottom: { paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: 'rgba(0,0,0,0.45)' },
   hint: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 24, color: colors.white, textAlign: 'center' },
   warn: { color: colors.advisory },
-  blocked: { paddingHorizontal: space.xl, gap: space.md, alignItems: 'center' },
+  blocked: { paddingHorizontal: space.xl, gap: space.md },
   blockedText: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 25, color: colors.white, textAlign: 'center' },
-  allow: { minHeight: 52, paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: colors.secondary, justifyContent: 'center' },
-  allowText: { fontFamily: fonts.bold, fontSize: 17, color: colors.primary },
-  pressed: { opacity: 0.85 },
 });

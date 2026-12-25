@@ -1,7 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { colors, fonts, radius, space, type } from '@/theme';
+import { colors, fonts, radius, space } from '@/theme';
 
 /** Google's four-colour "G" (its sign-in branding rules: never recoloured). */
 export function GoogleLogo({ size = 20 }: { size?: number }) {
@@ -34,20 +34,9 @@ export function GoogleButton({ title, onPress, loading, disabled }: { title: str
   );
 }
 
-/** The "or" between the password form and Continue with Google. */
-export function OrDivider() {
-  return (
-    <View style={styles.divider} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={styles.line} />
-      <Text style={type.small}>or</Text>
-      <View style={styles.line} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   button: {
-    minHeight: 56,
+    minHeight: 54,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: '#747775',
@@ -61,6 +50,4 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: '#ECECEC' },
   disabled: { opacity: 0.6 },
   text: { fontFamily: fonts.semibold, fontSize: 17, color: '#1F1F1F' },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  line: { flex: 1, height: 1, backgroundColor: colors.border },
 });

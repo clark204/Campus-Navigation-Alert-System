@@ -1,27 +1,26 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withRepeat,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path, Polygon, Polyline } from 'react-native-svg';
 
 import { svgPoints, type CampusMap } from '@/lib/campus-map';
 import { drawInFraction, GLIDE_MS, partialLines, type LngLat } from '@/lib/navigation/engine';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
+import { Icon } from '../icon';
+import { Pin } from '../pieces';
 import { Anchored, useMapTransform, type MapFrame } from '../zoomable-map';
 
 // The web's route colors (CNAS-web navigation/main.js): maroon, green on a route to safety.
 export const ROUTE_COLOR = '#581825';
 export const SAFE_COLOR = '#0F6B3A';
 const DOT_BLUE = '#1a73e8';
-// The building in front of the person, softly lit (the web's AHEAD_COLOR).
-const AHEAD_COLOR = '#F4C542';
 // Draw-in steps (motion.js DRAW_STEP_MS): each one redraws the route.
 const DRAW_STEP_MS = 100;
 
@@ -68,20 +67,20 @@ export function RouteLayer({ map, frame, parts, upper = [], drawKey, color = ROU
         <Polyline key={path.id} points={svgPoints(projection, path.line)} fill="none" stroke="#FFF7E0" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
       ))}
       {upper.map((line, i) => (
-        <Polyline key={`u${i}`} points={svgPoints(projection, line)} fill="none" stroke={color} strokeWidth={1.4} strokeDasharray="2 1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <Polyline key={`u${i}`} points={svgPoints(projection, line)} fill="none" stroke={color} strokeWidth={2.2} strokeDasharray="0.1 4" strokeLinecap="round" strokeLinejoin="round" />
       ))}
       {shown.map((line, i) => (
-        <Polyline key={`c${i}`} points={svgPoints(projection, line)} fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+        <Polyline key={`c${i}`} points={svgPoints(projection, line)} fill="none" stroke="#FFFFFF" strokeWidth={5.4} strokeLinecap="round" strokeLinejoin="round" />
       ))}
       {shown.map((line, i) => (
-        <Polyline key={`r${i}`} points={svgPoints(projection, line)} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+        <Polyline key={`r${i}`} points={svgPoints(projection, line)} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
       ))}
     </Svg>
   );
 }
 
-const DOT = 20;
-const CONE = 64;
+const DOT = 22;
+const CONE = 84;
 
 /**
  * You are here: a blue dot that glides between fixes (motion.js GLIDE_MS, ease-out), with a soft pulse, and a cone
@@ -127,7 +126,7 @@ export function UserDot({ frame, coord, heading }: { frame: MapFrame; coord: Lng
         {heading !== null && (
           <Animated.View style={[styles.coneBox, coneStyle]}>
             <Svg width={CONE} height={CONE} viewBox="0 0 64 64">
-              <Path d="M32 32 L14 2 Q32 -4 50 2 Z" fill={DOT_BLUE} fillOpacity={0.3} />
+              <Path d="M32 32 L13 4 Q32 -4 51 4 Z" fill={DOT_BLUE} fillOpacity={0.38} />
             </Svg>
           </Animated.View>
         )}
@@ -135,17 +134,6 @@ export function UserDot({ frame, coord, heading }: { frame: MapFrame; coord: Lng
         <View style={styles.dot} />
       </View>
     </Anchored>
-  );
-}
-
-/** The building in front of the person, lit gold under the route (projected meters, zooms and turns with the map). */
-export function AheadHighlight({ frame, ring }: { frame: MapFrame; ring: LngLat[] }) {
-  const { projection, viewBox, width, height } = frame;
-  const points = svgPoints(projection, ring);
-  return (
-    <Svg style={StyleSheet.absoluteFill} width={width} height={height} viewBox={viewBox.join(' ')} pointerEvents="none">
-      <Polygon points={points} fill={AHEAD_COLOR} fillOpacity={0.3} stroke={AHEAD_COLOR} strokeWidth={0.9} strokeLinejoin="round" />
-    </Svg>
   );
 }
 
@@ -180,37 +168,81 @@ export function EdgeArrow({ frame, coord, box, label }: { frame: MapFrame; coord
   return (
     <Animated.View pointerEvents="none" accessible accessibilityLabel={label} style={[styles.edgeArrow, style]}>
       <Svg width={20} height={20} viewBox="0 0 24 24">
-        <Path d="M12 3 19 19l-7-3.5L5 19z" fill={colors.secondary} />
+        <Path d="M12 3 19 19l-7-3.5L5 19z" fill={colors.amber} />
       </Svg>
     </Animated.View>
   );
 }
 
-const PIN_W = 36;
+/** The building in front of the person while walking: a dashed gold outline. */
+export function AheadOutline({ frame, ring }: { frame: MapFrame; ring: LngLat[] }) {
+  return (
+    <Svg style={StyleSheet.absoluteFill} width={frame.width} height={frame.height} viewBox={frame.viewBox.join(' ')} pointerEvents="none">
+      <Polygon points={svgPoints(frame.projection, ring)} fill="none" stroke={colors.amber} strokeWidth={1.4} strokeDasharray="3 1.6" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+const PIN_W = 34;
 const PIN_H = 44;
 
-/** The destination pin (on the stairs first for an upstairs room), dropping in each time it moves. */
-export function DestinationPin({ frame, coord, dropKey, color = colors.secondary }: { frame: MapFrame; coord: LngLat; dropKey: number; color?: string }) {
+/** The destination pin (on the stairs first for an upstairs room), dropping in each time it moves. `there`: you have arrived (with its name over it). */
+export function DestinationPin({ frame, coord, dropKey, there }: { frame: MapFrame; coord: LngLat; dropKey: number; there?: string }) {
   const reduceMotion = useReducedMotion();
   const drop = useSharedValue(1);
   useEffect(() => {
     if (reduceMotion) return;
     drop.set(0);
-    drop.set(withSequence(withTiming(1, { duration: 420, easing: Easing.out(Easing.back(2)) })));
+    drop.set(withTiming(1, { duration: 250, easing: Easing.out(Easing.cubic) }));
   }, [dropKey, reduceMotion, drop]);
   const style = useAnimatedStyle(() => ({
     opacity: Math.min(1, drop.get() * 2),
-    transform: [{ translateY: -PIN_H / 2 - (1 - drop.get()) * 28 }],
+    transform: [{ translateY: -PIN_H / 2 - (1 - drop.get()) * 22 }],
   }));
   return (
     <Anchored at={frame.toScreen(coord)}>
       <Animated.View style={[styles.pin, style]}>
-        <Svg width={PIN_W} height={PIN_H} viewBox="0 0 24 29">
-          <Path d="M12 28s-9-8.2-9-15.5a9 9 0 0 1 18 0C21 19.8 12 28 12 28z" fill={color} stroke={ROUTE_COLOR} strokeWidth={1.6} />
-          <Path d="M12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill={ROUTE_COLOR} />
-        </Svg>
+        {there ? (
+          <View style={styles.flagBox}>
+            <Text style={styles.flag} numberOfLines={1}>
+              {there}
+            </Text>
+          </View>
+        ) : null}
+        <Pin there={!!there} size={PIN_H} />
       </Animated.View>
     </Anchored>
+  );
+}
+
+/** Upstairs rooms: the sign on the stairs, since the way goes there first and then back to the room. */
+export function StairsSign({ frame, coord }: { frame: MapFrame; coord: LngLat }) {
+  return (
+    <Anchored at={frame.toScreen(coord)}>
+      <View style={styles.stairs}>
+        <Icon name="stairs" size={19} color={ROUTE_COLOR} strokeWidth={2.4} />
+      </View>
+    </Anchored>
+  );
+}
+
+/** Where an emergency is. */
+export function DangerSpot({ frame, coord }: { frame: MapFrame; coord: LngLat }) {
+  return (
+    <Anchored at={frame.toScreen(coord)}>
+      <Spot red>!</Spot>
+    </Anchored>
+  );
+}
+
+/** A small round sign with a number or a letter: maroon, gold, or red. */
+export function Spot({ children, gold, red }: { children: string; gold?: boolean; red?: boolean }) {
+  return (
+    <View style={[styles.spot, gold && styles.spotGold, red && styles.spotRed]}>
+      <Text style={[styles.spotText, gold && { color: colors.onAmber }]} allowFontScaling={false}>
+        {children}
+      </Text>
+    </View>
   );
 }
 
@@ -251,7 +283,7 @@ const styles = StyleSheet.create({
     height: DOT,
     borderRadius: DOT / 2,
     backgroundColor: DOT_BLUE,
-    borderWidth: 3,
+    borderWidth: 3.5,
     borderColor: colors.white,
     shadowColor: '#000',
     shadowOpacity: 0.3,
@@ -260,5 +292,12 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   pin: { width: PIN_W, height: PIN_H },
+  flagBox: { position: 'absolute', bottom: PIN_H + 6, left: PIN_W / 2 - 110, width: 220, alignItems: 'center' },
+  flag: { maxWidth: 220, overflow: 'hidden', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.primaryHover, fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21, color: colors.white },
+  stairs: { width: 30, height: 30, borderRadius: 15, borderWidth: 2.5, borderColor: ROUTE_COLOR, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  spot: { width: 34, height: 34, borderRadius: 17, borderWidth: 2.5, borderColor: colors.white, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  spotGold: { backgroundColor: colors.amber },
+  spotRed: { backgroundColor: colors.alarm },
+  spotText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 19, color: colors.white },
   start: { width: 18, height: 18, borderRadius: 9, borderWidth: 4, borderColor: ROUTE_COLOR, backgroundColor: colors.white },
 });

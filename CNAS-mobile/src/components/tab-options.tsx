@@ -1,36 +1,23 @@
-import type { BottomTabNavigationOptions } from 'expo-router/js-tabs';
+import type { BottomTabBarProps, BottomTabNavigationOptions } from 'expo-router/js-tabs';
 import { createContext, useContext, type ReactElement } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fonts } from '@/theme';
+import { colors } from '@/theme';
 import { Icon, type IconName } from './icon';
+import { TabBar } from './tab-bar';
 
-/**
- * The bottom tab bar shared by the admin and portal layouts: white, maroon for the open tab, large labels. Sized by
- * hand because Instrument Sans is taller than the system font, which the default bar height clips.
- */
-/** The bar's height above the bottom safe area (the toasts float just above it). */
-export const TAB_BAR_HEIGHT = 64;
+export { TAB_BAR_HEIGHT } from './tab-bar';
 
-export function useTabBarOptions(): BottomTabNavigationOptions {
-  const insets = useSafeAreaInsets();
-  return {
-    headerShown: false,
-    tabBarActiveTintColor: colors.primary,
-    tabBarInactiveTintColor: colors.muted,
-    tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: TAB_BAR_HEIGHT + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6 },
-    tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
-    sceneStyle: { backgroundColor: colors.bg },
-  };
-}
+/** Shared by the three tab layouts (guests, the portal, the admin). The bar itself is tab-bar.tsx. */
+export const TAB_OPTIONS: BottomTabNavigationOptions = { headerShown: false, sceneStyle: { backgroundColor: colors.bg } };
 
-/** One tab: its title and icon (thicker when open). */
+export const tabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
+
+/** One tab: its title and icon. */
 export function tab(title: string, icon: IconName): BottomTabNavigationOptions {
   return {
     title,
-    tabBarIcon: ({ color, focused }) => (
-      <Icon name={icon} size={24} color={typeof color === 'string' ? color : colors.primary} strokeWidth={focused ? 2.4 : 1.9} />
-    ),
+    tabBarIcon: ({ color, size }) => <Icon name={icon} size={size} color={typeof color === 'string' ? color : colors.primary} strokeWidth={2} />,
   };
 }
 
@@ -41,6 +28,8 @@ const InTabsContext = createContext(false);
 export function tabScreenLayout({ children }: { children: ReactElement }) {
   return <InTabsContext.Provider value>{children}</InTabsContext.Provider>;
 }
+
+export const useInTabs = () => useContext(InTabsContext);
 
 /**
  * The space a screen leaves at its bottom so nothing sits behind the phone's navigation bar (3-button bar or gesture

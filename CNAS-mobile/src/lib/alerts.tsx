@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { startAlarm, stopAlarm } from './alarm';
 import { bannerAlert, msUntilExpiry, remember, seenKey, shouldTakeOver, showsPill, shouldToast } from './alert-rules';
 import { api } from './api';
-import { firstHelpFix, useHelpTracker } from './help-tracker';
+import { allowLocation, firstHelpFix, useHelpTracker } from './help-tracker';
 import { MARKED_SAFE_KEY, useSession } from './session';
 import { readJson, writeJson } from './storage';
 import type { Alert, HelpState } from './types';
@@ -21,11 +21,13 @@ export const SAFE_THANKS = 'Thanks. The administrators can see that you are safe
 type Alerts = {
   /** The current alert for the Alerts screen: the active one, or a recent "All clear"/"False alarm". */
   banner: Alert | null;
+  /** The last check got an answer. False: offline, so "no alert" is not known. Null: still asking the first time. */
+  reached: boolean | null;
   /** The full-screen emergency takeover, or null. */
   takeover: Alert | null;
   /** The active emergency after its takeover was dismissed: the red pill at the top. */
   pill: Alert | null;
-  /** A warning, advisory or end of an alert this phone hasn't shown as a toast yet (components/alert-toasts.tsx). */
+  /** A warning, advisory or end of an alert this phone hasn't shown as a toast or popup yet (components/alert-toasts.tsx). */
   toastAlert: Alert | null;
   /** The toast for toastAlert is up: remember it, so each version shows once. */
   markToasted: (alert: Alert) => void;
@@ -46,6 +48,9 @@ type Alerts = {
    * show; throws ApiError.
    */
   askForHelp: (alert: Alert, note: string, share: boolean) => Promise<string>;
+  /** The person lets the administrators see where they are (or stops it), while the request is open. */
+  sharing: boolean;
+  shareLocation: (share: boolean) => Promise<void>;
   /** Where this user's help request is ("Rita Reyes is on the way."), or null. */
   helpOf: (alert: Alert) => HelpState | null;
   /** The person refused location: the line under the button says so. */
@@ -67,6 +72,7 @@ const AlertsContext = createContext<Alerts | null>(null);
 export function AlertsProvider({ children }: { children: ReactNode }) {
   const [alert, setAlert] = useState<Alert | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [reached, setReached] = useState<boolean | null>(null);
   const [seen, setSeen] = useState<string[]>([]);
   const [dismissed, setDismissed] = useState<number[]>([]);
   // Alert ids this user marked safe on this phone, with whose answers they are.
@@ -101,7 +107,9 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       setAlert(data);
       setNow(Date.now());
       setPolledAt(Date.now());
+      setReached(true);
     } catch {
+      setReached(false);
       // Offline or a server error: keep showing what we had, try again on the next tick.
     }
   }, []);
@@ -240,6 +248,13 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
     [check, userId],
   );
 
+  const shareLocation = useCallback(async (share: boolean) => {
+    const denied = share && !(await allowLocation());
+    setLocationDenied(denied);
+    setHelpShare(share && !denied);
+    writeJson(HELP_SHARE_KEY, share && !denied);
+  }, []);
+
   // The latest answer wins: on this phone first, else what the server says (website or another phone).
   const answerOf = useCallback(
     (target: Alert): 'safe' | 'need_help' | null => {
@@ -283,6 +298,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Alerts>(
     () => ({
       banner,
+      reached,
       takeover,
       pill,
       toastAlert,
@@ -296,11 +312,13 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       answerOf,
       askForHelp,
       helpOf,
+      sharing: helpShare,
+      shareLocation,
       locationDenied,
       check,
       showAlert,
     }),
-    [banner, takeover, pill, toastAlert, markToasted, reopenTakeover, sounding, silence, dismissTakeover, isMarkedSafe, markSafe, answerOf, askForHelp, helpOf, locationDenied, check, showAlert],
+    [banner, reached, takeover, pill, toastAlert, markToasted, reopenTakeover, sounding, silence, dismissTakeover, isMarkedSafe, markSafe, answerOf, askForHelp, helpOf, helpShare, shareLocation, locationDenied, check, showAlert],
   );
 
   return <AlertsContext.Provider value={value}>{children}</AlertsContext.Provider>;

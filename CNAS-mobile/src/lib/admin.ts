@@ -218,7 +218,8 @@ export async function clearAdminData() {
   alertsStore.reset();
   concernsStore.reset();
   dashboardStore.reset();
-  await removeKeys([alertsStore.key, concernsStore.key, dashboardStore.key]);
+  settingsStore.reset();
+  await removeKeys([alertsStore.key, concernsStore.key, dashboardStore.key, settingsStore.key]);
 }
 
 // ---------- Dashboard (GET /api/admin/dashboard, CNAS-web App\Services\AdminAnalytics: the website's numbers)
@@ -235,7 +236,7 @@ export type DashboardStats = {
   };
   reach: { phones: number; browsers: number };
   colleges: { name: string; students: number }[];
-  places: { started: { name: string; count: number }[]; saved: { name: string; count: number }[] };
+  places: { started: { code: string; name: string; count: number }[]; saved: { code: string; name: string; count: number }[] };
   term_warning: { kind: 'closed' | 'outdated'; message: string } | null;
   /** System status → Background jobs while it is red (failed or stuck jobs: counts only), else null. */
   jobs_warning?: string | null;
@@ -243,3 +244,26 @@ export type DashboardStats = {
 
 /** The dashboard's numbers, kept on the phone too (the last copy shows offline). */
 export const dashboardStore = createStore<DashboardStats>('cnas.admin.dashboard', () => api<DashboardStats>('/admin/dashboard'));
+
+// ---------- Settings (CNAS-web Api\Admin\SettingsController, docs/settings.md)
+
+export type TermWarning = DashboardStats['term_warning'];
+export type Term = { id: number; label: string; academic_year: string; semester: string; is_current: boolean; set_current_at: string | null };
+export type Terms = { current: Term | null; terms: Term[]; semesters: { value: string; label: string }[]; warning: TermWarning };
+export type EmergencyNumber = { id: number; name: string; phone: string | null; tel: string | null; note: string | null; is_visible: boolean };
+export type ContactDetails = { email: string; phone: string; facebook: string; address: string };
+export type StatusCheck = { key: string; name: string; ok: boolean; summary: string; fix: string | null };
+export type SystemStatus = { data: StatusCheck[]; checked_at: string };
+
+/** How everything is set now, for the rows of the Settings tab. Each page asks again for its own part. */
+export type SettingsNow = { numbers: EmergencyNumber[]; contact: ContactDetails; terms: Terms; status: SystemStatus };
+
+export const settingsStore = createStore<SettingsNow>('cnas.admin.settings', async () => {
+  const [numbers, contact, terms, status] = await Promise.all([
+    api<{ data: EmergencyNumber[] }>('/admin/emergency-contacts'),
+    api<{ data: ContactDetails }>('/admin/contact-details'),
+    api<Terms>('/admin/academic-terms'),
+    api<SystemStatus>('/admin/system-status'),
+  ]);
+  return { numbers: numbers.data, contact: contact.data, terms, status };
+});

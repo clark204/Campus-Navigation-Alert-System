@@ -1,15 +1,15 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 
-import { Icon } from '@/components/icon';
-import { BackLink, Body, Button, Screen, Title } from '@/components/ui';
+import { CorDrop } from '@/components/cor-drop';
+import { Body, Button, Screen } from '@/components/ui';
 import { api, ApiError, errorMessage, filePart } from '@/lib/api';
 import { scheduleStore } from '@/lib/portal-data';
 import type { ClassItem } from '@/lib/types';
 import { useToast } from '@/lib/toasts';
-import { colors, fonts, radius, space, type } from '@/theme';
+import { type } from '@/theme';
 
 // Same texts and limit as the web (portal/schedule-import-page, RegistrationService::COR_RULES).
 const FILE_MESSAGE = 'Please upload your COR as a PDF file (up to 5 MB).';
@@ -58,43 +58,10 @@ export default function ScheduleImport() {
   };
 
   return (
-    <Screen>
-      <BackLink label="My schedule" />
-      <Title>Import from COR</Title>
-      <Body muted>
-        Upload your own COR{term ? ` for ${term}` : ''}. Use the PDF you downloaded; your classes are read from it.
-      </Body>
-
-      <View style={styles.notes}>
-        <Text style={styles.note}>This replaces the classes that came from an earlier COR.</Text>
-        <Text style={[styles.note, styles.strong]}>Classes you changed by hand are kept.</Text>
-        <Text style={styles.note}>The file is deleted as soon as it has been read. Only your classes are saved.</Text>
-      </View>
-
-      <View style={{ gap: 6 }}>
-        <Text style={type.label}>Your COR (PDF, up to 5 MB)</Text>
-        <Button title={file ? 'Choose a different file' : 'Choose your COR (PDF)'} variant="quiet" onPress={pick} />
-        {file && (
-          <View style={styles.file}>
-            <Icon name="file" size={22} color={colors.primary} />
-            <Text style={[type.body, styles.fileName]} numberOfLines={1}>
-              {file.name}
-            </Text>
-          </View>
-        )}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </View>
-
-      <Button title="Import my classes" loadingTitle="Reading your COR…" loading={busy} disabled={!file} onPress={upload} />
+    <Screen title="Import from COR" foot={<Button title="Import my classes" loadingTitle="Reading your COR…" loading={busy} disabled={!file} grow onPress={upload} />}>
+      <Body muted>Your COR{term ? ` for ${term}` : ''} fills your whole week at once.</Body>
+      <CorDrop file={file} busy={busy} error={error ?? undefined} onPick={pick} />
+      <Text style={type.small}>Classes you added or changed yourself stay as they are. The classes from an earlier COR are replaced. The file is deleted after it is read.</Text>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  notes: { gap: 6, padding: space.md, borderRadius: radius.md, backgroundColor: '#F3ECEA' },
-  note: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.muted },
-  strong: { fontFamily: fonts.semibold, color: colors.text },
-  file: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  fileName: { flex: 1 },
-  error: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.error },
-});

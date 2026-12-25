@@ -2,124 +2,96 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { AlertFormData } from '@/lib/admin';
 import type { Alert, AlertSeverity } from '@/lib/types';
-import { colors, fonts, radius, space, type } from '@/theme';
+import { colors, fonts } from '@/theme';
+import { DangerMap, HazardTape } from '../alert-parts';
 import { Icon } from '../icon';
+import { Kind } from '../pieces';
 import { Field } from '../ui';
 
 export type Wording = { title: string; message: string; what_to_do: string; instructions: string };
 
-const multiline = { minHeight: 88, textAlignVertical: 'top', paddingTop: 14, paddingBottom: 14, lineHeight: 24 } as const;
+type FieldsProps = { value: Wording; onChange: (patch: Partial<Wording>) => void; severity: AlertSeverity; limits: AlertFormData['limits']; errors?: Record<string, string | undefined> };
+
+/** How many letters are left, once it gets close. */
+const left = (text: string, limit: number) => (limit - text.length <= 15 ? `${limit - text.length} letters left` : undefined);
 
 /**
- * The alert wording, like the web's admin/alert-wording-fields: the title (live counter, 60 at most), "What to do now"
- * (one sentence, 100 at most, required for an emergency: the bold line on the takeover, toasts and push), then what
- * people find under "More details". The server checks the same limits (UpdateAlertRequest::wordingRules).
+ * The words of an alert, like the web's admin/alert-wording-fields: the title, what people should do (one sentence, the
+ * bold line on the takeover, the popup and the push; an emergency needs it), then what is under "More details". The
+ * server checks the same limits (UpdateAlertRequest::wordingRules).
  */
-export function WordingFields({
-  value,
-  onChange,
-  severity,
-  limits,
-  errors = {},
-}: {
-  value: Wording;
-  onChange: (patch: Partial<Wording>) => void;
-  severity: AlertSeverity;
-  limits: AlertFormData['limits'];
-  errors?: Record<string, string | undefined>;
-}) {
-  const emergency = severity === 'emergency';
+export function WordingFields({ value, onChange, severity, limits, errors = {} }: FieldsProps) {
   return (
     <>
-      <Field label="Title" value={value.title} onChangeText={(title) => onChange({ title })} maxLength={limits.title} hint={`${value.title.length}/${limits.title}`} error={errors.title} />
+      <Field label="Title" value={value.title} onChangeText={(title) => onChange({ title })} maxLength={limits.title} hint={left(value.title, limits.title)} error={errors.title} autoCorrect />
       <Field
-        label={emergency ? 'What to do now' : 'What to do now (optional)'}
+        label={severity === 'emergency' ? 'What people should do' : 'What people should do (optional)'}
         value={value.what_to_do}
         onChangeText={(what_to_do) => onChange({ what_to_do })}
         maxLength={limits.what_to_do}
         placeholder="Leave the building now. Go to the open field."
-        hint={`One short sentence, in bold on everyone’s screen. ${value.what_to_do.length}/${limits.what_to_do}`}
+        hint={left(value.what_to_do, limits.what_to_do)}
         error={errors.what_to_do}
+        multiline
+        autoCorrect
       />
-      <View style={styles.more}>
-        <Text style={styles.moreLabel}>Under “More details”</Text>
-        <Field label="What is happening" value={value.message} onChangeText={(message) => onChange({ message })} multiline maxLength={1000} style={multiline} error={errors.message} />
-        <Field
-          label="More instructions (optional)"
-          value={value.instructions}
-          onChangeText={(instructions) => onChange({ instructions })}
-          multiline
-          maxLength={2000}
-          style={multiline}
-          error={errors.instructions}
-        />
-      </View>
+      <Field label="What is happening" value={value.message} onChangeText={(message) => onChange({ message })} multiline maxLength={1000} error={errors.message} autoCorrect />
+      <Field
+        label="More instructions (optional)"
+        value={value.instructions}
+        onChangeText={(instructions) => onChange({ instructions })}
+        multiline
+        maxLength={2000}
+        hint="People read these under “More details”."
+        error={errors.instructions}
+        autoCorrect
+      />
     </>
   );
 }
 
-/** "What to do now" is required for an emergency (like the server); the title and message always. */
+/** "What people should do" is needed for an emergency (like the server); the title and message always. */
 export const wordingReady = (wording: Wording, severity: AlertSeverity) =>
   wording.title.trim() !== '' && wording.message.trim() !== '' && (severity !== 'emergency' || wording.what_to_do.trim() !== '');
 
-/**
- * A small phone with what people will see: the takeover for an emergency (kind, two-line title, where, the bold line,
- * "More details", the answers pinned at the bottom), the toast for a warning or advisory. Like the web's
- * admin/alert-phone-preview.
- */
-export function PhonePreview({
-  wording,
-  severity,
-  severityLabel,
-  typeLabel,
-  icon,
-  isDrill,
-  location,
-}: {
-  wording: Wording;
-  severity: AlertSeverity;
-  severityLabel: string;
-  typeLabel: string;
-  icon: Alert['type'];
-  isDrill: boolean;
-  location: string;
-}) {
-  const kind = `${isDrill ? 'DRILL' : severityLabel.toUpperCase()} · ${typeLabel.toUpperCase()}`;
-  const title = wording.title.trim() || 'No title yet';
+type Place = Pick<Alert, 'building_codes' | 'latitude' | 'longitude' | 'danger_radius_m' | 'has_location'>;
+type PreviewProps = { wording: Wording; severity: AlertSeverity; severityLabel: string; icon: Alert['type']; isDrill: boolean; location: string; place: Place };
 
+/** A small phone with what people will see: the takeover, the warning's popup, or the advisory's message. */
+export function PhonePreview({ wording, severity, severityLabel, icon, isDrill, location, place }: PreviewProps) {
+  const title = wording.title.trim() || 'No title yet';
+  const todo = wording.what_to_do.trim();
   return (
-    <View style={styles.previewWrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={styles.wrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={styles.phone}>
         {severity === 'emergency' ? (
           <View style={styles.takeover}>
-            {isDrill && <View style={styles.tape} />}
-            <View style={styles.top}>
-              <View style={styles.kindRow}>
-                <View style={styles.iconDot}>
-                  <Icon name={icon} size={13} color={colors.alarm} strokeWidth={2.2} />
+            {isDrill && <HazardTape height={8} />}
+            <View style={styles.inside}>
+              {isDrill && <Text style={styles.drill} allowFontScaling={false}>This is a drill</Text>}
+              <View style={styles.head}>
+                <View style={styles.dot}>
+                  <Icon name={icon} size={18} color={colors.alarm} strokeWidth={2.2} />
                 </View>
-                <Text style={styles.kind} numberOfLines={1} maxFontSizeMultiplier={1}>
-                  {kind}
-                </Text>
+                <View style={styles.flex}>
+                  <Text style={styles.title} numberOfLines={2} allowFontScaling={false}>
+                    {title}
+                  </Text>
+                  <Text style={styles.where} numberOfLines={1} allowFontScaling={false}>
+                    {location}
+                  </Text>
+                </View>
               </View>
-              <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={1}>
-                {title}
+              <Text style={styles.todo} numberOfLines={4} allowFontScaling={false}>
+                {todo || 'Say what people should do'}
               </Text>
-              <Text style={styles.where} numberOfLines={1} maxFontSizeMultiplier={1}>
-                {location}
-              </Text>
-              <Text style={styles.action} numberOfLines={3} maxFontSizeMultiplier={1}>
-                {wording.what_to_do.trim() || 'Say what to do now'}
-              </Text>
-              <Text style={styles.moreLink} maxFontSizeMultiplier={1}>
-                More details
-              </Text>
-            </View>
-            <View style={styles.buttons}>
-              <Text style={styles.safe} maxFontSizeMultiplier={1}>
+              <View style={styles.map}>
+                <DangerMap alert={place} bottom={6} />
+              </View>
+              <Text style={styles.safe} allowFontScaling={false}>
                 I’m safe
               </Text>
-              <Text style={styles.help} maxFontSizeMultiplier={1}>
+              <Text style={styles.help} allowFontScaling={false}>
                 I need help
               </Text>
             </View>
@@ -128,50 +100,52 @@ export function PhonePreview({
           <View style={styles.page}>
             <View style={styles.ghost} />
             <View style={[styles.ghost, styles.ghostTall]} />
-            <View style={[styles.toast, { borderLeftColor: severity === 'warning' ? colors.warning : '#EAB308' }]}>
-              <Text style={[styles.toastKind, { color: severity === 'warning' ? '#C2410C' : '#854D0E' }]} numberOfLines={1} maxFontSizeMultiplier={1}>
-                {kind}
-              </Text>
-              <Text style={styles.toastTitle} numberOfLines={2} maxFontSizeMultiplier={1}>
-                {title}
-              </Text>
-              {wording.what_to_do.trim() ? (
-                <Text style={styles.toastBody} numberOfLines={2} maxFontSizeMultiplier={1}>
-                  {wording.what_to_do}
+            <View style={[styles.pop, severity === 'warning' && styles.popWarning]}>
+              <View style={styles.head}>
+                <Kind icon={icon} level={isDrill ? 'drill' : severity} size={26} />
+                <Text style={[styles.popTitle, styles.flex]} numberOfLines={2} allowFontScaling={false}>
+                  {severity === 'warning' ? title : `${isDrill ? 'Drill' : severityLabel}: ${title}`}
+                </Text>
+              </View>
+              {todo ? (
+                <Text style={styles.popText} numberOfLines={3} allowFontScaling={false}>
+                  {todo}
                 </Text>
               ) : null}
+              {severity === 'warning' && (
+                <Text style={styles.ok} allowFontScaling={false}>
+                  OK
+                </Text>
+              )}
             </View>
           </View>
         )}
       </View>
-      <Text style={type.small}>What a phone shows</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  more: { gap: space.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, borderRadius: radius.md, padding: space.md },
-  moreLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.muted },
-  previewWrap: { alignItems: 'center', gap: 6 },
-  phone: { width: 200, height: 384, borderRadius: 28, borderWidth: 6, borderColor: '#1C1917', overflow: 'hidden', backgroundColor: colors.bg },
+  flex: { flex: 1, minWidth: 0 },
+  wrap: { alignItems: 'center' },
+  phone: { width: 206, height: 372, borderRadius: 28, borderWidth: 5, borderColor: colors.drill, overflow: 'hidden', backgroundColor: colors.bg },
   takeover: { flex: 1, backgroundColor: colors.alarm },
-  tape: { height: 6, backgroundColor: colors.hazard },
-  top: { flex: 1, gap: 6, paddingHorizontal: 12, paddingTop: 20 },
-  kindRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  iconDot: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  kind: { flex: 1, fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.white },
-  title: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 22, color: colors.white },
-  where: { fontFamily: fonts.medium, fontSize: 11, color: 'rgba(255,255,255,0.9)' },
-  action: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.white, backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 6 },
-  moreLink: { fontFamily: fonts.semibold, fontSize: 11, color: 'rgba(255,255,255,0.85)', textDecorationLine: 'underline' },
-  buttons: { gap: 6, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 14 },
-  safe: { height: 30, lineHeight: 30, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.white, textAlign: 'center', fontFamily: fonts.bold, fontSize: 12, color: colors.alarm },
-  help: { height: 30, lineHeight: 27, borderRadius: 8, borderWidth: 2, borderColor: colors.white, textAlign: 'center', fontFamily: fonts.bold, fontSize: 12, color: colors.white },
+  inside: { flex: 1, gap: 7, padding: 12, paddingTop: 16 },
+  drill: { alignSelf: 'flex-start', paddingHorizontal: 6, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.hazard, fontFamily: fonts.bold, fontSize: 11, lineHeight: 17, color: colors.drill },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  title: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 19, color: colors.white },
+  where: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: colors.white },
+  todo: { padding: 8, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.alarmDeep, fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.white },
+  map: { flex: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.field },
+  safe: { height: 30, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.white, textAlign: 'center', fontFamily: fonts.semibold, fontSize: 12, lineHeight: 30, color: colors.alarmDeep },
+  help: { height: 30, borderRadius: 8, borderWidth: 1.5, borderColor: colors.white, textAlign: 'center', fontFamily: fonts.semibold, fontSize: 12, lineHeight: 26, color: colors.white },
   page: { flex: 1, justifyContent: 'flex-end', gap: 8, padding: 10 },
-  ghost: { height: 50, borderRadius: 8, backgroundColor: colors.border, opacity: 0.6 },
-  ghostTall: { height: 80 },
-  toast: { backgroundColor: colors.surface, borderRadius: 10, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 4, padding: 8, gap: 2, marginBottom: 40 },
-  toastKind: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 0.8 },
-  toastTitle: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 15, color: colors.text },
-  toastBody: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: colors.muted },
+  ghost: { height: 44, borderRadius: 10, backgroundColor: colors.road },
+  ghostTall: { height: 90 },
+  pop: { gap: 7, marginTop: 6, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  popWarning: { borderWidth: 2, borderColor: colors.warning },
+  popTitle: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 16, color: colors.text },
+  popText: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: colors.text },
+  ok: { height: 28, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.primary, textAlign: 'center', fontFamily: fonts.semibold, fontSize: 12, lineHeight: 28, color: colors.white },
 });

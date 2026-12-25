@@ -6,14 +6,13 @@ import { colors } from '@/theme';
 export const unstable_settings = { anchor: '(tabs)' };
 
 /**
- * The portal for students, faculty and staff: the tabs (Home, Map, Account) and the pages they open. The pages live
+ * The portal for students, faculty and staff: the tabs (Home, Schedule, Map, Ask, Account) and the pages they open. The pages live
  * inside the portal (not at the root) so that after a sign-in the root layout's redirect lands on the tabs.
  */
 export default function PortalLayout() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="schedule" />
       <Stack.Screen name="class-form" />
       <Stack.Screen name="schedule-import" />
       <Stack.Screen name="saved-places" />

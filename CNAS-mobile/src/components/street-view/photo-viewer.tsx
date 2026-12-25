@@ -10,11 +10,12 @@ import { namedBuildings, prepareNavigation } from '@/lib/navigation/engine';
 import { isAdmin } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { buildCoverage, facingAlong, photoPlaceName, photoReportText, photoShareUrl, REPORT_TOPIC, takenLabel, viewCone } from '@/lib/street-view';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, floating, fonts, radius, space, type } from '@/theme';
 
 import { Icon, type IconName } from '../icon';
+import { GoButton, RoundButton } from '../pieces';
+import { Button } from '../ui';
 import { PhotoSphere, type SphereMessage, type SphereRequest, type SphereRoute } from './photo-sphere';
-import { STREET_VIEW_BLUE } from './street-view-layer';
 import { ViewerMap, type ViewerRoute } from './viewer-map';
 
 export type { ViewerRoute } from './viewer-map';
@@ -164,7 +165,7 @@ function ViewerBody({ open, map, guide, route: mapRoute, onClose, menuOpen, setM
     setMenuOpen(false);
     const url = photoShareUrl(SITE_URL, currentId, lastYaw.current);
     try {
-      await Share.share({ title: `${place} · 360° photo`, message: url, url });
+      await Share.share({ title: `${place}, 360° photo`, message: url, url });
     } catch {
       say('Couldn’t share the link');
     }
@@ -183,7 +184,7 @@ function ViewerBody({ open, map, guide, route: mapRoute, onClose, menuOpen, setM
     }
   };
 
-  const hint = step ? 'The big arrow on the ground shows your route.' : 'Drag the photo to look around. Tap a white arrow to walk, or a blue line on the map to jump there.';
+  const hint = step ? 'The big arrow on the ground shows your route.' : 'Drag the photo to look around. Tap a blue walkway to look from there.';
   return (
     <View style={styles.screen}>
       <View style={[styles.photo, expanded && styles.photoFull]}>
@@ -198,9 +199,7 @@ function ViewerBody({ open, map, guide, route: mapRoute, onClose, menuOpen, setM
         {status === 'failed' && (
           <View style={[styles.center, styles.failed]}>
             <Text style={styles.centerText}>Couldn&apos;t load the photo. Check your connection.</Text>
-            <Pressable onPress={retry} accessibilityRole="button" style={({ pressed }) => [styles.retry, pressed && styles.pressed]}>
-              <Text style={styles.retryText}>Retry</Text>
-            </Pressable>
+            <Button title="Try again" variant="white" onPress={retry} />
           </View>
         )}
 
@@ -212,7 +211,7 @@ function ViewerBody({ open, map, guide, route: mapRoute, onClose, menuOpen, setM
             {month ? <Text style={styles.pillDate}>{month}</Text> : null}
           </View>
           <View style={styles.topButtons}>
-            <RoundButton icon="more" label="More options" onPress={() => setMenuOpen(!menuOpen)} expanded={menuOpen} />
+            <RoundButton icon="more" label="More options" onPress={() => setMenuOpen(!menuOpen)} />
             <RoundButton icon="close" label="Close 360° photo" onPress={onClose} />
           </View>
         </View>
@@ -232,7 +231,7 @@ function ViewerBody({ open, map, guide, route: mapRoute, onClose, menuOpen, setM
 
         {expanded && nextId && status === 'shown' && (
           <View style={[styles.nextFloat, { bottom: insets.bottom + space.md }]} pointerEvents="box-none">
-            <NextButton onPress={goNext} light />
+            <GoButton title="Next spot" label="Next spot on your route" onPress={goNext} />
           </View>
         )}
         <View style={[styles.expand, { bottom: expanded ? insets.bottom + space.md : space.md }]}>
@@ -240,7 +239,6 @@ function ViewerBody({ open, map, guide, route: mapRoute, onClose, menuOpen, setM
             icon={expanded ? 'shrink' : 'expand'}
             label={expanded ? 'Show the map again' : 'Show the photo full screen'}
             onPress={() => setExpanded(!expanded)}
-            pressed={expanded}
           />
         </View>
 
@@ -275,9 +273,7 @@ function ViewerBody({ open, map, guide, route: mapRoute, onClose, menuOpen, setM
                 </Text>
                 {sheetOpen && month ? <Text style={styles.sheetDate}>Photo taken {month}</Text> : null}
               </View>
-              <Pressable onPress={share} accessibilityRole="button" accessibilityLabel="Share link to this spot" hitSlop={4} style={({ pressed }) => [styles.shareButton, pressed && styles.pressed]}>
-                <Icon name="share" size={20} color={STREET_VIEW_BLUE} strokeWidth={2.2} />
-              </Pressable>
+              <Button title="Share" icon="share" variant="quiet" slim onPress={share} />
             </View>
             {sheetOpen && (
               <>
@@ -291,7 +287,7 @@ function ViewerBody({ open, map, guide, route: mapRoute, onClose, menuOpen, setM
                   <Text style={styles.hint} numberOfLines={3}>
                     {hint}
                   </Text>
-                  {nextId && status === 'shown' && <NextButton onPress={goNext} />}
+                  {nextId && status === 'shown' && <GoButton title="Next spot" label="Next spot on your route" onPress={goNext} />}
                 </View>
               </>
             )}
@@ -299,20 +295,6 @@ function ViewerBody({ open, map, guide, route: mapRoute, onClose, menuOpen, setM
         </View>
       )}
     </View>
-  );
-}
-
-function RoundButton({ icon, label, onPress, expanded, pressed: on }: { icon: IconName; label: string; onPress: () => void; expanded?: boolean; pressed?: boolean }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={expanded === undefined ? (on === undefined ? undefined : { selected: on }) : { expanded }}
-      hitSlop={6}
-      style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-      <Icon name={icon} size={icon === 'more' ? 24 : 21} color={colors.white} strokeWidth={icon === 'more' ? 3.6 : 2.4} />
-    </Pressable>
   );
 }
 
@@ -325,16 +307,7 @@ function MenuItem({ icon, label, onPress }: { icon: IconName; label: string; onP
   );
 }
 
-function NextButton({ onPress, light = false }: { onPress: () => void; light?: boolean }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Next spot on your route" style={({ pressed }) => [styles.next, light && styles.nextLight, pressed && styles.pressed]}>
-      <Text style={[styles.nextText, light && styles.nextTextLight]}>Next spot</Text>
-      <Icon name="chevron" size={18} color={light ? colors.text : colors.white} strokeWidth={2.6} />
-    </Pressable>
-  );
-}
-
-const DARK = 'rgba(23,23,23,0.68)';
+const DARK = 'rgba(61,15,24,0.82)';
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#0a0a0a' },
@@ -348,7 +321,6 @@ const styles = StyleSheet.create({
   pillName: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21, color: colors.white },
   pillDate: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 17, color: 'rgba(255,255,255,0.75)' },
   topButtons: { marginLeft: 'auto', flexDirection: 'row', gap: space.sm },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: DARK, alignItems: 'center', justifyContent: 'center' },
   expand: { position: 'absolute', right: 12 },
   menu: {
     position: 'absolute',
@@ -357,11 +329,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     paddingVertical: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 10,
+    ...floating,
   },
   menuItem: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.md },
   menuItemPressed: { backgroundColor: colors.bg },
@@ -375,33 +343,23 @@ const styles = StyleSheet.create({
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
   failed: { backgroundColor: '#0a0a0a' },
   centerText: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22, color: 'rgba(255,255,255,0.88)', textAlign: 'center' },
-  retry: { minHeight: 48, minWidth: 120, borderRadius: 24, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
-  retryText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
   sheet: {
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    marginTop: -radius.lg,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    marginTop: -radius.sheet,
     backgroundColor: colors.surface,
-    paddingHorizontal: space.md,
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: -3 },
-    elevation: 10,
+    paddingHorizontal: space.lg,
+    ...floating,
+    elevation: 12,
   },
   handleBox: { alignSelf: 'stretch', alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border },
+  handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.inputBorder },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  sheetName: { fontFamily: fonts.semibold, fontSize: 19, lineHeight: 25, color: colors.text },
-  sheetDate: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 20, color: colors.muted },
-  shareButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  sheetName: type.heading,
+  sheetDate: type.small,
   guide: { marginTop: space.sm, borderRadius: radius.sm, backgroundColor: colors.bg, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
   guideText: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.text },
   guideCaption: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.muted },
   sheetFoot: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
-  hint: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.muted },
-  next: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 22, backgroundColor: colors.primary, paddingHorizontal: space.md },
-  nextLight: { backgroundColor: colors.white, minHeight: 48, paddingHorizontal: space.md + 4 },
-  nextText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.white },
-  nextTextLight: { color: colors.text },
+  hint: { flex: 1, ...type.small },
 });

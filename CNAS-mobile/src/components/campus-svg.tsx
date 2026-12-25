@@ -1,7 +1,7 @@
 import { memo } from 'react';
-import Svg, { Polygon, Polyline, Rect } from 'react-native-svg';
+import Svg, { Path, Polygon, Rect } from 'react-native-svg';
 
-import { MAP_COLORS, svgPoints, type CampusMap, type Projection } from '@/lib/campus-map';
+import { MAP_COLORS, svgPoints, type CampusMap, type MapBuilding, type Projection } from '@/lib/campus-map';
 
 type Props = {
   map: CampusMap;
@@ -12,56 +12,53 @@ type Props = {
   height: number;
   /** Building codes an active emergency names (alarm red, thick dark edge). */
   affected: string[];
-  /** Line widths are in meters; a mini-map draws them thicker so they show at all. */
-  lineScale?: number;
+  /** The building picked or walked to, in gold. */
+  lit?: string | null;
   /** Ground walkways fade while navigation shows an upper floor. */
   walkwayOpacity?: number;
 };
 
-const FILL: Record<string, string> = {
-  campus: MAP_COLORS.campus,
-  evacuation: MAP_COLORS.evacuation,
-  facility: MAP_COLORS.facility,
-  building: MAP_COLORS.building,
-};
+const isRoof = (building: MapBuilding) => building.type === 'building' || building.type === 'facility';
 
-// Draw order like the web map: campus, evacuation area, facilities, buildings, then walkways and gates on top.
-const ORDER = ['campus', 'evacuation', 'facility', 'building'];
-
-/** The campus drawn with react-native-svg from GET /api/map. No tiles. */
-export const CampusSvg = memo(function CampusSvg({ map, projection, viewBox, width, height, affected, lineScale = 1, walkwayOpacity = 1 }: Props) {
-  const buildings = [...map.buildings].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
+/**
+ * The campus from above, drawn with react-native-svg from GET /api/map (no tiles): the grass, the open field, the
+ * walkways, and the buildings over them. Routes are drawn on top of it (an overlay of ZoomableMap).
+ */
+export const CampusSvg = memo(function CampusSvg({ map, projection, viewBox, width, height, affected, lit, walkwayOpacity = 1 }: Props) {
+  const ground = map.buildings.filter((b) => b.type === 'campus');
+  const field = map.buildings.filter((b) => b.type === 'evacuation');
+  // Ground floor only: upper-floor corridors run inside the buildings.
+  const ways = (type: 'walkway' | 'gate') =>
+    map.paths
+      .filter((path) => path.floor === 1 && path.type === type)
+      .map((path) => `M${svgPoints(projection, path.line).split(' ').join('L')}`)
+      .join('');
   return (
     <Svg width={width} height={height} viewBox={viewBox.join(' ')}>
-      <Rect x={viewBox[0]} y={viewBox[1]} width={viewBox[2]} height={viewBox[3]} fill={MAP_COLORS.ground} />
-      {buildings.map((building) => {
-        const hit = affected.includes(building.id);
+      <Rect x={viewBox[0] - viewBox[2]} y={viewBox[1] - viewBox[3]} width={viewBox[2] * 3} height={viewBox[3] * 3} fill={MAP_COLORS.ground} />
+      {ground.map((b) => (
+        <Polygon key={b.id} points={svgPoints(projection, b.ring)} fill={MAP_COLORS.campus} stroke={MAP_COLORS.campus} strokeWidth={3} strokeLinejoin="round" />
+      ))}
+      {field.map((b) => (
+        <Polygon key={b.id} points={svgPoints(projection, b.ring)} fill={MAP_COLORS.evacuation} />
+      ))}
+      <Path d={ways('walkway')} fill="none" stroke={MAP_COLORS.walkway} strokeOpacity={walkwayOpacity} strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={ways('gate')} fill="none" stroke={MAP_COLORS.gate} strokeOpacity={walkwayOpacity} strokeWidth={4.4} strokeLinecap="round" strokeLinejoin="round" />
+      {map.buildings.filter(isRoof).map((b) => {
+        const hit = affected.includes(b.id);
+        const gold = !hit && lit === b.id;
+        const court = b.type === 'facility';
         return (
           <Polygon
-            key={building.id}
-            points={svgPoints(projection, building.ring)}
-            fill={hit ? MAP_COLORS.affected : (FILL[building.type] ?? MAP_COLORS.building)}
-            stroke={hit ? MAP_COLORS.affectedEdge : building.type === 'campus' ? 'none' : 'rgba(0,0,0,0.12)'}
-            strokeWidth={hit ? 1.6 * lineScale : 0.3 * lineScale}
+            key={b.id}
+            points={svgPoints(projection, b.ring)}
+            fill={hit ? MAP_COLORS.affected : gold ? MAP_COLORS.lit : court ? MAP_COLORS.court : MAP_COLORS.building}
+            stroke={hit ? MAP_COLORS.affectedEdge : gold ? MAP_COLORS.litEdge : court ? 'none' : MAP_COLORS.edge}
+            strokeWidth={hit ? 1.4 : gold ? 1 : 0.5}
             strokeLinejoin="round"
           />
         );
       })}
-      {/* Ground floor only: upper-floor corridors run inside the buildings. */}
-      {map.paths
-        .filter((path) => path.floor === 1)
-        .map((path) => (
-          <Polyline
-            key={path.id}
-            points={svgPoints(projection, path.line)}
-            fill="none"
-            strokeOpacity={walkwayOpacity}
-            stroke={path.type === 'gate' ? MAP_COLORS.gate : MAP_COLORS.walkway}
-            strokeWidth={(path.type === 'gate' ? 3 : 2) * lineScale}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ))}
     </Svg>
   );
 });

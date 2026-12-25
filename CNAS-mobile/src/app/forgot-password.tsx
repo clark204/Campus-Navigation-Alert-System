@@ -1,13 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { CodeField } from '@/components/code-field';
+import { Paper, StepPath } from '@/components/pieces';
 import { ResendButton } from '@/components/resend-button';
-import { BackLink, Body, Button, Field, Notice, Screen, Title } from '@/components/ui';
+import { Body, Button, Field, goBack, Notice, Screen, Title } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { colors, fonts, radius, space, type } from '@/theme';
+import { type } from '@/theme';
 
 type Step = 'login' | 'code' | 'password';
+const STEPS: Step[] = ['login', 'code', 'password'];
 
 /**
  * Forgot password, the three API steps (docs/registration.md, "Password recovery"):
@@ -56,14 +59,15 @@ export default function ForgotPassword() {
     }
   };
 
-  const checkCode = async () => {
+  const checkCode = async (typed = code) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const result = await api<{ reset_token: string; expires_in: number }>('/password/verify-code', {
         method: 'POST',
-        body: { login: login.trim(), code },
+        body: { login: login.trim(), code: typed },
       });
       setResetToken(result.reset_token);
       setStep('password');
@@ -100,13 +104,15 @@ export default function ForgotPassword() {
   };
 
   return (
-    <Screen>
-      <BackLink onPress={step === 'login' ? undefined : () => setStep(step === 'password' ? 'code' : 'login')} />
+    <Screen title="Forgot password" onBack={step === 'login' ? goBack : () => setStep(step === 'password' ? 'code' : 'login')}>
+      <StepPath steps={['Your ID', 'The code', 'New password']} now={STEPS.indexOf(step)} />
 
       {step === 'login' && (
         <>
-          <Title>Forgot your password?</Title>
-          <Body muted>Enter the email or student ID you sign in with. We’ll send a 6-digit code to the email on that account.</Body>
+          <View style={{ gap: 8 }}>
+            <Title>Forgot your password?</Title>
+            <Body muted>We send a 6-digit code to the email on your account.</Body>
+          </View>
           {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
           <Field
             label="ID number or email"
@@ -119,42 +125,34 @@ export default function ForgotPassword() {
             onSubmitEditing={() => sendCode()}
             error={error?.field('login')}
           />
-          <Button title="Send code" loadingTitle="Sending…" loading={busy} onPress={() => sendCode()} />
+          <Button title="Send the code" loadingTitle="Sending…" loading={busy} onPress={() => sendCode()} />
           <NoEmailHelp />
         </>
       )}
 
       {step === 'code' && (
         <>
-          <Text style={styles.step}>Step 1 of 2</Text>
-          <Title>Enter your code</Title>
+          <View style={{ gap: 8 }}>
+            <Title>Type the code</Title>
+            <Body muted>If it isn’t in your inbox, look in spam, or send a new one.</Body>
+          </View>
           {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
-          <Body muted>If it isn’t in your inbox, look in spam, or send a new one.</Body>
-          <Field
-            label="Code from the email"
-            code
-            value={code}
-            onChangeText={(text) => setCode(text.replace(/[^\d]/g, '').slice(0, 6))}
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            placeholder="000000"
-            maxLength={6}
-            onSubmitEditing={checkCode}
-            error={error?.field('code') ?? error?.field('login')}
-          />
-          <Button title="Continue" loadingTitle="Checking…" loading={busy} onPress={checkCode} />
-          <ResendButton key={resend.key} waitSeconds={resend.wait} busy={sending} onPress={() => sendCode(true)} />
-          <Button title="Use a different email or ID" variant="link" center onPress={() => setStep('login')} />
+          <CodeField value={code} onChange={setCode} onDone={checkCode} error={error?.field('code') ?? error?.field('login')} />
+          <Button title="Continue" loadingTitle="Checking…" loading={busy} disabled={code.length < 6} onPress={() => checkCode()} />
+          <View>
+            <ResendButton key={resend.key} waitSeconds={resend.wait} busy={sending} onPress={() => sendCode(true)} />
+            <Button title="Use a different email or ID" variant="link" onPress={() => setStep('login')} />
+          </View>
           <NoEmailHelp />
         </>
       )}
 
       {step === 'password' && (
         <>
-          <Text style={styles.step}>Step 2 of 2</Text>
-          <Title>Choose a new password</Title>
-          <Body muted>Your code was right. Choose a password only you know, within 15 minutes.</Body>
+          <View style={{ gap: 8 }}>
+            <Title>Choose a new password</Title>
+            <Body muted>Your code was right. Save a password only you know within 15 minutes.</Body>
+          </View>
           {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
           <Field
             label="New password"
@@ -178,7 +176,7 @@ export default function ForgotPassword() {
             onSubmitEditing={save}
           />
           <Button title="Save new password" loadingTitle="Saving…" loading={busy} onPress={save} />
-          <Body muted>You’ll be signed out everywhere, including this app.</Body>
+          <Text style={type.small}>You will be signed out everywhere, including this app.</Text>
         </>
       )}
     </Screen>
@@ -188,18 +186,11 @@ export default function ForgotPassword() {
 /** "Can't access your email?" (web: pages/no-email-access-page). There is no self-service way without email. */
 function NoEmailHelp() {
   return (
-    <View style={styles.help}>
-      <Text style={type.label}>Can’t access your email?</Text>
-      <Text style={styles.helpText}>
-        Go to the TCC NAV administrator and bring your school ID. They can change the email on your account and give you a
-        temporary password.
+    <Paper pad>
+      <Text style={type.row}>No access to your email?</Text>
+      <Text style={[type.small, { marginTop: 4 }]}>
+        Go to the TCC NAV administrator with your school ID. They can change the email on your account and give you a temporary password.
       </Text>
-    </View>
+    </Paper>
   );
 }
-
-const styles = StyleSheet.create({
-  step: { fontFamily: fonts.semibold, fontSize: 15, color: colors.secondary },
-  help: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.md, marginTop: space.sm, gap: 4, borderRadius: radius.sm },
-  helpText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: colors.muted },
-});

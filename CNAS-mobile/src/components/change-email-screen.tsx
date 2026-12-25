@@ -2,13 +2,15 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { CodeField } from './code-field';
+import { Tag } from './pieces';
 import { ResendButton } from './resend-button';
-import { BackLink, Body, Button, Field, Notice, Screen, Title } from './ui';
+import { Body, Button, Field, Notice, Screen } from './ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { EmailState, User } from '@/lib/types';
 import { useToast } from '@/lib/toasts';
-import { colors, fonts, radius, space, type } from '@/theme';
+import { colors, fonts, space, type } from '@/theme';
 
 /** "Please wait 42 seconds before asking for a new code." → 42 (EmailCodes::send). */
 const waitFrom = (message: string | undefined) => Number(message?.match(/wait (\d+) second/)?.[1] ?? 0);
@@ -89,12 +91,13 @@ export function ChangeEmailScreen() {
     }
   };
 
-  const confirm = async () => {
+  const confirm = async (typed = code) => {
+    if (busy) return;
     setBusy('confirm');
     setFieldError(null);
     setNotice(null);
     try {
-      const result = await api<{ message: string; user: User }>('/account/email/confirm', { method: 'PUT', body: { code } });
+      const result = await api<{ message: string; user: User }>('/account/email/confirm', { method: 'PUT', body: { code: typed } });
       setUser(result.user);
       toast(result.message);
       router.back();
@@ -142,11 +145,15 @@ export function ChangeEmailScreen() {
   const verifyingCurrent = pending !== null && pending.email === state?.email;
   const typedSame = state !== null && email.trim().toLowerCase() === state.email && state.email_verified;
 
-  return (
-    <Screen>
-      <BackLink label="Account" />
-      <Title>{pending ? 'Enter the code' : 'Change email'}</Title>
+  const verified = state ? <Tag title={state.email_verified ? 'Verified' : 'Not verified'} tone={state.email_verified ? 'green' : 'gold'} /> : null;
+  const foot = !state ? null : pending ? (
+    <Button title={verifyingCurrent ? 'Verify email' : 'Change email'} loadingTitle="Checking…" loading={busy === 'confirm'} disabled={busy !== null || code.length < 6} grow onPress={() => confirm()} />
+  ) : (
+    <Button title="Send the code" loadingTitle="Sending…" loading={busy === 'send'} disabled={email.trim() === '' || typedSame} grow onPress={sendCode} />
+  );
 
+  return (
+    <Screen title={verifyingCurrent ? 'Verify email' : 'Change email'} foot={foot}>
       {state === null && !loadError && <ActivityIndicator color={colors.primary} style={styles.spinner} />}
       {loadError && (
         <>
@@ -154,51 +161,31 @@ export function ChangeEmailScreen() {
           <Button title="Try again" variant="quiet" onPress={load} />
         </>
       )}
-
-      {state && (
-        <View style={styles.current}>
-          <View style={styles.flex}>
-            <Text style={type.small}>You sign in with</Text>
-            <Text style={styles.currentEmail}>{state.email}</Text>
-          </View>
-          <View style={[styles.badge, state.email_verified ? styles.badgeOk : styles.badgeWarn]}>
-            <Text style={[styles.badgeText, { color: state.email_verified ? colors.safe : colors.alarm }]}>{state.email_verified ? 'Verified' : 'Not verified'}</Text>
-          </View>
-        </View>
-      )}
-
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
 
       {state && pending && (
         <>
-          <Body>
-            We sent a 6-digit code to <Text style={styles.strong}>{pending.email}</Text>.{' '}
-            {verifyingCurrent ? 'Enter it to verify your email.' : 'Your email changes once you enter it. Until then you still sign in with your old email.'}
+          <Body muted>
+            We sent a 6-digit code to <Text style={styles.strong}>{pending.email}</Text>. It works for 10 minutes. If it isn’t there, look in spam.
           </Body>
-          <Body muted>It works for 10 minutes. Check your spam folder if it isn’t there.</Body>
-          <Field
-            label="Code from the email"
-            code
-            value={code}
-            onChangeText={(text) => setCode(text.replace(/[^\d]/g, '').slice(0, 6))}
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            placeholder="000000"
-            maxLength={6}
-            returnKeyType="done"
-            onSubmitEditing={confirm}
-            error={fieldError ?? undefined}
-          />
-          <Button title={verifyingCurrent ? 'Verify email' : 'Change email'} loadingTitle="Checking…" loading={busy === 'confirm'} disabled={busy !== null} onPress={confirm} />
-          <ResendButton key={resend.key} waitSeconds={resend.wait} busy={busy === 'resend'} onPress={sendAgain} />
-          <Button title={verifyingCurrent ? 'Not now' : 'Cancel the change'} variant="link" center onPress={cancel} />
+          <CodeField value={code} onChange={setCode} onDone={confirm} error={fieldError ?? undefined} />
+          <View>
+            <ResendButton key={resend.key} waitSeconds={resend.wait} busy={busy === 'resend'} onPress={sendAgain} />
+            <Button title={verifyingCurrent ? 'Not now' : 'Cancel the change'} variant="link" onPress={cancel} />
+          </View>
+          {!verifyingCurrent && <Text style={type.small}>Until you type the code, you still sign in with {state.email}.</Text>}
         </>
       )}
 
       {state && !pending && (
         <>
-          <Body muted>We’ll send a code to the new address. Your email only changes after you enter it, so a typo can’t lock you out.</Body>
+          <View style={styles.now}>
+            <View style={styles.flex}>
+              <Text style={type.small}>Now</Text>
+              <Text style={type.row}>{state.email}</Text>
+            </View>
+            {verified}
+          </View>
           <Field
             label="New email"
             value={email}
@@ -210,20 +197,13 @@ export function ChangeEmailScreen() {
             autoComplete="email"
             textContentType="emailAddress"
             autoCapitalize="none"
-            placeholder="name@example.com"
+            placeholder="example@gmail.com"
             returnKeyType="send"
             onSubmitEditing={sendCode}
             error={fieldError ?? undefined}
           />
-          <Button title="Send code" loadingTitle="Sending…" loading={busy === 'send'} disabled={email.trim() === '' || typedSame} onPress={sendCode} />
-          {!state.email_verified && (
-            <Button
-              title="Verify my current email instead"
-              variant="link"
-              center
-              onPress={() => setEmail(state.email)}
-            />
-          )}
+          <Text style={type.small}>We send a 6-digit code to the new email. The old one keeps working until you type the code.</Text>
+          {!state.email_verified && <Button title="Verify my email now instead" variant="link" onPress={() => setEmail(state.email)} />}
         </>
       )}
     </Screen>
@@ -233,11 +213,6 @@ export function ChangeEmailScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   spinner: { marginVertical: space.lg },
-  current: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  currentEmail: { fontFamily: fonts.semibold, fontSize: 17, color: colors.text },
-  badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  badgeOk: { backgroundColor: colors.safeTint },
-  badgeWarn: { backgroundColor: colors.errorTint },
-  badgeText: { fontFamily: fonts.semibold, fontSize: 13 },
-  strong: { fontFamily: fonts.semibold },
+  now: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  strong: { fontFamily: fonts.semibold, color: colors.text },
 });

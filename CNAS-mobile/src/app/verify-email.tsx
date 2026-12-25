@@ -1,20 +1,21 @@
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { CodeField } from '@/components/code-field';
 import { ResendButton } from '@/components/resend-button';
-import { Body, Button, Field, Notice, Screen, Title } from '@/components/ui';
+import { Body, Button, Notice, Screen, Title } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { User } from '@/lib/types';
 import { useToast } from '@/lib/toasts';
-import { fonts } from '@/theme';
+import { colors, fonts, type } from '@/theme';
 
 /** "Please wait 42 seconds before asking for a new code." → 42 (EmailCodes::send). */
 const waitFrom = (message: string | undefined) => Number(message?.match(/wait (\d+) second/)?.[1] ?? 0);
 
 /**
  * "Verify your email": shown after sign-in while email_verified is false (root layout). The code from the email
- * (POST /api/email/verify), "Resend code" (POST /api/email/resend), or "Skip for now", like the web lets an unverified
+ * (POST /api/email/verify, by itself after the sixth number), "Send a new code" (POST /api/email/resend), or "Skip for now", like the web lets an unverified
  * student use the map and alerts.
  */
 export default function VerifyEmail() {
@@ -27,13 +28,14 @@ export default function VerifyEmail() {
   const toast = useToast();
   const [resend, setResend] = useState({ key: 0, wait: 0 });
 
-  const verify = async () => {
+  const verify = async (typed = code) => {
+    if (busy) return;
     setBusy(true);
     setCodeError(null);
     setNotice(null);
     try {
       // Answers with the user, email_verified true; the root layout then moves on to Home.
-      setUser(await api<User>('/email/verify', { method: 'POST', body: { code } }));
+      setUser(await api<User>('/email/verify', { method: 'POST', body: { code: typed } }));
     } catch (failure) {
       if (failure instanceof ApiError && failure.field('code')) setCodeError(failure.field('code')!);
       else setNotice({ tone: 'error', text: errorMessage(failure) });
@@ -61,35 +63,25 @@ export default function VerifyEmail() {
   };
 
   return (
-    <Screen>
-      <Title>Verify your email</Title>
-      <Body>
-        Enter the 6-digit code we sent to <Text style={{ fontFamily: fonts.semibold }}>{user?.email}</Text>.
-      </Body>
-      <Body muted>One quick step so we know this address is really yours. It works for 10 minutes. Check your spam folder if it isn’t there.</Body>
+    <Screen top={<View style={{ height: 12 }} />}>
+      <View style={{ gap: 8 }}>
+        <Title>Check your email</Title>
+        <Body muted>
+          We sent a 6-digit code to <Text style={{ fontFamily: fonts.semibold, color: colors.text }}>{user?.email}</Text>. It works for 10 minutes. If it isn’t there, look in spam.
+        </Body>
+      </View>
 
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
 
-      <Field
-        label="Code from the email"
-        code
-        value={code}
-        onChangeText={(text) => setCode(text.replace(/[^\d]/g, '').slice(0, 6))}
-        keyboardType="number-pad"
-        autoComplete="one-time-code"
-        textContentType="oneTimeCode"
-        placeholder="000000"
-        maxLength={6}
-        returnKeyType="done"
-        onSubmitEditing={verify}
-        error={codeError ?? undefined}
-      />
-      <Button title="Verify email" loadingTitle="Checking…" loading={busy} onPress={verify} />
-      <ResendButton key={resend.key} waitSeconds={resend.wait} busy={sending} onPress={sendAgain} />
+      <CodeField value={code} onChange={setCode} onDone={verify} error={codeError ?? undefined} />
+      <Button title="Verify email" loadingTitle="Checking…" loading={busy} disabled={code.length < 6} onPress={() => verify()} />
 
-      <Button title="Skip for now" variant="link" center onPress={() => setVerifyLater(true)} />
-      <Body muted>Emergency alerts work while you wait. Wrong email address? Sign in on the TCC NAV website to fix it.</Body>
-      <Button title="Not your account? Sign out" variant="link" center onPress={signOut} />
+      <View>
+        <ResendButton key={resend.key} waitSeconds={resend.wait} busy={sending} onPress={sendAgain} />
+        <Button title="Skip for now" variant="link" onPress={() => setVerifyLater(true)} />
+        <Button title="Not your account? Sign out" variant="link" onPress={signOut} />
+      </View>
+      <Text style={type.small}>Emergency alerts already work while you wait. Wrong email address? Skip this step, then change it in Account.</Text>
     </Screen>
   );
 }
